@@ -483,6 +483,20 @@ function isCompleteHebrewJob(obj) {
   return hasHebrew(sum) && hasHebrew(ov) && hasHebrew(must) && ov.length >= 18 && must.length >= 30;
 }
 
+function stripNiceToHaveAndAboutCompany(text) {
+  let s = String(text || "");
+  if (!s) return "";
+  s = s.replace(
+    /(?:^|\n|\r|\.\s+)(?:nice\s+to\s+have|advantages?|preferred(?:\s+qualifications?)?|bonus(?:\s+points?)?|plus(?:es)?|what\s+will\s+make\s+you\s+stand\s+out|יתרונות?|יתרון\s*[-:–]|כדאי\s+שיהיה)\s*[:\-–]?[\s\S]*$/i,
+    ""
+  );
+  s = s.replace(/\b(?:for\s+over|more\s+than|over)\s+\d+\+?\s*years?,?\s+(?:we|our\s+company|the\s+company)\b/gi, " ");
+  s = s.replace(/\b(?:founded|established|operating|serving|leading)\s+(?:for\s+)?(?:over\s+)?\d+\+?\s*years?\b/gi, " ");
+  s = s.replace(/\bwith\s+(?:over\s+)?\d+\+?\s*years?\s+of\s+(?:industry|market|global|proven)?\s*(?:leadership|innovation|excellence|history|heritage)\b/gi, " ");
+  s = s.replace(/(?:מעל|למעלה\s+מ-?)\s*\d+\s*שנ(?:ים|ות)\s+(?:בשוק|בתחום|של\s+פעילות|החברה|הארגון|ניסיון\s+החברה)/gi, " ");
+  return s.trim();
+}
+
 function detectDisqualifyingSeniorityOrYoe(raw) {
   const title = String(raw.title || "").trim();
   const body = stripHtmlBasic(raw.body || raw.raw_body || "");
@@ -497,7 +511,8 @@ function detectDisqualifyingSeniorityOrYoe(raw) {
   }
 
   const isExplicitStudent = /\b(student|intern|internship)\b|סטודנט/i.test(title);
-  const hardSeniorTitleRe = /\b(senior|sr\.?|staff|principal|lead|leader|team lead|team leader|pod leader|tech lead|director|vp|vice president|head of|chief|cto|ciso|manager|architect|partner|president|counsel|attorney|lawyer|accountant|payroll|recruiter|talent acquisition|hrbp|human resources|account executive|sales development|sdr|bdr|pre[- ]?sales|sales|customer success(?!\s+engineer)|marketing|brand\s*&\s*social|product designer|ux designer|ui\/ux designer|graphic designer|revops|fp&a|office manager|executive assistant|bookkeeper|controller|mid[- ]?level|mid[- ]?senior|experienced|expert|tier\s*3|tier\s*2\s*[-–]\s*3|l3|cnc|relocation)\b|(?:בכיר[הא]?|ראש\s*צוות|סמנכ["']?ל|מנכ["']?ל|מנהל(?:\.?\/?ת)?\s+(?!רשת|מערכות\s+ג'וניור|תיק)|מוביל[.\-\/ת]?|ארכיטקט|רוא[הת]\s*חשבון|הנהלת\s*חשבון|חשב[ת]?\s*שכר|משאבי\s*אנוש|מגייס[ת]?|שיווק|מכירות|פרי\s*סייל|עורכ[ת]?\s*דין|מזכיר[הא]?|פקיד[הת]?|מוקדנ|שליח|נהג|חשמלאי|מכונאי|גרפיקאי|מעצב[ת]?\s+(?:גרפי|מוצר|פנים|אופנה|ux|ui)|מהנדס(?:אי)?[\/.\-]?ת?\s*(?:מכונות|בניין|אזרחי|חשמל\s+בכיר)|עבודת\s+cnc|מפעיל\s+cnc|כיוון\s+cnc|רילוקיי?שן)/i;
+  const isExplicitJunior = /\b(student|intern|internship|junior|jr\.?|entry[- ]?level|graduate|new grad)\b|סטודנט|ג'?וניור|ללא\s*ניסיון|התחלתי/i.test(title);
+  const hardSeniorTitleRe = /\b(senior|sr\.?|staff|principal|lead|leader|team lead|team leader|pod leader|tech lead|director|vp|vice president|head of|chief|cto|ciso|manager|architect|partner|president|counsel|attorney|lawyer|accountant|payroll|recruiter|talent acquisition|hrbp|human resources|account executive|sales development|sdr|bdr|pre[- ]?sales|sales|customer success(?!\s+engineer)|marketing|brand\s*&\s*social|product designer|ux designer|ui\/ux designer|graphic designer|revops|fp&a|office manager|executive assistant|bookkeeper|controller|mid[- ]?level|mid[- ]?senior|experienced|expert|tier\s*3|tier\s*2\s*[-–]\s*3|l3|cnc|relocation)\b|(?:בכיר[הא]?|ראש\s*צוות|סמנכ["']?ל|מנכ["']?ל|מנהל(?:\.?\/?ת)?\s+(?!רשת|רשתות|מערכות|סיסטם|it\b|תיק|אבטחת\s*מידע\s*ג'?וניור)|מוביל[.\-\/ת]?|ארכיטקט|רוא[הת]\s*חשבון|הנהלת\s*חשבון|חשב[ת]?\s*שכר|משאבי\s*אנוש|מגייס[ת]?|שיווק|מכירות|פרי\s*סייל|עורכ[ת]?\s*דין|מזכיר[הא]?|פקיד[הת]?|מוקדנ|שליח|נהג|חשמלאי|מכונאי|גרפיקאי|מעצב[ת]?\s+(?:גרפי|מוצר|פנים|אופנה|ux|ui)|מהנדס(?:אי)?[\/.\-]?ת?\s*(?:מכונות|בניין|אזרחי|חשמל\s+בכיר)|עבודת\s+cnc|מפעיל\s+cnc|כיוון\s+cnc|רילוקיי?שן)/i;
   if (hardSeniorTitleRe.test(title)) {
     if (!(isExplicitStudent && !/\b(senior|lead|leader|manager|director|mid[- ]?level|mid[- ]?senior)\b|בכיר|ראש\s*צוות|מנהל/i.test(title))) {
       const m = title.match(hardSeniorTitleRe);
@@ -511,8 +526,12 @@ function detectDisqualifyingSeniorityOrYoe(raw) {
     }
   }
 
-  const checkText = `${must} ${body}`.trim() || sum;
-  const nonJuniorStmt = checkText.match(/\b(mid[- ]?level and above|not a junior|looking for an experienced|minimum of [3-9] years|at least [3-9] years|mid[- ]senior level)\b/i);
+  const mustClean = stripNiceToHaveAndAboutCompany(must);
+  const checkText = stripNiceToHaveAndAboutCompany(`${must}\n${body}`.trim() || sum);
+  const normalizeJuniorRanges = (t) => String(t || "").replace(/\b(?:0|1)\s*(?:[-–]|to|עד)\s*3\s*(?:years?|yrs?|שנ(?:ים|ות))/gi, "1-2 years");
+  const mustForYoe = normalizeJuniorRanges(mustClean);
+  const bodyForYoe = normalizeJuniorRanges(checkText);
+  const nonJuniorStmt = checkText.match(/\b(mid[- ]?level and above|not a junior|minimum of [3-9] years|at least [3-9] years|mid[- ]senior level)\b/i);
   if (nonJuniorStmt && !isExplicitStudent) return `body:${nonJuniorStmt[0]}`;
 
   const isExplicitTechTitle = /\b(software|cyber|qa|data|soc|developer|devops|backend|frontend|fullstack)\b|מפתח|תוכנה|סייבר|בדיקות/i.test(title);
@@ -522,17 +541,20 @@ function detectDisqualifyingSeniorityOrYoe(raw) {
   }
 
   const yoePatterns = [
-    /\b([3-9]|1\d)\s*(?:\+|plus|\s*[-–]\s*\d+)?\s*(?:years?|yrs?)\s+(?:of\s+|in\s+|as\s+|working\s+|building\s+|developing\s+|hands[- ]on\s+)?(?:[a-z0-9+#./&,'-]+\s+){0,6}?(?:experience|development|engineering|programming|coding|support|analytics|security|cyber|testing|qa|devops|cloud|backend|frontend|full[- ]?stack|data|ad[- ]?tech|industry|production|commercial|working|building|role|roles|field)\b/i,
-    /\b(?:at least|minimum|min\.?|over)\s+(?:of\s+)?([3-9]|1\d)\+?\s*(?:years?|yrs?)\b/i,
-    /\b([3-9]|1\d)\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:proven|relevant|professional|hands[- ]on|practical|commercial|work|direct|related)\b/i,
-    /\b2\s*[-–]\s*([4-9])\s*(?:years?|yrs?)\b/i,
-    /(?:ניסיון\s+(?:מוכח\s+)?(?:של\s+)?([3-9]|1\d)\+?\s*שנ|([3-9]|1\d)\+?\s*שנ(?:ות|ים)\s+ניסיון|לפחות\s+([3-9]|1\d)\s*שנ|2\s*[-–]\s*([4-9])\s*שנ|1\s*[-–]\s*([3-9])\s*שנ)/i,
+    { re: /\b([3-9]|1\d)\s*(?:\+|plus|\s*[-–]\s*\d+)?\s*(?:years?|yrs?)\s+(?:of\s+|in\s+|as\s+|working\s+|building\s+|developing\s+|hands[- ]on\s+)?(?:[a-z0-9+#./&,'-]+\s+){0,6}?(?:experience|development|engineering|programming|coding|support|analytics|security|cyber|testing|qa|devops|cloud|backend|frontend|full[- ]?stack|data|ad[- ]?tech|industry|production|commercial|working|building|role|roles|field)\b/i },
+    { re: /\b(?:at least|minimum|min\.?)\s+(?:of\s+)?([3-9]|1\d)\+?\s*(?:years?|yrs?)\b/i },
+    { re: /\bover\s+([3-9]|1\d)\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:[a-z0-9+#./&-]+\s+){0,4}?(?:experience|development|engineering|working|hands[- ]on|security|testing|qa|data|support)\b/i },
+    { re: /\b([3-9]|1\d)\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:proven|relevant|professional|hands[- ]on|practical|commercial|work|direct|related)\b/i },
+    { re: /\b2\s*[-–]\s*([4-9])\s*(?:years?|yrs?)\b/i, skipForJunior: true },
+    { re: /(?:ניסיון\s+(?:מוכח\s+)?(?:של\s+)?([3-9]|1\d)\+?\s*שנ|([3-9]|1\d)\+?\s*שנ(?:ות|ים)\s+ניסיון|לפחות\s+([3-9]|1\d)\s*שנ)/i },
+    { re: /2\s*[-–]\s*([4-9])\s*שנ/i, skipForJunior: true },
   ];
-  for (const re of yoePatterns) {
-    const mMust = must.match(re);
+  for (const { re, skipForJunior } of yoePatterns) {
+    if (skipForJunior && isExplicitJunior) continue;
+    const mMust = mustForYoe.match(re);
     if (mMust) return `must_yoe:${mMust[0]}`;
     if (!isExplicitStudent) {
-      const mBody = checkText.match(re);
+      const mBody = bodyForYoe.match(re);
       if (mBody) return `body_yoe:${mBody[0]}`;
     }
   }
@@ -1032,7 +1054,7 @@ function evaluateDirectJob(raw, allowGlobalRemote = false) {
 
   // 2. Require either tech-relevant title OR explicit student/intern/junior signal
   const hasJuniorSignal = /\b(student|intern|internship|junior|jr\.?|entry[- ]?level|graduate|new grad|associate|tier 1|help ?desk|noc|soc)\b|סטודנט|ג'?וניור|ללא\s*ניסיון|התחלתי/i.test(title);
-  const hasTechRole = /\b(software|developer|engineer|qa|sdet|test(?:er|ing)?|cyber|security|soc|appsec|pentest|malware|it\b|help ?desk|support engineer|technical support|noc|devops|cloud|sre|data\s+(?:analyst|engineer|scientist)|bi\s+(?:analyst|developer)|(?:security|cyber|soc|fraud|risk|system|qa|business intelligence)\s+analyst|ai\b|ml\b|algorithm|backend|frontend|fullstack|full[- ]stack|mobile|android|ios|embedded|firmware|network|sysadmin|system admin|automation|python|java|react|node|vulnerability|tech ops|solutions engineer|implementation engineer|enablement engineer)\b|מפתח[ת]?|מתכנת[ת]?|תוכנה|פיתוח\s*(?:תוכנה|אתרים|אפליקציות|בינה|ai|full|web|backend|frontend|bi|אוטומציה)|בדיקות\s*(?:תוכנה|אוטומציה|qa|חדירה)|בודק[ת]?\s*(?:תוכנה|אוטומציה|qa)|אבטחת\s*מידע|סייבר|תמיכה\s*טכנית|הלפ\s*דסק|הלפדסק|טכנאי[ת]?\s*(?:מחשבים|pc|it|רשת|תקשורת|מערכות)|איש\/?אשת\s*(?:סיסטם|רשתות|it|תמיכה|help\s*desk|סייבר|אבטחת)|ניהול\s*רשת(?:ות)?|סיסטם|דאטה\s*(?:אנליסט|אנג'ניר)|בינה\s*מלאכותית|אלגוריתמ|ענן|אוטומציה|בקאנד|פרונטאנד|פולסטאק|משובצ|וריפיקציה|מהנדס[ת]?\s*(?:תוכנה|בדיקות|מערכת|אוטומציה|רשתות|ענן|אבטחה|סייבר|אינטגרציה|אלקטרוניקה|חומרה|ai|qa|bi)/i.test(title);
+  const hasTechRole = /\b(software|developer|engineer|qa|sdet|test(?:er|ing)?|cyber|security|soc|appsec|pentest|malware|it\b|help ?desk|support engineer|technical support|noc|devops|cloud|sre|data\s+(?:analyst|engineer|scientist)|bi\s+(?:analyst|developer)|(?:security|cyber|soc|fraud|risk|system|qa|product|business intelligence)\s+analyst|ai\b|ml\b|algorithm|backend|frontend|fullstack|full[- ]stack|mobile|android|ios|embedded|firmware|network|sysadmin|system admin|automation|python|java|react|node|vulnerability|tech ops|solutions engineer|implementation engineer|enablement engineer|salesforce|servicenow|sap\b|erp\b|crm\b|rpa\b|uipath|grc\b|iam\b|infosec|osint|dfir|secops|vlsi|asic|fpga|chip|verification|validation|hardware|robotics|computer vision|dsp\b|systems engineer|integration engineer|build engineer|release engineer|lab engineer|product analyst)\b|מפתח[ת]?|מתכנת[ת]?|תוכנה|פיתוח\s*(?:תוכנה|אתרים|אפליקציות|בינה|ai|full|web|backend|frontend|bi|אוטומציה)|בדיקות\s*(?:תוכנה|אוטומציה|qa|חדירה)|בודק[ת]?\s*(?:תוכנה|אוטומציה|qa)|אבטחת\s*מידע|סייבר|תמיכה\s*טכנית|הלפ\s*דסק|הלפדסק|טכנאי[ת]?\s*(?:מחשבים|pc|it|רשת|תקשורת|מערכות)|איש\/?אשת\s*(?:סיסטם|רשתות|it|תמיכה|help\s*desk|סייבר|אבטחת)|ניהול\s*רשת(?:ות)?|סיסטם|דאטה\s*(?:אנליסט|אנג'ניר)|בינה\s*מלאכותית|אלגוריתמ|ענן|אוטומציה|בקאנד|פרונטאנד|פולסטאק|משובצ|וריפיקציה|מיישמ|הטמע|מערכות\s*מידע|אינטגרצי|רובוטיק|שבבים|אלקטרוניק|מהנדס[ת]?\s*(?:תוכנה|בדיקות|מערכת|אוטומציה|רשתות|ענן|אבטחה|סייבר|אינטגרציה|אלקטרוניקה|חומרה|ai|qa|bi)/i.test(title);
   if (!hasTechRole && !(hasJuniorSignal && /\b(tech|software|data|cyber|qa|it|cloud|dev|ops|product|analytics|code|system)\b|תוכנה|סייבר|טכנולוג|הייטק|מחשבים|מערכות|רשת/i.test(`${title} ${body.slice(0, 400)}`))) {
     return null;
   }
@@ -1047,7 +1069,7 @@ function evaluateDirectJob(raw, allowGlobalRemote = false) {
   const expHint = `${String(raw.experience_level_raw || "")} ${body}`;
   if (expHint.length > 2) {
     if (/\b2\s*(?:\+|plus)?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:[a-z0-9+#./&-]+\s+){0,4}?(?:experience|proven|hands[- ]on|development|engineering|support|security)\b|2\s*שנות\s*ניסיון|שנתיים\s*ניסיון/i.test(expHint)) minYears = 2;
-    else if (/\b1\s*(?:\+|plus|\s*[-–]\s*2)?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:[a-z0-9+#./&-]+\s+){0,4}?(?:experience|proven|hands[- ]on|development|engineering|support|security)\b|1\s*[-–]\s*2\s*שנ|עד\s*שנה|שנת\s*ניסיון/i.test(expHint)) minYears = 1;
+    else if (/\b1\s*(?:\+|plus|\s*(?:[-–]|to)\s*[23])?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:[a-z0-9+#./&-]+\s+){0,4}?(?:experience|proven|hands[- ]on|development|engineering|support|security)\b|1\s*(?:[-–]|עד)\s*[23]\s*שנ|עד\s*שנה|שנת\s*ניסיון/i.test(expHint)) minYears = 1;
   }
 
   const isStudent = /\b(student|intern|internship|סטודנט)\b/i.test(`${title} ${body.slice(0, 400)}`);
@@ -1503,19 +1525,39 @@ async function fetchLiveJobDetail(rawUrl) {
       return null;
     }
 
-    // 3. Comeet detail page (POSITION_DATA JSON contains details: [{name, value}])
+    // 3. Comeet detail page — parse ONLY the single target position (POSITION_DATA), NEVER all company jobs!
     if (/comeet\.co(?:m)?\/jobs\//i.test(url)) {
       const html = await fetchTextSafe(url, 9000);
       if (html) {
+        let posObj = null;
+        const pdMatch = html.match(/POSITION_DATA\s*=\s*(\{[\s\S]*?\});\s*\r?\n\s*(?:CANDIDATE_DATA|QUESTIONNAIRES_DATA|USER_DATA)/)
+          || html.match(/POSITION_DATA\s*=\s*(\{[^\n]+\});/);
+        if (pdMatch) {
+          posObj = safeJsonParse(pdMatch[1], null);
+        }
+        if (!posObj) {
+          const uid = url.split("?")[0].split("/").filter(Boolean).pop() || "";
+          const cpdMatch = html.match(/COMPANY_POSITIONS_DATA\s*=\s*(\[[\s\S]*?\]);\s*\r?\n\s*POSITION_DATA/);
+          if (cpdMatch && uid) {
+            const arr = safeJsonParse(cpdMatch[1], []);
+            if (Array.isArray(arr)) {
+              posObj = arr.find((p) => String(p?.uid || "").toLowerCase() === uid.toLowerCase()) || null;
+            }
+          }
+        }
+        if (!posObj) {
+          if (/POSITION_DATA\s*=\s*null\s*;/.test(html)) {
+            return { sourceType: "comeet", closed: true, fullText: "", experience: "", overview: "", must: "", nice: "" };
+          }
+          return null;
+        }
+        const details = posObj?.custom_fields?.details || posObj?.details || [];
         const chunks = [];
-        const detRe = /\{"name"\s*:\s*"([^"]+)"\s*,\s*"value"\s*:\s*"((?:\\.|[^"\\])*)"/g;
-        let match;
-        while ((match = detRe.exec(html)) !== null) {
-          const name = match[1];
-          if (/description|requirement|qualif|responsib|about the role|nice to have|advantage|bonus|what you/i.test(name)) {
-            let val = match[2];
-            try { val = JSON.parse(`"${val}"`); } catch {}
-            chunks.push(`<h3>${name}</h3>${val}`);
+        if (Array.isArray(details)) {
+          for (const item of details) {
+            const name = String(item?.name || "").trim();
+            const val = String(item?.value || "").trim();
+            if (name && val) chunks.push(`<h3>${name}</h3>${val}`);
           }
         }
         if (chunks.length) {
@@ -1524,7 +1566,7 @@ async function fetchLiveJobDetail(rawUrl) {
           return {
             sourceType: "comeet",
             fullText: stripHtmlBasic(combined),
-            experience: "",
+            experience: String(posObj?.experience_level || "").trim(),
             overview: parsed.role_overview,
             must: parsed.requirements_must,
             nice: parsed.requirements_nice,
@@ -1608,6 +1650,11 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 10) {
     if (rawOv.length < 60 || rawMust.length < 60) {
       const detail = await fetchLiveJobDetail(job.url);
       if (detail) {
+        if (detail.closed) {
+          await env.DB.prepare("UPDATE jobs SET publish_status = 'rejected', updated_at = ? WHERE id = ?").bind(now, job.id).run();
+          purged++;
+          continue;
+        }
         rawBody = detail.fullText || "";
         const disq = detectDisqualifyingSeniorityOrYoe({
           title: job.title,
@@ -1615,8 +1662,10 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 10) {
           body: rawBody,
           experience_level_raw: detail.experience || "",
         });
-        if (disq) {
-          // Tombstone instead of DELETE so Direct ATS batches NEVER re-insert it!
+        const isExplicitEntryTitle = /\b(student|intern|internship|junior|jr\.?|entry[- ]?level|graduate|new grad)\b|סטודנט|ג'?וניור|ללא\s*ניסיון/i.test(job.title);
+        const isHardNonAmbiguousDisq = /^(title:|talent_pool|nontech_body:)/.test(disq);
+        if (disq && (!isExplicitEntryTitle || isHardNonAmbiguousDisq)) {
+          // Tombstone unambiguous senior/non-tech traps; let Workers AI judge borderline Junior/Student roles fairly!
           await env.DB.prepare("UPDATE jobs SET publish_status = 'rejected', updated_at = ? WHERE id = ?").bind(now, job.id).run();
           purged++;
           continue;
@@ -1644,17 +1693,26 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 10) {
       }
     }
 
-    const prompt = `אתה עורך משרות הייטק ישראלי. תרגם וסכם את פרטי המשרה הבאה לעברית פשוטה, ישירה וברורה ("תכל'ס ודוגרי", בלי שפה שיווקית ובלי חפירות).
+    const prompt = `אתה עורך משרות הייטק ישראלי בעל שיקול דעת חי. תרגם וסכם את פרטי המשרה הבאה לעברית פשוטה, ישירה וברורה ("תכל'ס ודוגרי", בלי שפה שיווקית ובלי חפירות).
 השאר שמות טכנולוגיות באנגלית (כגון Python, SQL, Linux, Docker, AWS, React, QA, SOC).
 אל תמציא דרישות או ממוצע ציונים אם לא הופיעו במקור!
+עקרון שיקול דעת חי (איזון חכם — בלי סינון אלגוריתמי טיפש!):
+- אל תפסול משרת ג'וניור/סטודנט בגלל טווח "1-3 שנים" / "1-3 years" (מינימום שנה — שמור וציין זאת בבירור).
+- אל תפסול אם "3+ years" מופיע רק ב"יתרון / Nice to have" או בתיאור ותק החברה.
+- אל תפסול תואר כמו "מנהל/ת רשת / רשתות / סיסטם / מערכות מידע / IT ג'וניור".
+- החזר verdict = "reject" אך ורק אם לפי הכוונה האמיתית של המודעה נדרשות 3+ שנות ניסיון חובה, או שהתפקיד בכיר/ניהולי/לא-טכנולוגי/לא בישראל.
 החזר JSON תקני בלבד עם המפתחות הבאים:
+- verdict: "keep" או "reject"
+- reject_reason: מחרוזת קצרה אם verdict הוא "reject", אחרת ""
 - summary_he: משפט אחד חד בעברית (עד 130 תווים) מה התפקיד
 - role_overview: מערך של 2-3 נקודות קצרות בעברית מה עושים בפועל
-- requirements_must: מערך של 3-6 נקודות קצרות בעברית המכסות במפורש: (1) שנות ניסיון ("ללא ניסיון / סטודנט" או "עד שנה" או "1-2 שנים"), (2) תואר/לימודים/יתרת סמסטרים + ממוצע ציונים (GPA) אם צוין, (3) טכנולוגיות חובה, (4) דרישות קריטיות נוספות (ימים בשבוע/היקף/משמרות/אנגלית/סיווג אם צוינו)
+- requirements_must: מערך של 3-6 נקודות קצרות בעברית המכסות במפורש: (1) שנות ניסיון ("ללא ניסיון / סטודנט" או "עד שנה" או "1-2 שנים" או "1-3 שנים"), (2) תואר/לימודים/יתרת סמסטרים + ממוצע ציונים (GPA) אם צוין, (3) טכנולוגיות חובה, (4) דרישות קריטיות נוספות (ימים בשבוע/היקף/משמרות/אנגלית/סיווג אם צוינו)
 - requirements_nice: מערך של 0-3 יתרונות קצרים בעברית
 - required_skills: מערך של עד 8 מילות מפתח טכנולוגיות חובה באנגלית
 - nice_to_have_skills: מערך של עד 6 מילות מפתח יתרון באנגלית
-- min_years_exp: מספר שלם 0, 1 או 2
+- min_years_exp: מספר שלם 0, 1 או 2`;
+
+    const promptWithJob = `${prompt}
 
 כותרת: ${job.title}
 חברה: ${job.company}
@@ -1678,7 +1736,7 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 10) {
         const res = await env.AI.run(model, {
           messages: [
             { role: "system", content: "Return strictly valid JSON only with the requested keys. Write concise, plain Israeli Hebrew for junior tech candidates." },
-            { role: "user", content: prompt },
+            { role: "user", content: promptWithJob },
           ],
           max_tokens: 1400,
           temperature: 0.15,
@@ -1706,6 +1764,12 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 10) {
 
     if (!parsed || typeof parsed !== "object") {
       errors++;
+      continue;
+    }
+
+    if (String(parsed.verdict || "keep").toLowerCase().trim() === "reject") {
+      await env.DB.prepare("UPDATE jobs SET publish_status = 'rejected', updated_at = ? WHERE id = ?").bind(now, job.id).run();
+      purged++;
       continue;
     }
 
@@ -2075,7 +2139,7 @@ export default {
 
         return json({
           ok: true,
-          version: "12.3.0-zero-naked-gate",
+          version: "12.4.0-smart-ai-filter",
           observability_enabled: true,
           workers_ai_bound: Boolean(env.AI),
           pending_enrich_jobs: pendingEnrichJobs,
