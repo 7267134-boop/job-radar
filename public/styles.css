@@ -83,7 +83,7 @@ body {
   color: var(--text);
   transition: background-color 0.25s ease, color 0.25s ease;
   min-height: 100vh;
-  overflow-x: hidden;
+  overflow-x: clip;
   line-height: 1.5;
 }
 .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
@@ -95,7 +95,7 @@ body.mode-advanced .simple-only { display: none !important; }
 
 /* Floating Rounded Header */
 header {
-  position: sticky; top: 0; z-index: 60;
+  position: sticky; top: 0; z-index: 500;
   backdrop-filter: blur(20px) saturate(160%);
   background: var(--glass);
   border-bottom: 1px solid var(--border);
@@ -710,7 +710,8 @@ table.data-table tbody tr:last-child td { border-bottom: none; }
   body.mode-simple .filters { grid-template-columns: 1fr 1fr; border-radius: 26px; }
 }
 @media (max-width: 720px) {
-  header { position: static; padding: 12px 14px; }
+  header { position: relative; z-index: 500; padding: 12px 14px; }
+  .mood-popover { position: fixed; top: 68px; left: 12px; right: 12px; width: auto; max-width: none; }
   .tabs, main { padding-left: 12px; padding-right: 12px; }
   .jobs-grid, body.mode-simple .jobs-grid, .grid-2, .cv-list { grid-template-columns: 1fr; }
   body.mode-simple .filters { grid-template-columns: 1fr; border-radius: 24px; }
@@ -2680,8 +2681,12 @@ body {
 .mood-popover {
   position: absolute;
   top: calc(100% + 8px);
+  inset-inline-start: auto;
   inset-inline-end: 0;
   width: 280px;
+  max-width: calc(100vw - 24px);
+  max-height: 75vh;
+  overflow-y: auto;
   background: var(--card);
   border: 1.5px solid var(--border);
   border-radius: 16px;
@@ -3286,14 +3291,18 @@ body {
 .loc-popover {
   position: absolute;
   top: calc(100% + 8px);
-  inset-inline-start: 0;
+  inset-inline-end: 0;
   width: min(350px, 92vw);
+  max-width: calc(100vw - 24px);
   background: var(--card);
   border: 1.5px solid var(--border);
   border-radius: 20px;
   padding: 14px;
   box-shadow: 0 22px 50px rgba(15, 23, 42, 0.22);
   z-index: 900;
+}
+@media (max-width: 640px) {
+  .loc-popover { position: fixed; top: 84px; left: 12px; right: 12px; width: auto; max-width: none; }
 }
 .loc-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .loc-city-list {
@@ -3388,12 +3397,13 @@ body {
 .company-logo-tile {
   position: relative; z-index: 2;
   width: 68px; height: 68px; border-radius: 18px;
-  background: #ffffff;
+  background: linear-gradient(135deg, #f8fafc 0%, #dbe6f0 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.78);
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.22);
   display: flex; align-items: center; justify-content: center;
   padding: 8px; overflow: hidden;
 }
-.company-logo-tile img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.company-logo-tile img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.28)); }
 .company-banner-name {
   position: relative; z-index: 2; margin-inline-start: 14px;
   color: #fff; font-weight: 800; font-size: 16px; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
