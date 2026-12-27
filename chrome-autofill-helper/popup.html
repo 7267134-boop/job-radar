@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<title>Job Radar Autofill Pro v9.8</title>
+<style>
+  body { width: 310px; margin: 0; padding: 16px; font-family: system-ui, -apple-system, sans-serif; background: linear-gradient(160deg, #faf9f5, #ecfdf5); color: #0f172a; }
+  .card { background: rgba(255,255,255,0.92); border: 1.5px solid rgba(13,148,136,0.18); border-radius: 22px; padding: 14px; box-shadow: 0 12px 28px -12px rgba(13,148,136,0.18); }
+  h1 { margin: 0 0 4px 0; font-size: 16px; color: #0f766e; }
+  .sub { font-size: 11.5px; color: #475569; margin-bottom: 12px; }
+  .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(16,185,129,0.14); color: #047857; margin-bottom: 10px; }
+  label { display: block; font-size: 11.5px; font-weight: 700; margin: 8px 0 3px; color: #334155; }
+  input { width: 100%; box-sizing: border-box; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(13,148,136,0.24); font-family: inherit; font-size: 12.5px; outline: none; }
+  input:focus { border-color: #0d9488; }
+  button { width: 100%; margin-top: 12px; padding: 10px; border: none; border-radius: 999px; background: linear-gradient(135deg, #0d9488, #ff4f79); color: #fff; font-weight: 700; font-size: 13px; cursor: pointer; }
+  #msg { font-size: 11.5px; color: #0f766e; text-align: center; margin-top: 8px; min-height: 16px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>🎯 Job Radar Autofill Pro v9.8</h1>
+    <div class="sub">מילוי מאובטח ל-17 לוחות ATS ודרושים בישראל ובעולם</div>
+    <div class="pill">🛡️ MV3 • Shadow DOM סגור • אפס שליחה עיוורת</div>
+    <label for="pName">שם מלא</label><input id="pName" placeholder="שם פרטי ומשפחה" />
+    <label for="pEmail">אימייל להגשות</label><input id="pEmail" placeholder="name@example.com" />
+    <label for="pPhone">טלפון</label><input id="pPhone" placeholder="05X-XXXXXXX" />
+    <label for="pCity">העיר שלי</label><input id="pCity" placeholder="תל אביב / חיפה / ירושלים..." />
+    <label for="pLinkedin">LinkedIn</label><input id="pLinkedin" placeholder="https://linkedin.com/in/..." />
+    <button id="saveBtn" type="button">💾 שמור פרופיל מקומי מאובטח</button>
+    <div id="msg"></div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+name = "job-radar-api"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[triggers]
+# Pure Gemini Clockwork Pipeline (v9.8.2):
+# :00 Gemini Hourly Web & ATS Scanner -> :10 Gemini 30-CV Profiler -> :20 Cloudflare Sync
+# :30 Gemini Active Browser Roaming   -> :50 Cloudflare Sync
+crons = ["*/15 * * * *"]
+
+[vars]
+# Replace with your public Google Sheet CSV export URL (Gemini_Jobs_Live_Feed)
+GEMINI_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/REPLACE_WITH_PUBLIC_FEED_SHEET_ID/export?format=csv"
+# Set DRIVE_BRIDGE_URL to your deployed Google Apps Script Web App URL (from drive_bridge/Code.gs)
+DRIVE_BRIDGE_URL = ""
+# Lock ALLOWED_ORIGIN to your exact Cloudflare Pages domain after first deploy
+ALLOWED_ORIGIN = "https://your-job-radar.pages.dev"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "job-radar-db"
+database_id = "REPLACE_WITH_D1_ID"

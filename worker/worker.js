@@ -1,0 +1,1020 @@
+// Job Radar v9.4 Flagship (Hardened + MisroTech Direct-ATS) — Cloudflare Worker API
+// Zero-Cost Serverless: D1 + Google Drive Vault + Full CRM + Ghost-Job/Agency Metadata
+const MAX_CVS_PER_USER = 30;
+const MAX_JSON_BYTES = 131072; // 128 KB max JSON payload (UTF-8 bytes)
+const MAX_CSV_BYTES = 5 * 1024 * 1024; // 5 MB max sheet CSV
+const MAX_PDF_BYTES = 5 * 1024 * 1024;
+const VALID_STAGES = new Set(["new", "saved", "applied", "screen", "interview", "offer", "rejected", "ghosted"]);
+const DIRECT_ATS_DOMAINS = [
+  "greenhouse.io", "lever.co", "ashbyhq.com", "comeet.com", "comeet.co",
+  "myworkdayjobs.com", "smartrecruiters.com", "workable.com",
+  "breezy.hr", "recruitee.com", "bamboohr.com", "icims.com", "jobvite.com",
+  "successfactors.eu", "successfactors.com", "taleo.net", "pinpointhq.com",
+  "rippling.com", "personio.de", "personio.com", "teamtailor.com", "jazzhr.com",
+  "jobs.careers.microsoft.com", "amazon.jobs",
+  "careers.elbitsystems.com", "careers.rafael.co.il", "jobs.iai.co.il",
+  "careers.eladsoft.com", "careers.matrix.co.il"
+];
+const AGENCY_COMPANY_PATTERNS = [
+  /חברה חסויה/i, /חברת השמה/i, /חברת הייטק חסויה/i, /מיקור חוץ/i,
+  /\boutsourcing\b/i, /\bstaffing\b/i, /\bconfidential\b/i, /\brecruitment agency\b/i,
+  /\bgotfriends\b/i, /\bsqlink\b/i, /\bnisha\b/i, /\bethosia\b/i, /\bcps jobs\b/i,
+  /\bmanpower\b/i, /\bors\b/i, /\bdialog\b/i, /\bsee\.v\b/i, /\bexperis\b/i
+];
+const AGENCY_SUMMARY_PATTERNS = [
+  /חברה חסויה/i, /חברת השמה/i, /חברת הייטק חסויה/i, /מיקור חוץ/i,
+  /\brecruitment agency\b/i, /\bstaffing agency\b/i, /\bconfidential employer\b/i
+];
+
+function safeJsonParse(str, fallback = {}) {
+  if (!str || typeof str !== "string") return fallback;
+  try { return JSON.parse(str); } catch { return fallback; }
+}
+
+function sanitizeFilename(raw) {
+  const cleaned = String(raw || "cv.pdf")
+    .replace(/[\r\n\t\\/:*?"<>|]+/g, "_")
+    .replace(/\.\.+/g, ".")
+    .trim();
+  return (cleaned || "cv.pdf").slice(0, 180);
+}
+
+function buildHeaders(request, env, extra = {}) {
+  const origin = request.headers.get("Origin") || "";
+  const allowed = (env.ALLOWED_ORIGIN || "*").trim();
+  let allowOrigin = "*";
+  let allowCreds = false;
+  if (allowed !== "*") {
+    const list = allowed.split(",").map((s) => s.trim()).filter(Boolean);
+    if (list.includes(origin)) {
+      allowOrigin = origin;
+      allowCreds = true;
+    } else {
+      allowOrigin = list[0] || "null";
+      allowCreds = false;
+    }
+  }
+  const hdrs = {
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Ingest-Key",
+    "Vary": "Origin",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+    "Permissions-Policy": "geolocation=(), microphone=(), camera=(), payment=()",
+    "Cache-Control": "no-store",
+    ...extra,
+  };
+  if (allowCreds) hdrs["Access-Control-Allow-Credentials"] = "true";
+  return hdrs;
+}
+
+function isOriginAllowed(request, env) {
+  const allowed = (env.ALLOWED_ORIGIN || "*").trim();
+  if (allowed === "*") return true;
+  const origin = request.headers.get("Origin") || "";
+  const list = allowed.split(",").map((s) => s.trim()).filter(Boolean);
+  if (origin) return list.includes(origin);
+  const sfs = (request.headers.get("Sec-Fetch-Site") || "").toLowerCase();
+  if (sfs === "cross-site") return false;
+  return true;
+}
+
+function json(data, status, request, env, extraHeaders = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", ...buildHeaders(request, env, extraHeaders) },
+  });
+}
+
+function makeSessionCookie(token, request, clear = false) {
+  const isHttps = new URL(request.url).protocol === "https:";
+  const name = isHttps ? "__Host-jr_session" : "jr_session";
+  const attrs = ["Path=/", "HttpOnly", "SameSite=Lax"];
+  if (isHttps) attrs.push("Secure");
+  if (clear) {
+    attrs.push("Max-Age=0");
+    return `${name}=; ${attrs.join("; ")}`;
+  }
+  attrs.push(`Max-Age=${14 * 86400}`);
+  return `${name}=${encodeURIComponent(token)}; ${attrs.join("; ")}`;
+}
+
+function readCookie(request, names) {
+  const raw = request.headers.get("Cookie") || "";
+  if (!raw) return "";
+  const parts = raw.split(";").map((p) => p.trim());
+  for (const name of names) {
+    const prefix = name + "=";
+    for (const p of parts) {
+      if (p.startsWith(prefix)) {
+        try { return decodeURIComponent(p.slice(prefix.length)); } catch { return ""; }
+      }
+    }
+  }
+  return "";
+}
+
+function toHex(buf) {
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function timingSafeEqualStr(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function sha256Hex(str) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return toHex(buf);
+}
+
+async function hashPassword(password, salt) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: new TextEncoder().encode(salt), iterations: 100000, hash: "SHA-256" },
+    key, 256
+  );
+  return toHex(bits);
+}
+
+function bytesToBase64Url(bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function base64UrlToBytes(b64u) {
+  const b64 = b64u.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((b64u.length + 3) % 4);
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function signToken(payload, secret) {
+  if (!secret) throw new Error("Server misconfigured: JWT_SECRET missing");
+  const data = bytesToBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = toHex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data)));
+  return `${data}.${sig}`;
+}
+
+async function verifyToken(token, secret) {
+  if (!secret || !token || !token.includes(".")) return null;
+  const [data, sig] = token.split(".");
+  if (!/^[0-9a-f]{64}$/i.test(sig || "")) return null;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  const sigBytes = new Uint8Array(sig.match(/.{2}/g).map((h) => parseInt(h, 16)));
+  const ok = await crypto.subtle.verify("HMAC", key, sigBytes, new TextEncoder().encode(data));
+  if (!ok) return null;
+  try {
+    const obj = JSON.parse(new TextDecoder().decode(base64UrlToBytes(data)));
+    if (obj.exp && Date.now() > obj.exp) return null;
+    return obj;
+  } catch { return null; }
+}
+
+async function getAuthUser(request, env) {
+  const auth = request.headers.get("Authorization") || "";
+  if (auth.startsWith("Bearer ")) {
+    const u = await verifyToken(auth.slice(7).trim(), env.JWT_SECRET);
+    if (u) return u;
+  }
+  const cookieTok = readCookie(request, ["__Host-jr_session", "jr_session"]);
+  if (cookieTok) return verifyToken(cookieTok, env.JWT_SECRET);
+  return null;
+}
+
+async function checkRateLimit(env, key, maxHits, windowMs) {
+  const now = Date.now();
+  const nextReset = now + windowMs;
+  const row = await env.DB.prepare(
+    `INSERT INTO rate_limits (rl_key, hits, reset_at) VALUES (?, 1, ?)
+     ON CONFLICT(rl_key) DO UPDATE SET
+       hits = CASE WHEN ? > rate_limits.reset_at THEN 1 ELSE rate_limits.hits + 1 END,
+       reset_at = CASE WHEN ? > rate_limits.reset_at THEN excluded.reset_at ELSE rate_limits.reset_at END
+     RETURNING hits`
+  ).bind(key, nextReset, now, now).first();
+  return !row || row.hits <= maxHits;
+}
+
+async function readBoundedJson(request, maxBytes = MAX_JSON_BYTES) {
+  const cl = parseInt(request.headers.get("Content-Length") || "0", 10);
+  if (cl > maxBytes) throw new Error("Payload too large");
+  const text = await request.text();
+  if (new TextEncoder().encode(text).byteLength > maxBytes) throw new Error("Payload too large");
+  return JSON.parse(text || "{}");
+}
+
+function normalizeUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl.trim());
+    const drop = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "ref", "trk", "trackingId", "gh_src", "source", "fbclid", "gclid", "coref", "t"];
+    for (const k of drop) u.searchParams.delete(k);
+    return (u.origin + u.pathname.replace(/\/+$/, "") + (u.search ? u.search : "")).toLowerCase();
+  } catch { return (rawUrl || "").trim().toLowerCase(); }
+}
+
+// Strict hostname matching (prevents ?ref=greenhouse.io or fakegreenhouse.io.evil.com spoofing)
+function isDirectAtsUrl(url) {
+  try {
+    const u = new URL(String(url || "").trim());
+    if (u.protocol !== "https:" && u.protocol !== "http:") return false;
+    const host = u.hostname.toLowerCase();
+    const path = u.pathname.toLowerCase();
+    if (DIRECT_ATS_DOMAINS.some((d) => host === d || host.endsWith("." + d))) return true;
+    if ((host === "www.google.com" || host === "google.com") && path.startsWith("/about/careers/")) return true;
+    if (path.includes("/careers/co/") || u.searchParams.has("positionuid") || u.searchParams.has("gh_jid")) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function detectAgencyFlag(job) {
+  const comp = String(job.company || "");
+  const sum = String(job.summary_he || "");
+  if (AGENCY_COMPANY_PATTERNS.some((re) => re.test(comp))) return 1;
+  if (AGENCY_SUMMARY_PATTERNS.some((re) => re.test(sum))) return 1;
+  return 0;
+}
+
+function normalizeIsoDate(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const t = Date.parse(s);
+  return Number.isNaN(t) ? "" : new Date(t).toISOString().slice(0, 10);
+}
+
+function normalizeTextToken(s) {
+  return (s || "").toLowerCase()
+    .replace(/\b(israel|tel aviv|jerusalem|haifa|herzliya|raanana|petah tikva|hybrid|remote|full[- ]?time|part[- ]?time|ltd|inc|corp)\b/g, " ")
+    .replace(/[^a-z0-9\u0590-\u05ff]+/g, " ").trim().replace(/\s+/g, " ");
+}
+
+function computeSimpleSimhash(text) {
+  const tokens = normalizeTextToken(text).split(" ").filter((t) => t.length >= 2);
+  const v = new Int32Array(32);
+  for (const tok of tokens) {
+    let h = 2166136261;
+    for (let i = 0; i < tok.length; i++) {
+      h ^= tok.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    for (let b = 0; b < 32; b++) v[b] += ((h >>> b) & 1) ? 1 : -1;
+  }
+  let out = 0;
+  for (let b = 0; b < 32; b++) if (v[b] > 0) out |= (1 << b);
+  return (out >>> 0).toString(16).padStart(8, "0");
+}
+
+async function computeCanonicalKey(job) {
+  if (job.canonical_key && job.canonical_key.trim().length >= 8) return job.canonical_key.trim().toLowerCase().slice(0, 64);
+  return (await sha256Hex(`${normalizeTextToken(job.company || "unknown")}|${normalizeTextToken(job.title || "role")}`)).slice(0, 24);
+}
+
+function parseCsvRfc4180(text) {
+  const rows = [];
+  let row = [], field = "", inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQuotes) {
+      if (c === '"' && text[i + 1] === '"') { field += '"'; i++; }
+      else if (c === '"') inQuotes = false;
+      else field += c;
+    } else {
+      if (c === '"') inQuotes = true;
+      else if (c === ",") { row.push(field); field = ""; }
+      else if (c === "\n" || c === "\r") {
+        if (c === "\r" && text[i + 1] === "\n") i++;
+        row.push(field); field = "";
+        if (row.some((cell) => cell.trim() !== "")) rows.push(row);
+        row = [];
+      } else field += c;
+    }
+  }
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    if (row.some((cell) => cell.trim() !== "")) rows.push(row);
+  }
+  if (rows.length < 2) return [];
+  const headers = rows[0].map((h) => h.trim().toLowerCase());
+  return rows.slice(1).map((r) => {
+    const obj = {};
+    headers.forEach((h, idx) => { obj[h] = (r[idx] || "").trim(); });
+    return obj;
+  });
+}
+
+function parseMinYears(val) {
+  if (val === undefined || val === null || val === "") return 0;
+  const m = String(val).match(/\d+/);
+  if (!m) return 0;
+  return Math.max(0, Math.min(20, parseInt(m[0], 10)));
+}
+
+function addDaysIso(isoStr, days) {
+  const d = isoStr ? new Date(isoStr) : new Date();
+  if (Number.isNaN(d.getTime())) return new Date(Date.now() + days * 86400000).toISOString();
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString();
+}
+
+async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") {
+  let inserted = 0, merged = 0;
+  const now = new Date().toISOString();
+
+  for (const raw of jobsList) {
+    const title = (raw.title || "").trim();
+    const company = (raw.company || "").trim();
+    const url = (raw.url || "").trim();
+    if (!title || !company || !url || !/^https?:\/\//i.test(url)) continue;
+
+    const cKey = await computeCanonicalKey(raw);
+    const cUrl = normalizeUrl(url);
+    const srcName = (raw.source || defaultSource).trim();
+    const reqSkills = (raw.required_skills || "").trim();
+    const niceSkills = (raw.nice_to_have_skills || "").trim();
+    const minYears = parseMinYears(raw.min_years_exp);
+    const summaryHe = (raw.summary_he || "").trim();
+    const directAts = isDirectAtsUrl(url) ? 1 : 0;
+    const agencyFlag = detectAgencyFlag({ company, title, summary_he: summaryHe, url });
+    const simhash = computeSimpleSimhash(`${company} ${title} ${reqSkills}`);
+    const normDate = normalizeIsoDate(raw.published_date);
+
+    const existing = await env.DB.prepare(
+      "SELECT id, url, sources_json, published_date, freshness, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, updated_at FROM jobs WHERE canonical_key = ? OR canonical_url = ? ORDER BY updated_at DESC LIMIT 1"
+    ).bind(cKey, cUrl).first();
+
+    if (existing) {
+      let sources = safeJsonParse(existing.sources_json, []);
+      if (!Array.isArray(sources)) sources = [];
+      if (!sources.includes(srcName)) sources.push(srcName);
+
+      const bestUrl = (!isDirectAtsUrl(existing.url) && directAts === 1) ? url : existing.url;
+      const bestDirect = (existing.is_direct_ats || directAts) ? 1 : 0;
+      const bestAgency = agencyFlag; // recompute cleanly so fixed heuristics can clear old false positives
+      const prevNormDate = normalizeIsoDate(existing.published_date);
+      const bestDate = (normDate && (!prevNormDate || normDate > prevNormDate)) ? normDate : (prevNormDate || existing.published_date);
+      const bestFreshness = raw.freshness || existing.freshness;
+      const bestReq = reqSkills || existing.required_skills || "";
+      const bestNice = niceSkills || existing.nice_to_have_skills || "";
+      const bestMinYrs = (raw.min_years_exp !== undefined && raw.min_years_exp !== "") ? minYears : (existing.min_years_exp || 0);
+      const bestSummary = summaryHe || existing.summary_he || "";
+
+      let repostCount = Number(existing.repost_count || 1);
+      const prevUpd = existing.updated_at ? Date.parse(existing.updated_at) : 0;
+      const newerDate = Boolean(normDate && prevNormDate && normDate > prevNormDate);
+      if (newerDate || (prevUpd && (Date.now() - prevUpd) >= 3 * 86400000)) {
+        repostCount += 1;
+      }
+
+      await env.DB.prepare(
+        "UPDATE jobs SET url = ?, sources_json = ?, published_date = ?, freshness = ?, repost_count = ?, simhash = ?, is_direct_ats = ?, agency_flag = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, summary_he = ?, updated_at = ? WHERE id = ?"
+      ).bind(bestUrl, JSON.stringify(sources), bestDate, bestFreshness, repostCount, simhash, bestDirect, bestAgency, bestReq, bestNice, bestMinYrs, bestSummary, now, existing.id).run();
+      merged++;
+    } else {
+      const id = crypto.randomUUID();
+      await env.DB.prepare(
+        `INSERT INTO jobs (id, canonical_key, canonical_url, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, simhash, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, sources_json, priority, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(
+        id, cKey, cUrl, title, company, url,
+        raw.location || "Israel", raw.work_mode || "Hybrid", raw.level || "Student / Junior",
+        raw.scope || "Flexible", raw.domain || raw.cluster || "Software Student / General SWE",
+        raw.freshness || "עדכני: 3-7 ימים", normDate || now.slice(0, 10),
+        raw.first_seen_at || now, simhash, directAts, agencyFlag,
+        reqSkills, niceSkills, minYears, summaryHe,
+        JSON.stringify([srcName]), raw.priority || "בינונית", now, now
+      ).run();
+      inserted++;
+    }
+  }
+  return { fetched: jobsList.length, inserted, merged };
+}
+
+async function syncFromGeminiSheet(env) {
+  const csvUrl = env.GEMINI_SHEET_CSV_URL;
+  const now = new Date().toISOString();
+  if (!csvUrl) return { ok: false, error: "GEMINI_SHEET_CSV_URL not configured" };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    const resp = await fetch(csvUrl, { headers: { "User-Agent": "JobRadar-CloudflareWorker/9.0" }, redirect: "follow", signal: ctrl.signal });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching Gemini Sheet CSV`);
+    const text = await resp.text();
+    if (new TextEncoder().encode(text).byteLength > MAX_CSV_BYTES) throw new Error("Sheet CSV exceeded 5 MB limit");
+    if (text.trim().startsWith("<!DOCTYPE") || text.trim().startsWith("<html")) {
+      throw new Error("הגיליון עדיין לא משותף כ-'כל מי שיש לו קישור (צפייה)'");
+    }
+    const rows = parseCsvRfc4180(text);
+    const stats = await upsertJobsBatch(env, rows, "Gemini AI Scan");
+    await env.DB.prepare(
+      "INSERT INTO sync_runs (source, fetched, inserted, merged, status, error, ran_at) VALUES (?, ?, ?, ?, 'ok', '', ?)"
+    ).bind("Gemini Live Sheet", stats.fetched, stats.inserted, stats.merged, now).run();
+    return { ok: true, ...stats, ran_at: now };
+  } catch (err) {
+    const msg = String(err.message || err);
+    await env.DB.prepare(
+      "INSERT INTO sync_runs (source, fetched, inserted, merged, status, error, ran_at) VALUES (?, 0, 0, 0, 'error', ?, ?)"
+    ).bind("Gemini Live Sheet", msg.slice(0, 300), now).run();
+    return { ok: false, error: msg };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function arrayBufferToBase64(buf) {
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+function base64ToUint8Array(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function callDriveBridgePost(env, payload) {
+  if (!env.DRIVE_BRIDGE_URL || !env.BRIDGE_SECRET) return { ok: false, skipped: true, error: "Drive Bridge not configured" };
+  const resp = await fetch(env.DRIVE_BRIDGE_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "User-Agent": "JobRadar-CloudflareWorker/9.0" },
+    body: JSON.stringify({ ...payload, secret: env.BRIDGE_SECRET }),
+    redirect: "follow",
+  });
+  return resp.json();
+}
+
+async function callDriveBridgeGet(env, paramsObj) {
+  if (!env.DRIVE_BRIDGE_URL || !env.BRIDGE_SECRET) return { ok: false, skipped: true, error: "Drive Bridge not configured" };
+  const u = new URL(env.DRIVE_BRIDGE_URL);
+  u.searchParams.set("secret", env.BRIDGE_SECRET);
+  for (const [k, v] of Object.entries(paramsObj)) u.searchParams.set(k, String(v));
+  const resp = await fetch(u.toString(), { headers: { "User-Agent": "JobRadar-CloudflareWorker/9.0" }, redirect: "follow" });
+  return resp.json();
+}
+
+async function syncCompletedProfilesFromBridge(env) {
+  const now = new Date().toISOString();
+  if (!env.DRIVE_BRIDGE_URL || !env.BRIDGE_SECRET) return { ok: true, skipped: true, synced: 0 };
+  try {
+    const res = await callDriveBridgeGet(env, { action: "fetch_done_profiles" });
+    if (!res.ok) throw new Error(res.error || "Bridge fetch failed");
+    const items = Array.isArray(res.items) ? res.items : [];
+    const syncedRows = [];
+
+    for (const item of items) {
+      const uid = item.user_id;
+      const cvId = item.cv_id;
+      if (!uid) continue;
+
+      if (item.ai_profile_json && item.ai_profile_json.trim().startsWith("{")) {
+        const parsedProfile = safeJsonParse(item.ai_profile_json, null);
+        if (parsedProfile) {
+          await env.DB.prepare("UPDATE users SET ai_profile_json = ?, last_profile_sync = ? WHERE id = ?")
+            .bind(JSON.stringify(parsedProfile), now, uid).run();
+          if (parsedProfile.default_cv_filename) {
+            const defStem = parsedProfile.default_cv_filename.toLowerCase().replace(/\.pdf$/i, "");
+            const cvs = (await env.DB.prepare("SELECT id, filename FROM user_cvs WHERE user_id = ?").bind(uid).all()).results || [];
+            const defMatch = cvs.find((c) => c.filename.toLowerCase().includes(defStem));
+            if (defMatch) {
+              await env.DB.prepare("UPDATE user_cvs SET is_default = 0 WHERE user_id = ?").bind(uid).run();
+              await env.DB.prepare("UPDATE user_cvs SET is_default = 1 WHERE id = ? AND user_id = ?").bind(defMatch.id, uid).run();
+            }
+          }
+        }
+      }
+
+      if (cvId && item.cv_profile_json && item.cv_profile_json.trim().startsWith("{")) {
+        const cp = safeJsonParse(item.cv_profile_json, null);
+        if (cp) {
+          const kw = Array.isArray(cp.core_keywords) ? cp.core_keywords.join(", ") : (cp.core_keywords || "");
+          const akw = Array.isArray(cp.anti_keywords) ? cp.anti_keywords.join(", ") : (cp.anti_keywords || "");
+          await env.DB.prepare(
+            "UPDATE user_cvs SET track_label = COALESCE(?, track_label), keywords = ?, anti_keywords = ?, analysis_status = 'DONE' WHERE id = ? AND user_id = ?"
+          ).bind(cp.primary_domain || null, kw, akw, cvId, uid).run();
+        }
+      } else if (cvId) {
+        await env.DB.prepare("UPDATE user_cvs SET analysis_status = 'DONE' WHERE id = ? AND user_id = ?").bind(cvId, uid).run();
+      }
+      if (item.row_num) syncedRows.push(item.row_num);
+    }
+
+    if (syncedRows.length) {
+      await callDriveBridgePost(env, { action: "mark_synced", row_nums: syncedRows });
+    }
+    await env.DB.prepare(
+      "INSERT INTO sync_runs (source, fetched, inserted, merged, status, error, ran_at) VALUES (?, ?, ?, 0, 'ok', '', ?)"
+    ).bind("Gemini AI CV Sync", items.length, syncedRows.length, now).run();
+    return { ok: true, fetched: items.length, synced: syncedRows.length, ran_at: now };
+  } catch (err) {
+    const msg = String(err.message || err);
+    await env.DB.prepare(
+      "INSERT INTO sync_runs (source, fetched, inserted, merged, status, error, ran_at) VALUES (?, 0, 0, 0, 'error', ?, ?)"
+    ).bind("Gemini AI CV Sync", msg.slice(0, 300), now).run();
+    return { ok: false, error: msg };
+  }
+}
+
+export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(Promise.all([
+      syncFromGeminiSheet(env),
+      syncCompletedProfilesFromBridge(env),
+      env.DB.prepare("DELETE FROM rate_limits WHERE reset_at < ?").bind(Date.now()).run().catch(() => {}),
+    ]));
+  },
+
+  async fetch(request, env) {
+    if (request.method === "OPTIONS") return new Response(null, { headers: buildHeaders(request, env) });
+    if (["POST", "PUT", "DELETE"].includes(request.method) && !isOriginAllowed(request, env)) {
+      return json({ error: "CSRF protection: Origin not allowed" }, 403, request, env);
+    }
+
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const ip = request.headers.get("CF-Connecting-IP") || "local";
+
+    try {
+      if (path === "/api/health") {
+        const lastSync = await env.DB.prepare("SELECT * FROM sync_runs ORDER BY id DESC LIMIT 5").all();
+        const cnt = await env.DB.prepare("SELECT COUNT(*) as total FROM jobs").first();
+        return json({
+          ok: true,
+          version: "9.0-flagship-hardened",
+          max_cvs: MAX_CVS_PER_USER,
+          invite_required: Boolean(env.INVITE_CODE),
+          total_jobs: cnt?.total || 0,
+          sync_runs: lastSync.results || [],
+        }, 200, request, env);
+      }
+
+      // Auth: Register
+      if (path === "/api/auth/register" && request.method === "POST") {
+        if (!env.JWT_SECRET) return json({ error: "Server misconfigured: JWT_SECRET missing" }, 500, request, env);
+        if (!(await checkRateLimit(env, `reg:${ip}`, 10, 15 * 60 * 1000))) {
+          return json({ error: "יותר מדי ניסיונות הרשמה. נסה שוב בעוד 15 דקות." }, 429, request, env);
+        }
+        const { email, password, name, invite_code } = await readBoundedJson(request, 8192);
+        if (env.INVITE_CODE && !timingSafeEqualStr(String(invite_code || ""), String(env.INVITE_CODE))) {
+          return json({ error: "קוד הזמנה שגוי או חסר." }, 403, request, env);
+        }
+        const normEmail = String(email || "").trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normEmail) || !password || String(password).length < 8) {
+          return json({ error: "נדרש אימייל תקני וסיסמה באורך 8 תווים לפחות." }, 400, request, env);
+        }
+        const exists = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(normEmail).first();
+        if (exists) return json({ error: "האימייל כבר רשום במערכת" }, 409, request, env);
+
+        const id = crypto.randomUUID(), salt = crypto.randomUUID();
+        const pwHash = await hashPassword(String(password), salt);
+        const now = new Date().toISOString();
+        const displayName = String(name || normEmail.split("@")[0]).trim().slice(0, 80);
+        const initProfile = JSON.stringify({ full_name: displayName, email: normEmail });
+        await env.DB.prepare(
+          "INSERT INTO users (id, email, name, password_hash, salt, profile_json, ai_profile_json, created_at) VALUES (?, ?, ?, ?, ?, ?, '{}', ?)"
+        ).bind(id, normEmail, displayName, pwHash, salt, initProfile, now).run();
+
+        const token = await signToken({ uid: id, email: normEmail, exp: Date.now() + 14 * 86400 * 1000 }, env.JWT_SECRET);
+        return json(
+          { token, user: { id, email: normEmail, name: displayName, profile: safeJsonParse(initProfile, {}), ai_profile: {} } },
+          200, request, env, { "Set-Cookie": makeSessionCookie(token, request) }
+        );
+      }
+
+      // Auth: Login
+      if (path === "/api/auth/login" && request.method === "POST") {
+        if (!env.JWT_SECRET) return json({ error: "Server misconfigured: JWT_SECRET missing" }, 500, request, env);
+        if (!(await checkRateLimit(env, `login:${ip}`, 10, 15 * 60 * 1000))) {
+          return json({ error: "יותר מדי ניסיונות התחברות. נסה שוב בעוד 15 דקות." }, 429, request, env);
+        }
+        const { email, password } = await readBoundedJson(request, 8192);
+        const normEmail = String(email || "").trim().toLowerCase();
+        const user = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(normEmail).first();
+        if (!user) return json({ error: "אימייל או סיסמה שגויים" }, 401, request, env);
+        const pwHash = await hashPassword(String(password || ""), user.salt);
+        if (!timingSafeEqualStr(pwHash, user.password_hash)) return json({ error: "אימייל או סיסמה שגויים" }, 401, request, env);
+
+        const token = await signToken({ uid: user.id, email: user.email, exp: Date.now() + 14 * 86400 * 1000 }, env.JWT_SECRET);
+        return json(
+          { token, user: { id: user.id, email: user.email, name: user.name, profile: safeJsonParse(user.profile_json, {}), ai_profile: safeJsonParse(user.ai_profile_json, {}) } },
+          200, request, env, { "Set-Cookie": makeSessionCookie(token, request) }
+        );
+      }
+
+      if (path === "/api/auth/logout" && request.method === "POST") {
+        return json({ ok: true }, 200, request, env, { "Set-Cookie": makeSessionCookie("", request, true) });
+      }
+
+      if (path === "/api/auth/me" && request.method === "GET") {
+        const auth = await getAuthUser(request, env);
+        if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
+        const user = await env.DB.prepare("SELECT id, email, name, profile_json, ai_profile_json FROM users WHERE id = ?").bind(auth.uid).first();
+        if (!user) return json({ error: "Not found" }, 404, request, env);
+        return json({ user: { id: user.id, email: user.email, name: user.name, profile: safeJsonParse(user.profile_json, {}), ai_profile: safeJsonParse(user.ai_profile_json, {}) } }, 200, request, env);
+      }
+
+      if (path === "/api/auth/profile" && request.method === "PUT") {
+        const auth = await getAuthUser(request, env);
+        if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
+        const body = await readBoundedJson(request, 16384);
+        await env.DB.prepare("UPDATE users SET profile_json = ?, name = COALESCE(?, name) WHERE id = ?")
+          .bind(JSON.stringify(body), body.full_name || null, auth.uid).run();
+        return json({ ok: true, profile: body }, 200, request, env);
+      }
+
+      if (path === "/api/auth/ai-profile" && request.method === "PUT") {
+        const auth = await getAuthUser(request, env);
+        if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
+        const body = await readBoundedJson(request, MAX_JSON_BYTES);
+        await env.DB.prepare("UPDATE users SET ai_profile_json = ? WHERE id = ?").bind(JSON.stringify(body), auth.uid).run();
+
+        const existingCvs = (await env.DB.prepare("SELECT id, filename FROM user_cvs WHERE user_id = ?").bind(auth.uid).all()).results || [];
+        let matchedCvs = 0;
+        if (Array.isArray(body.cv_profiles) && body.cv_profiles.length) {
+          for (const cvRow of existingCvs) {
+            const stem = cvRow.filename.toLowerCase().replace(/\.pdf$/i, "");
+            const match = body.cv_profiles.find((cp) =>
+              cp.filename && (stem.includes(cp.filename.toLowerCase().replace(/\.pdf$/i, "")) || cp.filename.toLowerCase().includes(stem))
+            );
+            if (match) {
+              const kw = Array.isArray(match.core_keywords) ? match.core_keywords.join(", ") : (match.core_keywords || "");
+              const akw = Array.isArray(match.anti_keywords) ? match.anti_keywords.join(", ") : (match.anti_keywords || "");
+              await env.DB.prepare("UPDATE user_cvs SET track_label = COALESCE(?, track_label), keywords = ?, anti_keywords = ? WHERE id = ? AND user_id = ?")
+                .bind(match.primary_domain || null, kw, akw, cvRow.id, auth.uid).run();
+              matchedCvs++;
+            }
+          }
+        }
+        if (body.default_cv_filename && existingCvs.length) {
+          const defStem = body.default_cv_filename.toLowerCase().replace(/\.pdf$/i, "");
+          const defMatch = existingCvs.find((c) => c.filename.toLowerCase().includes(defStem));
+          if (defMatch) {
+            await env.DB.prepare("UPDATE user_cvs SET is_default = 0 WHERE user_id = ?").bind(auth.uid).run();
+            await env.DB.prepare("UPDATE user_cvs SET is_default = 1 WHERE id = ? AND user_id = ?").bind(defMatch.id, auth.uid).run();
+          }
+        }
+        return json({ ok: true, matched_cvs: matchedCvs, ai_profile: body }, 200, request, env);
+      }
+
+      // User CVs (up to 30)
+      if (path === "/api/cvs" && request.method === "GET") {
+        const auth = await getAuthUser(request, env);
+        if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
+        const rows = await env.DB.prepare("SELECT * FROM user_cvs WHERE user_id = ? ORDER BY is_default DESC, uploaded_at DESC").bind(auth.uid).all();
+        return json({ cvs: rows.results || [], max: MAX_CVS_PER_USER }, 200, request, env);
+      }
+
+      if (path === "/api/cvs/upload" && request.method === "POST") {
+        const auth = await getAuthUser(request, env);
+        if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
+        const countRow = await env.DB.prepare("SELECT COUNT(*) as c FROM user_cvs WHERE user_id = ?").bind(auth.uid).first();
+        const currCount = countRow?.c || 0;
+        if (currCount >= MAX_CVS_PER_USER) return json({ error: `הגעת למגבלת ${MAX_CVS_PER_USER} קורות חיים למשתמש.` }, 400, request, env);
+
+        const form = await request.formData();
+        const file = form.get("file");
+        if (!file || typeof file.arrayBuffer !== "function") return json({ error: "חסר קובץ PDF" }, 400, request, env);
+        const buf = await file.arrayBuffer();
+        if (buf.byteLength === 0 || buf.byteLength > MAX_PDF_BYTES) return json({ error: "גודל קובץ PDF חייב להיות עד 5MB" }, 400, request, env);
+        const magic = new TextDecoder().decode(new Uint8Array(buf.slice(0, 5)));
+        if (magic !== "%PDF-") return json({ error: "הקובץ אינו PDF תקני" }, 400, request, env);
+
+        // Server-generated UUID (or safe non-colliding client UUID)
+        let cvId = crypto.randomUUID();
+        const reqId = String(form.get("id") || "").trim();
+        if (/^[0-9a-f-]{32,40}$/i.test(reqId)) {
+          const dup = await env.DB.prepare("SELECT id FROM user_cvs WHERE id = ?").bind(reqId).first();
+          if (!dup) cvId = reqId;
+        }
+        const filename = sanitizeFilename(file.name);
+        const trackId = String(form.get("track_id") || "general_swe").slice(0, 64);
+        const trackLabel = String(form.get("track_label") || "Software Student / General SWE").slice(0, 100);
+        const keywords = String(form.get("keywords") || "").slice(0, 1000);
+        const isDefault = currCount === 0 ? 1 : 0;
+        const now = new Date().toISOString();
+
+        let driveFileId = "";
+        let analysisStatus = "LOCAL_ONLY";
+        const b64 = arrayBufferToBase64(buf);
+        const bridgeRes = await callDriveBridgePost(env, {
+          action: "upload_cv",
+          user_id: auth.uid,
+          cv_id: cvId,
+          filename,
+          base64: b64,
+          is_default: isDefault === 1,
+        });
+        if (bridgeRes.ok && bridgeRes.drive_file_id) {
+          driveFileId = bridgeRes.drive_file_id;
+          analysisStatus = "PENDING";
+        }
+
+        const ins = await env.DB.prepare(
+          `INSERT INTO user_cvs (id, user_id, filename, drive_file_id, analysis_status, track_id, track_label, keywords, anti_keywords, is_default, size_bytes, uploaded_at)
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?
+           WHERE (SELECT COUNT(*) FROM user_cvs WHERE user_id = ?) < ?`
+        ).bind(cvId, auth.uid, filename, driveFileId, analysisStatus, trackId, trackLabel, keywords, isDefault, buf.byteLength, now, auth.uid, MAX_CVS_PER_USER).run();
+        if (!ins.meta || ins.meta.changes === 0) {
+          return json({ error: `הגעת למגבלת ${MAX_CVS_PER_USER} קורות חיים למשתמש.` }, 400, request, env);
+        }
+
+        return json({
+          ok: true,
+          stored_in_drive: Boolean(driveFileId),
+          cv: { id: cvId, filename, drive_file_id: driveFileId, analysis_status: analysisStatus, track_id: trackId, track_label: trackLabel, keywords, anti_keywords: "", is_default: isDefault, size_bytes: buf.byteLength, uploaded_at: now },
+        }, 200, request, env);
+      }
+
+      if (path.startsWith("/api/cvs/") && path.endsWith("/download") && request.method === "GET") {
+        const auth = await getAuthUser(request, env);
+        if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
+        const cvId = path.split("/")[3];
+        const row = await env.DB.prepare("SELECT filename, drive_file_id FROM user_cvs WHERE id = ? AND user_id = ?").bind(cvId, auth.uid).first();
+        if (!row) return json({ error: "Not found" }, 404, request, env);
+        if (!row.drive_file_id) return json({ error: "קובץ זה לא הועלה לגוגל דרייב" }, 404, request, env);
+
+        const dl = await callDriveBridgeGet(env, { action: "download_cv", drive_file_id: row.drive_file_id });
+        if (!dl.ok || !dl.base64) return json({ error: dl.error || "שגיאה בהורדה מ-Drive" }, 502, request, env);
+        const bytes = base64ToUint8Array(dl.base64);
+        const safeName = sanitizeFilename(row.filename);
+        const asciiName = safeName.replace(/[^\x20-\x7e]/g, "_");
+        const hdrs = buildHeaders(request, env);
+        hdrs["Content-Type"] = "application/pdf";
+        hdrs["Content-Disposition"] = `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`;
+        return new Response(bytes, { status: 200, headers: hdrs });
+      }
+
+      if (path === "/api/cvs" && request.method === "POST") {
+        const auth = await getAuthUser(request, env);
+        if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
+        const countRow = await env.DB.prepare("SELECT COUNT(*) as c FROM user_cvs WHERE user_id = ?").bind(auth.uid).first();
+        const currCount = countRow?.c || 0;
+        if (currCount >= MAX_CVS_PER_USER) return json({ error: `הגעת למגבלת ${MAX_CVS_PER_USER} קורות חיים למשתמש.` }, 400, request, env);
+
+        const body = await readBoundedJson(request, 16384);
+        const cvId = crypto.randomUUID();
+        const filename = sanitizeFilename(body.filename);
+        const trackId = String(body.track_id || "general_swe").slice(0, 64);
+        const trackLabel = String(body.track_label || "Software Student / General SWE").slice(0, 100);
+        const keywords = String(body.keywords || "").slice(0, 1000);
+        const antiKeywords = String(body.anti_keywords || "").slice(0, 500);
+        const sizeBytes = parseInt(body.size_bytes || 0, 10) || 0;
+        const isDefault = currCount === 0 ? 1 : 0;
+        const now = new Date().toISOString();
+
+        const ins = await env.DB.prepare(
+          `INSERT INTO user_cvs (id, user_id, filename, track_id, track_label, keywords, anti_keywords, is_default, size_bytes, uploaded_at)
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+           WHERE (SELECT COUNT(*) FROM user_cvs WHERE user_id = ?) < ?`
+        ).bind(cvId, auth.uid, filename, trackId, trackLabel, keywords, antiKeywords, isDefault, sizeBytes, now, auth.uid, MAX_CVS_PER_USER).run();
+        if (!ins.meta || ins.meta.changes === 0) {
+          return json({ error: `הגעת למגבלת ${MAX_CVS_PER_USER} קורות חיים למשתמש.` }, 400, request, env);
+        }
+
+        return json({ ok: true, cv: { id: cvId, filename, track_id: trackId, track_label: trackLabel, keywords, anti_keywords: antiKeywords, is_default: isDefault, size_bytes: sizeBytes, uploaded_at: now } }, 200, request, env);
+      }
+
+      if (path.startsWith("/api/cvs/") && path.endsWith("/default") && request.method === "PUT") {
+        const auth = await getAuthUser(request, env);
+        if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
+        const cvId = path.split("/")[3];
+        const owned = await env.DB.prepare("SELECT id FROM user_cvs WHERE id = ? AND user_id = ?").bind(cvId, auth.uid).first();
+        if (!owned) return json({ error: "Not found" }, 404, request, env);
+        await env.DB.prepare("UPDATE user_cvs SET is_default = 0 WHERE user_id = ?").bind(auth.uid).run();
+        await env.DB.prepare("UPDATE user_cvs SET is_default = 1 WHERE id = ? AND user_id = ?").bind(cvId, auth.uid).run();
+        return json({ ok: true }, 200, request, env);
+      }
+
+      if (path.startsWith("/api/cvs/") && request.method === "PUT") {
+        const auth = await getAuthUser(request, env);
+        if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
+        const cvId = path.split("/")[3];
+        const { track_id, track_label, keywords, anti_keywords } = await readBoundedJson(request, 8192);
+        await env.DB.prepare("UPDATE user_cvs SET track_id = ?, track_label = ?, keywords = ?, anti_keywords = COALESCE(?, anti_keywords) WHERE id = ? AND user_id = ?")
+          .bind(track_id || "general_swe", track_label || "General SWE", keywords || "", anti_keywords ?? null, cvId, auth.uid).run();
+        return json({ ok: true }, 200, request, env);
+      }
+
+      if (path.startsWith("/api/cvs/") && request.method === "DELETE") {
+        const auth = await getAuthUser(request, env);
+        if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
+        const cvId = path.split("/")[3];
+        const row = await env.DB.prepare("SELECT is_default, drive_file_id FROM user_cvs WHERE id = ? AND user_id = ?").bind(cvId, auth.uid).first();
+        if (row) {
+          if (row.drive_file_id) {
+            await callDriveBridgePost(env, { action: "delete_cv", drive_file_id: row.drive_file_id, cv_id: cvId }).catch(() => {});
+          }
+          await env.DB.prepare("DELETE FROM user_cvs WHERE id = ? AND user_id = ?").bind(cvId, auth.uid).run();
+          if (Number(row.is_default) === 1) {
+            const nextCv = await env.DB.prepare("SELECT id FROM user_cvs WHERE user_id = ? ORDER BY uploaded_at DESC LIMIT 1").bind(auth.uid).first();
+            if (nextCv) await env.DB.prepare("UPDATE user_cvs SET is_default = 1 WHERE id = ? AND user_id = ?").bind(nextCv.id, auth.uid).run();
+          }
+        }
+        return json({ ok: true }, 200, request, env);
+      }
+
+      // Jobs + Full CRM State + Hide Rules
+      if (path === "/api/jobs" && request.method === "GET") {
+        const auth = await getAuthUser(request, env);
+        if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
+        const jobsRes = await env.DB.prepare("SELECT * FROM jobs ORDER BY updated_at DESC LIMIT 1500").all();
+        const jobs = jobsRes.results || [];
+        const stRes = await env.DB.prepare("SELECT * FROM user_job_state WHERE user_id = ?").bind(auth.uid).all();
+        const stateMap = {};
+        for (const s of (stRes.results || [])) stateMap[s.job_id] = s;
+        const rulesRes = await env.DB.prepare("SELECT * FROM user_hide_rules WHERE user_id = ? ORDER BY created_at DESC").bind(auth.uid).all();
+        const lastSync = await env.DB.prepare("SELECT * FROM sync_runs ORDER BY id DESC LIMIT 3").all();
+
+        const enriched = jobs.map((j) => {
+          const st = stateMap[j.id] || {};
+          const sources = safeJsonParse(j.sources_json, []);
+          const derivedStage = st.stage && VALID_STAGES.has(st.stage) ? st.stage : (st.applied ? "applied" : "new");
+          return {
+            ...j,
+            sources: Array.isArray(sources) ? sources : [],
+            stage: derivedStage,
+            applied: Boolean(st.applied || ["applied", "screen", "interview", "offer", "rejected", "ghosted"].includes(derivedStage)),
+            applied_at: st.applied_at || "",
+            starred: Boolean(st.starred),
+            hidden: Boolean(st.hidden),
+            hide_reason: st.hide_reason || "",
+            follow_up_due_at: st.follow_up_due_at || "",
+            notes: st.notes || "",
+            interview_notes: st.interview_notes || "",
+            chosen_cv_id: st.chosen_cv_id || "",
+            sent_cv_id: st.sent_cv_id || st.chosen_cv_id || "",
+            sent_cv_filename: st.sent_cv_filename || "",
+            stage_updated_at: st.stage_updated_at || "",
+          };
+        });
+        return json({ jobs: enriched, hide_rules: rulesRes.results || [], sync_runs: lastSync.results || [] }, 200, request, env);
+      }
+
+      if (path.startsWith("/api/jobs/") && path.endsWith("/state") && request.method === "POST") {
+        const auth = await getAuthUser(request, env);
+        if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
+        const jobId = path.split("/")[3];
+        const jobExists = await env.DB.prepare("SELECT id FROM jobs WHERE id = ?").bind(jobId).first();
+        if (!jobExists) return json({ error: "Job not found" }, 404, request, env);
+
+        const body = await readBoundedJson(request, 16384);
+        const prev = await env.DB.prepare("SELECT * FROM user_job_state WHERE user_id = ? AND job_id = ?").bind(auth.uid, jobId).first() || {};
+        const now = new Date().toISOString();
+
+        let stage = body.stage !== undefined ? String(body.stage) : (prev.stage || "new");
+        if (!VALID_STAGES.has(stage)) stage = "new";
+        if (body.applied === true && (stage === "new" || stage === "saved")) stage = "applied";
+        if (body.applied === false && stage === "applied") stage = "new";
+
+        const isAppliedStage = ["applied", "screen", "interview", "offer", "rejected", "ghosted"].includes(stage);
+        const applied = body.applied !== undefined ? (body.applied ? 1 : 0) : (isAppliedStage ? 1 : Number(prev.applied || 0));
+        const appliedAt = applied ? (prev.applied_at || now) : "";
+        const starred = body.starred !== undefined ? (body.starred ? 1 : 0) : Number(prev.starred || 0);
+        const hidden = body.hidden !== undefined ? (body.hidden ? 1 : 0) : Number(prev.hidden || 0);
+        const hideReason = body.hide_reason !== undefined ? String(body.hide_reason).slice(0, 120) : (prev.hide_reason || "");
+        const notes = body.notes !== undefined ? String(body.notes).slice(0, 4000) : (prev.notes || "");
+        const interviewNotes = body.interview_notes !== undefined ? String(body.interview_notes).slice(0, 8000) : (prev.interview_notes || "");
+        const chosenCvId = body.chosen_cv_id !== undefined ? String(body.chosen_cv_id).slice(0, 80) : (prev.chosen_cv_id || "");
+        const sentCvId = body.sent_cv_id !== undefined ? String(body.sent_cv_id).slice(0, 80) : (prev.sent_cv_id || (applied ? chosenCvId : ""));
+        const sentCvFilename = body.sent_cv_filename !== undefined ? String(body.sent_cv_filename).slice(0, 200) : (prev.sent_cv_filename || "");
+
+        let followUpDue = body.follow_up_due_at !== undefined ? String(body.follow_up_due_at).slice(0, 40) : (prev.follow_up_due_at || "");
+        if (stage === "applied" && !followUpDue) followUpDue = addDaysIso(appliedAt || now, 7).slice(0, 10);
+        if (["offer", "rejected", "ghosted"].includes(stage)) followUpDue = "";
+
+        await env.DB.prepare(
+          `INSERT INTO user_job_state (user_id, job_id, stage, applied, applied_at, starred, hidden, hide_reason, follow_up_due_at, notes, interview_notes, chosen_cv_id, sent_cv_id, sent_cv_filename, stage_updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(user_id, job_id) DO UPDATE SET
+             stage = excluded.stage,
+             applied = excluded.applied,
+             applied_at = excluded.applied_at,
+             starred = excluded.starred,
+             hidden = excluded.hidden,
+             hide_reason = excluded.hide_reason,
+             follow_up_due_at = excluded.follow_up_due_at,
+             notes = excluded.notes,
+             interview_notes = excluded.interview_notes,
+             chosen_cv_id = excluded.chosen_cv_id,
+             sent_cv_id = excluded.sent_cv_id,
+             sent_cv_filename = excluded.sent_cv_filename,
+             stage_updated_at = excluded.stage_updated_at`
+        ).bind(auth.uid, jobId, stage, applied, appliedAt, starred, hidden, hideReason, followUpDue, notes, interviewNotes, chosenCvId, sentCvId, sentCvFilename, now).run();
+
+        return json({
+          ok: true,
+          state: { stage, applied: Boolean(applied), applied_at: appliedAt, starred: Boolean(starred), hidden: Boolean(hidden), hide_reason: hideReason, follow_up_due_at: followUpDue, notes, interview_notes: interviewNotes, chosen_cv_id: chosenCvId, sent_cv_id: sentCvId, sent_cv_filename: sentCvFilename, stage_updated_at: now },
+        }, 200, request, env);
+      }
+
+      // Hide Rules CRUD
+      if (path === "/api/hide-rules" && request.method === "GET") {
+        const auth = await getAuthUser(request, env);
+        if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
+        const rows = await env.DB.prepare("SELECT * FROM user_hide_rules WHERE user_id = ? ORDER BY created_at DESC").bind(auth.uid).all();
+        return json({ rules: rows.results || [] }, 200, request, env);
+      }
+
+      if (path === "/api/hide-rules" && request.method === "POST") {
+        const auth = await getAuthUser(request, env);
+        if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
+        const { rule_type, value } = await readBoundedJson(request, 4096);
+        const rt = ["company", "keyword", "agency"].includes(rule_type) ? rule_type : "keyword";
+        const val = String(value || "").trim().slice(0, 120);
+        if (!val) return json({ error: "חסר ערך לחוק ההסתרה" }, 400, request, env);
+        const id = crypto.randomUUID();
+        const now = new Date().toISOString();
+        await env.DB.prepare("INSERT INTO user_hide_rules (id, user_id, rule_type, value, created_at) VALUES (?, ?, ?, ?, ?)")
+          .bind(id, auth.uid, rt, val, now).run();
+        return json({ ok: true, rule: { id, rule_type: rt, value: val, created_at: now } }, 200, request, env);
+      }
+
+      if (path.startsWith("/api/hide-rules/") && request.method === "DELETE") {
+        const auth = await getAuthUser(request, env);
+        if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
+        const ruleId = path.split("/")[3];
+        await env.DB.prepare("DELETE FROM user_hide_rules WHERE id = ? AND user_id = ?").bind(ruleId, auth.uid).run();
+        return json({ ok: true }, 200, request, env);
+      }
+
+      // Server-side 30-CV Conversion Funnel Analytics
+      if (path === "/api/analytics" && request.method === "GET") {
+        const auth = await getAuthUser(request, env);
+        if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
+        const states = (await env.DB.prepare("SELECT * FROM user_job_state WHERE user_id = ?").bind(auth.uid).all()).results || [];
+        const stageCounts = { saved: 0, applied: 0, screen: 0, interview: 0, offer: 0, rejected: 0, ghosted: 0 };
+        const cvPerf = {};
+        const todayIso = new Date().toISOString().slice(0, 10);
+        let overdueFollowUps = 0;
+
+        for (const s of states) {
+          const st = VALID_STAGES.has(s.stage) ? s.stage : (s.applied ? "applied" : "new");
+          if (stageCounts[st] !== undefined) stageCounts[st]++;
+          if (s.follow_up_due_at && s.follow_up_due_at <= todayIso && ["applied", "screen", "interview"].includes(st)) {
+            overdueFollowUps++;
+          }
+          if (s.applied && (s.sent_cv_filename || s.sent_cv_id)) {
+            const key = s.sent_cv_filename || s.sent_cv_id;
+            if (!cvPerf[key]) cvPerf[key] = { cv: key, applied: 0, screen: 0, interview: 0, offer: 0, rejected: 0, ghosted: 0 };
+            cvPerf[key].applied++;
+            if (["screen", "interview", "offer"].includes(st)) cvPerf[key].screen++;
+            if (["interview", "offer"].includes(st)) cvPerf[key].interview++;
+            if (st === "offer") cvPerf[key].offer++;
+            if (st === "rejected") cvPerf[key].rejected++;
+            if (st === "ghosted") cvPerf[key].ghosted++;
+          }
+        }
+        return json({ stage_counts: stageCounts, overdue_follow_ups: overdueFollowUps, cv_performance: Object.values(cvPerf) }, 200, request, env);
+      }
+
+      // STRICT ADMIN-ONLY INGEST
+      if (path === "/api/ingest" && request.method === "POST") {
+        const ingestKey = request.headers.get("X-Ingest-Key") || "";
+        if (!env.INGEST_KEY || !timingSafeEqualStr(ingestKey, env.INGEST_KEY)) {
+          return json({ error: "Forbidden: valid X-Ingest-Key required" }, 403, request, env);
+        }
+        const body = await readBoundedJson(request, 524288);
+        const list = Array.isArray(body) ? body : (body.jobs || []);
+        const src = body.source || "ATS Harvester";
+        const stats = await upsertJobsBatch(env, list, src);
+        await env.DB.prepare(
+          "INSERT INTO sync_runs (source, fetched, inserted, merged, status, error, ran_at) VALUES (?, ?, ?, ?, 'ok', '', ?)"
+        ).bind(src, stats.fetched, stats.inserted, stats.merged, new Date().toISOString()).run();
+        return json({ ok: true, ...stats }, 200, request, env);
+      }
+
+      // Manual Gemini Sync
+      if (path === "/api/sync/gemini" && request.method === "POST") {
+        const ingestKey = request.headers.get("X-Ingest-Key") || "";
+        const isAdmin = Boolean(env.INGEST_KEY && timingSafeEqualStr(ingestKey, env.INGEST_KEY));
+        const auth = await getAuthUser(request, env);
+        if (!isAdmin && !auth) return json({ error: "Unauthorized" }, 401, request, env);
+        if (!isAdmin && !(await checkRateLimit(env, "sync:gemini:global", 1, 5 * 60 * 1000))) {
+          return json({ error: "סנכרון ידני בוצע בדקות האחרונות. נסה שוב בעוד 5 דקות." }, 429, request, env);
+        }
+        const [jobsRes, profRes] = await Promise.all([syncFromGeminiSheet(env), syncCompletedProfilesFromBridge(env)]);
+        const res = { ...jobsRes, profiles_synced: profRes.synced || 0 };
+        return json(res, res.ok ? 200 : 500, request, env);
+      }
+
+      return json({ error: "Not found" }, 404, request, env);
+    } catch (err) {
+      return json({ error: String(err.message || err) }, 500, request, env);
+    }
+  },
+};

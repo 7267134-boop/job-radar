@@ -1,0 +1,55 @@
+{
+  "manifest_version": 3,
+  "name": "Job Radar Autofill Pro — Security-Hardened",
+  "version": "9.8.0",
+  "description": "מילוי אוטומטי מאובטח ומעוצב ב-Shadow DOM סגור עבור Comeet, Greenhouse, Lever, Ashby, Workday, Secret Tel Aviv, Drushim, SQLink ו-JobMaster — ללא שליחה אוטומטית עיוורת.",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none';"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Job Radar Autofill Pro v9.8"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.pages.dev/*",
+        "http://localhost:*/*",
+        "http://127.0.0.1:*/*"
+      ],
+      "js": [
+        "content_radar.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.greenhouse.io/*",
+        "https://jobs.lever.co/*",
+        "https://*.comeet.com/*",
+        "https://*.comeet.co/*",
+        "https://*.myworkdayjobs.com/*",
+        "https://jobs.ashbyhq.com/*",
+        "https://jobs.smartrecruiters.com/*",
+        "https://apply.workable.com/*",
+        "https://www.linkedin.com/jobs/*",
+        "https://www.drushim.co.il/*",
+        "https://www.alljobs.co.il/*",
+        "https://www.jobmaster.co.il/*",
+        "https://www.gotfriends.co.il/*",
+        "https://www.sqlink.com/*",
+        "https://www.sahbak.co.il/*",
+        "https://jobs.secrettelaviv.com/*",
+        "https://wellfound.com/*"
+      ],
+      "js": [
+        "content_ats.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

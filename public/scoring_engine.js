@@ -1,0 +1,907 @@
+// Job Radar v9.4 Flagship (Hardened + MisroTech Direct-ATS) — Explainable 30-CV Router, Ghost-Job/Agency/Seniority-Trap Detector,
+// Deterministic Recruiter Outreach Generator & 30-CV Conversion Funnel Analytics (Zero LLM Spend)
+(function (global) {
+  const TRACKS = [
+    { id:"soc", label:"Cyber SOC / Blue Team", adj:["pentest","sysadmin","grc","research","helpdesk"], kw:["soc","soc analyst","blue team","siem","soar","edr","xdr","mdr","incident response","ir","threat hunting","alert triage","log analysis","splunk","sentinel","qradar","chronicle","cortex","crowdstrike","sentinelone","defender","wireshark","tcp/ip","dns","http","https","firewall","ids","ips","pcap","mitre att&ck","secops","cyber analyst","security analyst","cyber defense","אנליסט סייבר","מרכז בקרה","הגנת סייבר","תגובה לאירועים"] },
+    { id:"pentest", label:"Pentest & AppSec", adj:["soc","research","backend","devops"], kw:["pentest","penetration testing","pentester","red team","offensive security","appsec","application security","owasp","owasp top 10","burp suite","nmap","metasploit","nuclei","subfinder","ffuf","sqlmap","kali linux","web security","api security","vulnerability assessment","devsecops","sast","dast","sca","ethical hacker","bug bounty","xss","sqli","csrf","ssrf","idor","בדיקות חדירה","אבטחת אפליקציות","סייבר התקפי"] },
+    { id:"research", label:"Security Research / Malware", adj:["pentest","embedded","soc"], kw:["security research","security researcher","malware analysis","malware","reverse engineering","ghidra","ida pro","radare2","x64dbg","windbg","procmon","pestudio","sysinternals","exploit","vulnerability research","threat intelligence","threat intel","windows internals","linux internals","kernel","wfp","windivert","assembly","x86","x64","arm","binary analysis","yara","sandbox","חוקר אבטחה","ניתוח נוזקות","הנדסה לאחור"] },
+    { id:"grc", label:"GRC & IAM", adj:["soc","sysadmin","product"], kw:["grc","iam","identity","access management","active directory","azure ad","entra id","okta","sso","saml","oauth","oidc","rbac","pam","cyberark","iso 27001","soc 2","soc2","gdpr","nist","hipaa","pci dss","compliance","risk assessment","security audit","governance","privacy","dlp","ניהול זהויות","רגולציה","ציות","בקרת אבטחה"] },
+    { id:"qa_auto", label:"QA Automation & SDET", adj:["qa_manual","backend","rpa","general_swe"], kw:["qa automation","automation engineer","sdet","playwright","selenium","cypress","puppeteer","appium","pytest","unittest","junit","testng","nunit","api testing","rest assured","postman","swagger","ci/cd","github actions","jenkins","regression","e2e","end to end","load testing","jmeter","k6","test infrastructure","white box","אוטומציה","בדיקות אוטומטיות","מהנדס אוטומציה"] },
+    { id:"qa_manual", label:"QA Manual", adj:["qa_auto","helpdesk","product"], kw:["qa","quality assurance","manual qa","manual testing","bug tracking","jira","testrail","xray","stp","std","str","test plan","test cases","black box","white box","sanity","smoke testing","regression testing","mobile testing","web testing","exploratory testing","uat","בודק תוכנה","בדיקות ידניות","אבטחת איכות"] },
+    { id:"helpdesk", label:"IT & Helpdesk / NOC", adj:["sysadmin","soc","qa_manual"], kw:["helpdesk","help desk","it support","service desk","desktop support","tier 1","tier 2","l1","l2","noc","noc engineer","technical support","troubleshooting","office 365","m365","intune","sccm","jamf","active directory","ticketing","servicenow","zendesk","hardware","printers","onboarding","תמיכה טכנית","הלפדסק","איש סיסטם מתחיל","תמיכת מחשוב"] },
+    { id:"sysadmin", label:"System Admin & Networking", adj:["helpdesk","devops","soc","grc"], kw:["sysadmin","system administrator","system engineer","network engineer","windows server","linux admin","ubuntu","rhel","centos","vmware","esxi","hyper-v","dhcp","dns","vlan","vpn","bgp","ospf","routing","switching","cisco","fortinet","fortigate","check point","palo alto","powershell","bash","cli","infrastructure","backup","storage","סיסטם","מנהל רשתות","תשתיות מחשוב"] },
+    { id:"devops", label:"DevOps & Cloud", adj:["sysadmin","backend","rpa","pentest"], kw:["devops","sre","site reliability","cloud engineer","aws","azure","gcp","cloudflare","cloudflare workers","docker","containers","kubernetes","k8s","helm","terraform","iac","ansible","pulumi","jenkins","gitlab ci","github actions","argocd","prometheus","grafana","datadog","elk","linux","nginx","load balancer","תשתיות ענן","דבאופס"] },
+    { id:"embedded", label:"Embedded / C / C++ / Low-Level", adj:["research","general_swe","algo_ai"], kw:["embedded","embedded software","firmware","rtos","freertos","bare metal","c++","c language","c","posix","xv6","linux kernel","device driver","uart","spi","i2c","can bus","jtag","oscilloscope","fpga","vlsi","asic","verilog","systemverilog","uvm","validation","verification","board bringup","mcu","stm32","esp32","אמבדד","תכנות מערכות","זמן אמת","חומרה תוכנה"] },
+    { id:"algo_ai", label:"Algorithms & AI/ML", adj:["data_bi","backend","embedded","general_swe"], kw:["algorithm","algorithms","algorithm engineer","machine learning","deep learning","ai","ai engineer","ml engineer","llm","genai","nlp","computer vision","pytorch","tensorflow","scikit-learn","numpy","pandas","rag","langchain","vector db","optimization","graph theory","signal processing","dsp","matlab","python","אלגוריתמים","בינה מלאכותית","למידת מכונה"] },
+    { id:"data_bi", label:"Data & BI", adj:["algo_ai","backend","product"], kw:["data analyst","bi","bi developer","business intelligence","sql","t-sql","pl/sql","postgresql","mysql","sqlite","bigquery","snowflake","redshift","power bi","tableau","looker","qlik","etl","elt","airflow","dbt","spark","python","pandas","excel","vba","analytics","data warehouse","דאטה אנליסט","בינה עסקית","אנליסט נתונים"] },
+    { id:"mobile", label:"Mobile (Android/iOS)", adj:["frontend","fullstack","general_swe"], kw:["android","ios","mobile","mobile developer","kotlin","java","swift","swiftui","objective-c","flutter","dart","react native","xcode","android studio","gradle","jetpack compose","firebase","app store","google play","מפתח מובייל","אנדרואיד","אפליקציות"] },
+    { id:"frontend", label:"Frontend", adj:["fullstack","mobile","qa_auto"], kw:["frontend","front-end","html","html5","css","css3","tailwind","tailwind css","sass","scss","javascript","es6","typescript","react","next.js","angular","vue","svelte","redux","dom","responsive","accessibility","wcag","webpack","vite","web developer","ui developer","פרונטאנד","פיתוח צד לקוח"] },
+    { id:"backend", label:"Backend", adj:["fullstack","general_swe","devops","qa_auto","data_bi"], kw:["backend","back-end","c#",".net",".net 8","asp.net","python","fastapi","django","flask","java","spring","spring boot","node.js","express","nestjs","go","golang","rust","rest","rest api","graphql","grpc","microservices","sql","postgresql","sqlite","mongodb","redis","kafka","rabbitmq","distributed systems","בקאנד","פיתוח צד שרת"] },
+    { id:"fullstack", label:"Fullstack", adj:["backend","frontend","general_swe"], kw:["fullstack","full-stack","full stack","web application","javascript","typescript","python","c#",".net","java","node.js","react","html5","css3","sql","rest api","cloudflare","cloudflare pages","d1","r2","פולסטאק","פיתוח ווב"] },
+    { id:"rpa", label:"Automation & Scripting / RPA", adj:["qa_auto","devops","sysadmin","backend"], kw:["rpa","uipath","power automate","automation anywhere","scripting","python","bash","powershell","cli","workflow automation","n8n","zapier","make","internal tools","it automation","ops automation","api integration","webhooks","אוטומציה ארגונית","סקריפטים"] },
+    { id:"defense", label:"Defense / Gov Tech", adj:["embedded","soc","sysadmin","general_swe"], kw:["defense","government","public sector","rafael","elbit","iai","israeli aerospace","security clearance","cyber directorate","national digital","civil service","ביטחון","ממשלה","משרד הביטחון","מערך הסייבר","שירות המדינה","תעשייה אווירית","רפאל","אלביט","מגזר ציבורי"] },
+    { id:"product", label:"Product / Tech Ops", adj:["data_bi","qa_manual","grc"], kw:["product","product manager","apm","pmo","project manager","tech ops","technical operations","solutions engineer","implementation engineer","pre-sale","sales engineer","customer engineer","technical account","tam","crm","salesforce","ניהול מוצר","הטמעה","אופריישן טכנולוגי"] },
+    { id:"general_swe", label:"Software Student / General SWE", adj:["backend","fullstack","embedded","qa_auto","algo_ai"], kw:["software engineer","software developer","swe","student","intern","internship","junior","entry level","graduate","new grad","computer science","data structures","operating systems","oop","object oriented","git","github","algorithms","databases","סטודנט תוכנה","סטודנט למדעי המחשב","מפתח תוכנה","מדעי המחשב"] },
+  ];
+
+  const SYNONYM_GROUPS = [
+    ["c#", "csharp", ".net", ".net 8", "dotnet", "asp.net"],
+    ["c++", "cpp"],
+    ["javascript", "js", "es6", "es6+"],
+    ["typescript", "ts"],
+    ["kubernetes", "k8s"],
+    ["postgresql", "postgres", "psql"],
+    ["pentest", "penetration testing", "pentester", "בדיקות חדירה", "offensive security"],
+    ["appsec", "application security", "אבטחת אפליקציות"],
+    ["qa", "quality assurance", "בדיקות תוכנה", "בודק תוכנה"],
+    ["qa automation", "test automation", "sdet", "אוטומציה", "בדיקות אוטומטיות"],
+    ["helpdesk", "help desk", "it support", "service desk", "תמיכה טכנית", "הלפדסק"],
+    ["sysadmin", "system administrator", "סיסטם"],
+    ["soc", "soc analyst", "blue team", "secops", "אנליסט סייבר"],
+    ["frontend", "front-end", "front end", "פרונטאנד"],
+    ["backend", "back-end", "back end", "בקאנד"],
+    ["fullstack", "full-stack", "full stack", "פולסטאק"],
+    ["embedded", "firmware", "אמבדד", "תכנות מערכות"],
+    ["algorithm", "algorithms", "אלגוריתמים"],
+    ["linux", "unix", "kali", "kali linux", "posix"],
+    ["rest", "rest api", "rest apis", "restful"],
+    ["ci/cd", "github actions", "gitlab ci", "jenkins"],
+  ];
+
+  const DIRECT_ATS_DOMAINS = [
+    "greenhouse.io", "lever.co", "ashbyhq.com", "comeet.com", "comeet.co",
+    "myworkdayjobs.com", "smartrecruiters.com", "workable.com",
+    "breezy.hr", "recruitee.com", "bamboohr.com", "icims.com", "jobvite.com",
+    "successfactors.eu", "successfactors.com", "taleo.net", "pinpointhq.com",
+    "rippling.com", "personio.de", "personio.com", "teamtailor.com", "jazzhr.com",
+    "jobs.careers.microsoft.com", "amazon.jobs",
+    "careers.elbitsystems.com", "careers.rafael.co.il", "jobs.iai.co.il",
+    "careers.eladsoft.com", "careers.matrix.co.il"
+  ];
+
+  const AGENCY_COMPANY_PATTERNS = [
+    /חברה חסויה/i, /חברת השמה/i, /חברת הייטק חסויה/i, /מיקור חוץ/i,
+    /\boutsourcing\b/i, /\bstaffing\b/i, /\bconfidential\b/i, /\brecruitment agency\b/i,
+    /\bgotfriends\b/i, /\bsqlink\b/i, /\bnisha\b/i, /\bethosia\b/i, /\bcps jobs\b/i,
+    /\bmanpower\b/i, /\bors\b/i, /\bdialog\b/i, /\bsee\.v\b/i, /\bexperis\b/i
+  ];
+
+  const AGENCY_SUMMARY_PATTERNS = [
+    /חברה חסויה/i, /חברת השמה/i, /חברת הייטק חסויה/i, /מיקור חוץ/i,
+    /\brecruitment agency\b/i, /\bstaffing agency\b/i, /\bconfidential employer\b/i
+  ];
+
+  const EVERGREEN_PATTERNS = [
+    /מאגר מועמדים/i, /מאגר קורות חיים/i, /משרות עתידיות/i,
+    /\btalent pool\b/i, /\bgeneral application\b/i, /\bfuture opportunities\b/i,
+    /\balways hiring\b/i, /\bexpression of interest\b/i
+  ];
+
+  const CRM_STAGES = [
+    { id: "new", label: "חדש", color: "#64748b" },
+    { id: "saved", label: "שמור", color: "#3b82f6" },
+    { id: "applied", label: "הוגש", color: "#f59e0b" },
+    { id: "screen", label: "שיחה טלפונית", color: "#8b5cf6" },
+    { id: "interview", label: "ראיון טכני", color: "#06b6d4" },
+    { id: "offer", label: "הצעה 🎉", color: "#22c55e" },
+    { id: "rejected", label: "דחייה", color: "#ef4444" },
+    { id: "ghosted", label: "Ghosted 👻", color: "#94a3b8" },
+  ];
+
+  const SYN_LOOKUP = new Map();
+  for (const grp of SYNONYM_GROUPS) {
+    for (const term of grp) SYN_LOOKUP.set(term.toLowerCase(), grp);
+  }
+
+  function escapeRegex(s) {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  // Boundary-safe token matcher with Hebrew inseparable prefix support ([בהולמכש]?) and version suffix support (.net 8.0)
+  const RE_CACHE = new Map();
+  function containsToken(haystackLower, rawToken) {
+    const tok = (rawToken || "").trim().toLowerCase();
+    if (!tok) return false;
+    let re = RE_CACHE.get(tok);
+    if (!re) {
+      const esc = escapeRegex(tok);
+      const isHebrew = /[\u0590-\u05ff]/.test(tok);
+      re = isHebrew
+        ? new RegExp(`(?:^|[^\u0590-\u05ff])[בהולמכש]?${esc}(?:$|[^\u0590-\u05ff])`, "i")
+        : new RegExp(`(?:^|[^a-z0-9_+#.])${esc}${/[+#]$/.test(tok) ? "(?:$|[^a-z_+#])" : "(?:$|[^a-z0-9_+#])"}`, "i");
+      RE_CACHE.set(tok, re);
+    }
+    return re.test(haystackLower);
+  }
+
+  function matchesWithSynonyms(haystackLower, rawSkill) {
+    const low = (rawSkill || "").trim().toLowerCase();
+    if (!low) return false;
+    if (containsToken(haystackLower, low)) return true;
+    const aliases = SYN_LOOKUP.get(low);
+    if (aliases) {
+      for (const a of aliases) {
+        if (containsToken(haystackLower, a)) return true;
+      }
+    }
+    return false;
+  }
+
+  function parseYearsExperience(text) {
+    const low = (text || "").toLowerCase();
+    const mRange = low.match(/(\d+)\s*[-–]\s*(\d+)\s*(?:\+?\s*)?(?:years|yrs|שנות|שנים)/i);
+    if (mRange) return { min: parseInt(mRange[1], 10), max: parseInt(mRange[2], 10) };
+    const mPlus = low.match(/(\d+)\s*\+\s*(?:years|yrs|שנות|שנים)/i);
+    if (mPlus) return { min: parseInt(mPlus[1], 10), max: 99 };
+    return null;
+  }
+
+  function splitSkillList(str) {
+    return String(str || "")
+      .split(/[,;|]+/)
+      .map((x) => x.trim())
+      .filter((x) => x.length >= 1);
+  }
+
+  function daysSince(dateStr) {
+    if (!dateStr) return 0;
+    const t = Date.parse(dateStr);
+    if (Number.isNaN(t)) return 0;
+    return Math.max(0, Math.floor((Date.now() - t) / 86400000));
+  }
+
+  function isDirectAtsUrl(url) {
+    try {
+      const u = new URL(String(url || "").trim());
+      if (u.protocol !== "https:" && u.protocol !== "http:") return false;
+      const host = u.hostname.toLowerCase();
+      const path = u.pathname.toLowerCase();
+      if (DIRECT_ATS_DOMAINS.some((d) => host === d || host.endsWith("." + d))) return true;
+      if ((host === "www.google.com" || host === "google.com") && path.startsWith("/about/careers/")) return true;
+      if (path.includes("/careers/co/") || u.searchParams.has("positionuid") || u.searchParams.has("gh_jid")) return true;
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
+  // Pre-parsed CV token cache for fast 30-CV routing across 1,500+ jobs
+  const CV_CACHE = new WeakMap();
+  function getCompiledCv(cv) {
+    const keySig = `${cv.track_id}|${cv.track_label}|${cv.keywords}|${cv.anti_keywords}|${cv.filename}`;
+    const cached = CV_CACHE.get(cv);
+    if (cached && cached.sig === keySig) return cached;
+    const compiled = {
+      sig: keySig,
+      trackObj: TRACKS.find((t) => t.label.toLowerCase() === (cv.track_label || "").toLowerCase() || t.id === cv.track_id) || null,
+      trackLabelLow: (cv.track_label || "").toLowerCase(),
+      kwTokens: splitSkillList(cv.keywords),
+      antiTokens: splitSkillList(cv.anti_keywords),
+      fnTokens: (cv.filename || "").replace(/\.pdf$/i, "").split(/[^a-z0-9\u0590-\u05ff]+/i).filter((w) => w.length >= 3),
+      kwHay: `${cv.keywords || ""} ${cv.filename || ""} ${cv.track_label || ""}`.toLowerCase(),
+    };
+    CV_CACHE.set(cv, compiled);
+    return compiled;
+  }
+
+  // Ghost-Job, Agency-Spam & Seniority-Trap Detector (0..100 Traffic Light)
+  function analyzeJobQuality(job) {
+    let score = 88;
+    const flags = [];
+    const fullText = `${job.title || ""} ${job.company || ""} ${job.summary_he || ""} ${job.required_skills || ""}`;
+    const titleLow = `${job.title || ""} ${job.level || ""}`.toLowerCase();
+
+    const isDirectAts = Boolean(job.is_direct_ats) || isDirectAtsUrl(job.url);
+    const isAgency = Boolean(job.agency_flag)
+      || AGENCY_COMPANY_PATTERNS.some((re) => re.test(String(job.company || "")))
+      || AGENCY_SUMMARY_PATTERNS.some((re) => re.test(String(job.summary_he || "")));
+    const isEvergreen = EVERGREEN_PATTERNS.some((re) => re.test(fullText));
+
+    const daysOld = Math.max(daysSince(job.first_seen_at), daysSince(job.published_date));
+    const reposts = Number(job.repost_count || 1);
+    const isGhostStale = daysOld >= 21 || reposts >= 3;
+
+    const structuredYrs = (typeof job.min_years_exp === "number" && job.min_years_exp > 0) ? job.min_years_exp : 0;
+    const parsedYrs = parseYearsExperience(fullText);
+    const reqYrs = Math.max(structuredYrs, parsedYrs ? parsedYrs.min : 0);
+    const claimsJunior = /student|intern|junior|entry|graduate|new grad|סטודנט|ג'וניור|גוניור|ללא ניסיון/.test(titleLow);
+    const isSeniorityTrap = claimsJunior && reqYrs >= 3;
+
+    if (isDirectAts) {
+      score += 10;
+      flags.push({ id: "direct_ats", type: "good", label: "ATS ישיר מהחברה" });
+    }
+    if (isAgency) {
+      score -= 28;
+      flags.push({ id: "agency_spam", type: "warn", label: "חברת השמה / חברה חסויה" });
+    }
+    if (isGhostStale) {
+      score -= (daysOld >= 30 || reposts >= 4) ? 32 : 20;
+      flags.push({ id: "ghost_stale", type: "bad", label: reposts >= 3 ? `חשד לרפאים (פורסם ${reposts}x)` : `חשד לרפאים (${daysOld} ימים באוויר)` });
+    }
+    if (isEvergreen) {
+      score -= 30;
+      flags.push({ id: "evergreen_pool", type: "bad", label: "מאגר מועמדים (Evergreen)" });
+    }
+    if (isSeniorityTrap) {
+      score -= 35;
+      flags.push({ id: "seniority_trap", type: "bad", label: `מלכודת בכירות ("ג'וניור" + ${reqYrs}+ שנות ניסיון)` });
+    }
+    const sources = Array.isArray(job.sources) ? job.sources : [];
+    if (sources.length >= 2) {
+      flags.push({ id: "multi_board", type: "info", label: `אוחד מ-${sources.length} לוחות` });
+    }
+
+    score = Math.max(5, Math.min(100, score));
+    const trafficLight = score >= 75 ? "green" : (score >= 45 ? "amber" : "red");
+    const lightLabel = trafficLight === "green" ? "אמינות גבוהה" : (trafficLight === "amber" ? "דורש בדיקה" : "חשד גבוה / מלכודת");
+
+    return {
+      qualityScore: score,
+      trafficLight,
+      lightLabel,
+      isDirectAts,
+      isAgency,
+      isGhostStale,
+      isEvergreen,
+      isSeniorityTrap,
+      daysOld,
+      reposts,
+      flags,
+    };
+  }
+
+  function matchesHideRules(job, hideRules) {
+    if (!Array.isArray(hideRules) || !hideRules.length) return null;
+    const compLow = (job.company || "").toLowerCase();
+    const hayLow = `${job.title || ""} ${job.company || ""} ${job.summary_he || ""} ${job.required_skills || ""}`.toLowerCase();
+    for (const r of hideRules) {
+      const val = (r.value || "").trim().toLowerCase();
+      if (!val) continue;
+      if (r.rule_type === "company" && compLow.includes(val)) return r;
+      if (r.rule_type === "agency" && analyzeJobQuality(job).isAgency) return r;
+      if (r.rule_type === "keyword" && containsToken(hayLow, val)) return r;
+    }
+    return null;
+  }
+
+  function scoreJob(job, aiProfile, userCvs) {
+    const reqList = splitSkillList(job.required_skills);
+    const niceList = splitSkillList(job.nice_to_have_skills);
+    const hay = `${job.title || ""} ${job.company || ""} ${job.domain || ""} ${job.location || ""} ${job.required_skills || ""} ${job.nice_to_have_skills || ""} ${job.summary_he || ""}`;
+    const lowHay = hay.toLowerCase();
+    const prof = aiProfile && Object.keys(aiProfile).length ? aiProfile : null;
+    const quality = analyzeJobQuality(job);
+
+    // F1: Domain Affinity (0..22)
+    let domainPts = 12;
+    const jobDomLow = (job.domain || "").toLowerCase();
+    const jobTrack = TRACKS.find((t) => t.label.toLowerCase() === jobDomLow);
+    if (prof && prof.domain_weights && typeof prof.domain_weights === "object") {
+      const exactW = prof.domain_weights[job.domain];
+      if (typeof exactW === "number") {
+        domainPts = Math.round(Math.max(0, Math.min(100, exactW)) * 0.22);
+      } else if (jobTrack && jobTrack.adj) {
+        let bestAdj = 0;
+        for (const adjId of jobTrack.adj) {
+          const adjT = TRACKS.find((t) => t.id === adjId);
+          if (adjT && typeof prof.domain_weights[adjT.label] === "number") {
+            bestAdj = Math.max(bestAdj, prof.domain_weights[adjT.label]);
+          }
+        }
+        domainPts = Math.round(bestAdj * 0.14);
+      }
+    } else {
+      domainPts = 14;
+    }
+
+    // F2: Structured Skill & Keyword Overlap (0..34)
+    let skillPts = 0;
+    const matchedSkills = [];
+    const seenM = new Set();
+    const pushHit = (s) => {
+      const k = s.toLowerCase();
+      if (!seenM.has(k)) { seenM.add(k); matchedSkills.push(s); }
+    };
+
+    const userSkillHay = prof
+      ? `${(prof.core_skills || []).join(" | ")} | ${(prof.supporting_skills || []).join(" | ")} | ${(prof.positive_keywords || []).join(" | ")}`.toLowerCase()
+      : "";
+
+    let missingReqSkills = [];
+    if (prof) {
+      let rawPts = 0;
+      const reqText = reqList.join(" ").toLowerCase();
+      const niceText = niceList.join(" ").toLowerCase();
+
+      for (const req of reqList) {
+        if (matchesWithSynonyms(userSkillHay, req)) {
+          rawPts += 8;
+          pushHit(req);
+        } else {
+          missingReqSkills.push(req);
+        }
+      }
+      for (const nice of niceList) {
+        if (matchesWithSynonyms(userSkillHay, nice)) {
+          rawPts += 3;
+          pushHit(nice);
+        }
+      }
+      for (const s of (prof.core_skills || [])) {
+        if (matchesWithSynonyms(lowHay, s)) { rawPts += (reqText && matchesWithSynonyms(reqText, s)) ? 2 : 6; pushHit(s); }
+      }
+      for (const s of (prof.supporting_skills || [])) {
+        if (matchesWithSynonyms(lowHay, s)) { rawPts += (niceText && matchesWithSynonyms(niceText, s)) ? 1.5 : 3; pushHit(s); }
+      }
+      for (const s of (prof.positive_keywords || [])) {
+        if (matchesWithSynonyms(lowHay, s)) { rawPts += 2; pushHit(s); }
+      }
+      skillPts = Math.min(34, Math.round(rawPts));
+    } else {
+      const kwPool = jobTrack ? jobTrack.kw : TRACKS[TRACKS.length - 1].kw;
+      for (const k of kwPool) {
+        if (containsToken(lowHay, k)) pushHit(k);
+      }
+      for (const req of reqList) {
+        if (!matchedSkills.some((m) => m.toLowerCase() === req.toLowerCase())) missingReqSkills.push(req);
+      }
+      skillPts = Math.min(34, 8 + matchedSkills.length * 5);
+    }
+
+    // F3: Seniority & Experience Fit (0..16) + Penalty
+    let levelPts = 9;
+    let seniorityPenalty = 0;
+    const lvlText = `${job.title || ""} ${job.level || ""} ${job.scope || ""}`.toLowerCase();
+    const maxYrs = (prof && typeof prof.max_years_experience === "number") ? prof.max_years_experience : 1;
+    const structuredYrs = (typeof job.min_years_exp === "number" && job.min_years_exp > 0) ? job.min_years_exp : null;
+    const parsedYrs = parseYearsExperience(`${job.title || ""} ${job.summary_he || ""}`);
+    const reqYrs = structuredYrs !== null ? structuredYrs : (parsedYrs ? parsedYrs.min : 0);
+
+    if (/student|intern|internship|סטודנט|התמחות/.test(lvlText)) levelPts = 16;
+    else if (/junior|entry|graduate|new grad|associate|tier[- ]?1|l1|ג'וניור|גוניור|ללא ניסיון/.test(lvlText)) levelPts = 14;
+
+    if (/senior|sr\.|staff|principal|lead|director|vp|head of|architect|manager|בכיר|ראש צוות|מנהל/.test(lvlText)) {
+      levelPts = 0;
+      seniorityPenalty += 20;
+    } else if (reqYrs > maxYrs) {
+      levelPts = Math.max(0, 6 - (reqYrs - maxYrs) * 3);
+      seniorityPenalty += Math.min(20, (reqYrs - maxYrs) * 6);
+    }
+
+    // F4: Location & Work-Mode Fit (0..10)
+    let locPts = 5;
+    const locText = `${job.location || ""} ${job.work_mode || ""}`.toLowerCase();
+    const prefLocs = (prof && Array.isArray(prof.preferred_locations) && prof.preferred_locations.length)
+      ? prof.preferred_locations
+      : ["israel", "tel aviv", "jerusalem", "lod", "rehovot", "modiin", "herzliya", "petah tikva", "ramat gan", "remote", "hybrid", "ישראל", "תל אביב", "ירושלים", "לוד", "מרחוק"];
+    if (prefLocs.some((pl) => containsToken(locText, pl))) locPts = 10;
+    else if (/remote|hybrid|היברידי|מרחוק/.test(locText)) locPts = 8;
+
+    // F5: Freshness Decay (0..10)
+    let freshPts = 2;
+    const fr = job.freshness || "";
+    if (fr.includes("חדש")) freshPts = 10;
+    else if (fr.includes("עדכני")) freshPts = 7;
+    else if (fr.includes("בינוני")) freshPts = 4;
+
+    // F6: Target Role Title Bonus (0..8)
+    let titlePts = 0;
+    if (prof && Array.isArray(prof.target_role_titles)) {
+      for (const rt of prof.target_role_titles) {
+        if (rt && lowHay.includes(rt.toLowerCase())) { titlePts = 8; break; }
+      }
+    }
+
+    // F7: Dealbreakers & Missing Required Skills Penalty (0 to -38)
+    let gapPenalty = seniorityPenalty;
+    const gapHits = [];
+    const negList = [
+      ...((prof && Array.isArray(prof.missing_skills_or_dealbreakers)) ? prof.missing_skills_or_dealbreakers : []),
+      ...((prof && Array.isArray(prof.hard_exclusions)) ? prof.hard_exclusions : []),
+    ];
+    const warnHay = `${job.title || ""} ${job.required_skills || ""} ${job.summary_he || ""}`.toLowerCase();
+    for (const neg of negList) {
+      if (neg && matchesWithSynonyms(warnHay, neg) && !gapHits.includes(neg)) {
+        gapHits.push(neg);
+        gapPenalty += 9;
+      }
+    }
+    for (const mr of missingReqSkills) {
+      if (!gapHits.some((g) => g.toLowerCase() === mr.toLowerCase())) {
+        gapHits.push(mr);
+        gapPenalty += 4;
+      }
+    }
+    gapPenalty = Math.min(38, gapPenalty);
+
+    const finalScore = Math.max(5, Math.min(100, domainPts + skillPts + levelPts + locPts + freshPts + titlePts - gapPenalty));
+    const confidence = (prof && reqList.length > 0) ? "גבוהה" : (prof ? "בינונית" : "בסיסית");
+    const reqTotal = reqList.length;
+    const reqMatched = Math.max(0, reqTotal - missingReqSkills.length);
+
+    // Explainable 30-CV Routing Engine (pre-compiled tokens + deterministic tie-breaking)
+    let bestCv = null;
+    let isDefaultFallback = false;
+    let cvConfidence = 0;
+    let cvAvgScore = 0;
+    let cvAdvantage = 0;
+    let cvCandidates = [];
+    let allRankedCvs = [];
+    const missingCrossCv = {};
+
+    if (Array.isArray(userCvs) && userCvs.length) {
+      const defaultCv = userCvs.find((c) => Number(c.is_default) === 1) || userCvs[0];
+      allRankedCvs = userCvs.map((cv) => {
+        const comp = getCompiledCv(cv);
+        let sc = 0;
+        const reasons = [];
+        const matchedKeywords = [];
+        const antiHits = [];
+
+        if (comp.trackLabelLow === jobDomLow) {
+          sc += 35; reasons.push("התאמת תחום ישירה (+35)");
+        } else if (jobTrack && comp.trackObj && jobTrack.adj && jobTrack.adj.includes(comp.trackObj.id)) {
+          sc += 15; reasons.push("תחום משיק (+15)");
+        }
+
+        for (const k of comp.kwTokens) {
+          if (matchesWithSynonyms(lowHay, k)) {
+            if (!matchedKeywords.some((m) => m.toLowerCase() === k.toLowerCase())) matchedKeywords.push(k);
+          }
+        }
+        if (matchedKeywords.length > 0) {
+          const add = Math.min(45, matchedKeywords.length * 9);
+          sc += add; reasons.push(`${matchedKeywords.length} מילות מפתח (+${add})`);
+        }
+
+        let fnHits = 0;
+        for (const fw of comp.fnTokens) {
+          if (containsToken(lowHay, fw)) fnHits++;
+        }
+        if (fnHits > 0) sc += Math.min(10, fnHits * 5);
+
+        for (const ak of comp.antiTokens) {
+          if (matchesWithSynonyms(lowHay, ak)) { sc -= 25; antiHits.push(ak); reasons.push(`התנגשות ${ak} (-25)`); }
+        }
+
+        return {
+          cv,
+          score: Math.max(0, Math.min(100, sc)),
+          reasons,
+          matchedKeywords,
+          antiHits,
+          kwHay: comp.kwHay,
+        };
+      }).sort((a, b) =>
+        (b.score - a.score)
+        || (a.antiHits.length - b.antiHits.length)
+        || (b.matchedKeywords.length - a.matchedKeywords.length)
+        || (Number(b.cv.is_default || 0) - Number(a.cv.is_default || 0))
+      );
+
+      cvAvgScore = Math.round(allRankedCvs.reduce((acc, r) => acc + r.score, 0) / allRankedCvs.length);
+      const winnerKwSet = new Set((allRankedCvs[0]?.matchedKeywords || []).map((k) => k.toLowerCase()));
+
+      cvCandidates = allRankedCvs.slice(0, 3).map((r, idx) => {
+        const myKwSet = new Set(r.matchedKeywords.map((k) => k.toLowerCase()));
+        const plus = r.matchedKeywords.filter((k) => !winnerKwSet.has(k.toLowerCase())).slice(0, 3);
+        const minus = (allRankedCvs[0]?.matchedKeywords || []).filter((k) => !myKwSet.has(k.toLowerCase())).slice(0, 3);
+        return { ...r, rank: idx + 1, diffPlus: plus, diffMinus: minus };
+      });
+
+      if (allRankedCvs[0] && allRankedCvs[0].score >= 25) {
+        bestCv = allRankedCvs[0].cv;
+        cvConfidence = allRankedCvs[0].score;
+        isDefaultFallback = Number(bestCv.is_default) === 1 && allRankedCvs[0].score < 35;
+      } else {
+        bestCv = defaultCv;
+        cvConfidence = allRankedCvs.find((r) => r.cv.id === defaultCv.id)?.score || 20;
+        isDefaultFallback = true;
+      }
+      cvAdvantage = Math.max(0, cvConfidence - cvAvgScore);
+
+      for (const gap of gapHits.slice(0, 6)) {
+        const holders = [];
+        allRankedCvs.forEach((r, idx) => {
+          if (matchesWithSynonyms(r.kwHay, gap)) {
+            holders.push({ id: r.cv.id, filename: r.cv.filename, rank: idx + 1, score: r.score });
+          }
+        });
+        if (holders.length) missingCrossCv[gap] = holders.slice(0, 3);
+      }
+    }
+
+    return {
+      score: finalScore,
+      confidence,
+      reqMatched,
+      reqTotal,
+      breakdown: { domainPts, skillPts, levelPts, locPts, freshPts, titlePts, penalty: gapPenalty },
+      matchedSkills: matchedSkills.slice(0, 10),
+      gapHits: gapHits.slice(0, 6),
+      missingCrossCv,
+      reqYrs,
+      bestCv,
+      isDefaultFallback,
+      cvConfidence,
+      cvAvgScore,
+      cvAdvantage,
+      cvTotalCount: Array.isArray(userCvs) ? userCvs.length : 0,
+      cvCandidates,
+      quality,
+    };
+  }
+
+  // Deterministic Zero-Cost Recruiter Outreach & Company Quick-Research Generator (neutral defaults)
+  function generateOutreach(job, bestCv, userProfile, match) {
+    const p = userProfile || {};
+    const name = p.full_name || "Your Name";
+    const uni = p.university || "your university";
+    const gh = p.github ? `\nGitHub: ${p.github}` : "";
+    const li = p.linkedin ? `\nLinkedIn: ${p.linkedin}` : "";
+    const topSkills = (match?.matchedSkills?.length ? match.matchedSkills : splitSkillList(bestCv?.keywords || "").slice(0, 4)).slice(0, 4).join(", ") || "software engineering and problem solving";
+    const rawCompany = (job?.company || "").trim();
+    const company = rawCompany || "your team";
+    const title = (job?.title || "").trim() || "the open role";
+
+    const linkedinDm = `Hi! I saw the ${title} opening at ${company} and just applied. I'm a Computer Science student at ${uni} with hands-on project experience in ${topSkills}. Would love to connect and share my resume (${bestCv?.filename || "CV"}) if you're the right person for this role!`;
+
+    const coldEmailSubject = `Application: ${title} at ${company} — ${name} (CS Student)`;
+    const coldEmailBody = `Hi ${company} Recruiting Team,\n\nI recently applied for the ${title} position and wanted to briefly reach out. I am a Computer Science student at ${uni} with practical experience in ${topSkills}.\n\nI attached my tailored resume (${bestCv?.filename || "CV.pdf"}) highlighting relevant projects and would welcome the chance to discuss how I can contribute to ${company}.${gh}${li}\n\nBest regards,\n${name}${p.phone ? `\n${p.phone}` : ""}`;
+
+    const whyFit = `I am a strong fit for the ${title} role at ${company} because my academic CS foundation at ${uni} aligns directly with your stack (${topSkills}). I bring proven hands-on engineering habits, fast onboarding, and focused execution tailored to ${job?.domain || "this domain"}.`;
+
+    const researchLinks = rawCompany ? [
+      { label: "🔍 מגייסים בלינקדאין", url: `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`"${rawCompany}" (recruiter OR "talent acquisition" OR "hiring manager")`)}` },
+      { label: "⭐ Glassdoor", url: `https://www.glassdoor.com/Search/results.htm?keyword=${encodeURIComponent(rawCompany)}` },
+      { label: "🇮🇱 SNC Finder", url: `https://finder.startupnationcentral.org/search?q=${encodeURIComponent(rawCompany)}` },
+      { label: "💰 Levels.fyi", url: `https://www.levels.fyi/companies/${encodeURIComponent(rawCompany.toLowerCase().replace(/[^a-z0-9]+/g, "-"))}/salaries` },
+      { label: "📰 חדשות וגיוסים", url: `https://www.google.com/search?q=${encodeURIComponent(`"${rawCompany}" funding OR hiring Israel`)}` },
+    ] : [];
+
+    return { linkedinDm, coldEmailSubject, coldEmailBody, whyFit, researchLinks };
+  }
+
+  // Client-Side 30-CV Funnel & Follow-Up Analytics
+  function computeFunnelAnalytics(jobs, cvs) {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const counts = { total: 0, saved: 0, applied: 0, screen: 0, interview: 0, offer: 0, rejected: 0, ghosted: 0 };
+    const overdueFollowUps = [];
+    const ghostSuggestions = [];
+    const cvMap = {};
+
+    for (const c of (cvs || [])) {
+      cvMap[c.filename] = { filename: c.filename, track: c.track_label, applied: 0, screen: 0, interview: 0, offer: 0, rejected: 0, ghosted: 0 };
+    }
+
+    for (const j of (jobs || [])) {
+      if (j.hidden) continue;
+      counts.total++;
+      const st = j.stage || (j.applied ? "applied" : "new");
+      if (counts[st] !== undefined) counts[st]++;
+
+      if (j.follow_up_due_at && j.follow_up_due_at <= todayIso && ["applied", "screen", "interview"].includes(st)) {
+        overdueFollowUps.push(j);
+      }
+      if (st === "applied" && j.applied_at && daysSince(j.applied_at) >= 21) {
+        ghostSuggestions.push(j);
+      }
+      if (j.applied || ["applied", "screen", "interview", "offer", "rejected", "ghosted"].includes(st)) {
+        const key = j.sent_cv_filename || j._m?.bestCv?.filename || "לא צוין קו\"ח";
+        if (!cvMap[key]) cvMap[key] = { filename: key, track: j.domain || "", applied: 0, screen: 0, interview: 0, offer: 0, rejected: 0, ghosted: 0 };
+        cvMap[key].applied++;
+        if (["screen", "interview", "offer"].includes(st)) cvMap[key].screen++;
+        if (["interview", "offer"].includes(st)) cvMap[key].interview++;
+        if (st === "offer") cvMap[key].offer++;
+        if (st === "rejected") cvMap[key].rejected++;
+        if (st === "ghosted") cvMap[key].ghosted++;
+      }
+    }
+
+    const totalApplied = counts.applied + counts.screen + counts.interview + counts.offer + counts.rejected + counts.ghosted;
+    const totalScreen = counts.screen + counts.interview + counts.offer;
+    const totalInterview = counts.interview + counts.offer;
+    const totalOffer = counts.offer;
+
+    const cvRows = Object.values(cvMap)
+      .filter((r) => r.applied > 0)
+      .map((r) => ({
+        ...r,
+        screenRate: r.applied ? Math.round((r.screen / r.applied) * 100) : 0,
+        interviewRate: r.applied ? Math.round((r.interview / r.applied) * 100) : 0,
+      }))
+      .sort((a, b) => b.applied - a.applied || b.screenRate - a.screenRate);
+
+    return {
+      counts,
+      funnel: { total: counts.total, saved: counts.saved, applied: totalApplied, screen: totalScreen, interview: totalInterview, offer: totalOffer, rejected: counts.rejected, ghosted: counts.ghosted },
+      overdueFollowUps,
+      ghostSuggestions,
+      cvRows,
+    };
+  }
+
+  const PROMPT_SINGLE_CV = `אתה מגייס הייטק בכיר (Staff Technical Recruiter) וארכיטקט מערכות ATS בישראל.
+צירפתי לכאן את קובץ קורות החיים העיקרי שלי.
+המטרה שלך: לבצע ניתוח עומק חד-פעמי ומדויק ב-100%, ולהפיק עבורי **קובץ JSON להורדה/שמירה בשם candidate_profile.json** (בלוק JSON תקני בלבד, ללא טקסט מיותר מסביב) שאותו אעלה ישירות לאתר Job Radar v9 שלי — כך שמאותו רגע האתר יסנן, ינקד (0–100%) וינתב את כל המשרות העתידיות **באופן דטרמיניסטי מלא וללא עזרת AI אקטיבית**!
+
+הפק בלוק JSON תקני בלבד במבנה:
+{
+  "schema_version": "9.0",
+  "mode": "single_cv",
+  "candidate_summary_he": "...",
+  "default_cv_filename": "שם_הקובץ_המדויק.pdf",
+  "max_years_experience": 1,
+  "core_skills": ["..."],
+  "supporting_skills": ["..."],
+  "positive_keywords": ["..."],
+  "missing_skills_or_dealbreakers": ["..."],
+  "hard_exclusions": ["Senior", "Principal", "Staff", "Team Lead", "5+ years"],
+  "target_role_titles": ["Software Engineer Student", "Junior Software Developer"],
+  "preferred_locations": ["Israel", "Tel Aviv", "Jerusalem", "Lod", "Rehovot", "Herzliya", "Remote", "Hybrid"],
+  "domain_weights": {
+    "Cyber SOC / Blue Team": 0, "Pentest & AppSec": 0, "Security Research / Malware": 0, "GRC & IAM": 0,
+    "QA Automation & SDET": 0, "QA Manual": 0, "IT & Helpdesk / NOC": 0, "System Admin & Networking": 0,
+    "DevOps & Cloud": 0, "Embedded / C / C++ / Low-Level": 0, "Algorithms & AI/ML": 0, "Data & BI": 0,
+    "Mobile (Android/iOS)": 0, "Frontend": 0, "Backend": 0, "Fullstack": 0,
+    "Automation & Scripting / RPA": 0, "Defense / Gov Tech": 0, "Product / Tech Ops": 0, "Software Student / General SWE": 0
+  },
+  "cv_profiles": [{ "filename": "שם_הקובץ.pdf", "primary_domain": "Software Student / General SWE", "role_summary_he": "...", "core_keywords": ["..."], "anti_keywords": ["..."] }],
+  "intro_template": "Hi {company} team, I am applying for the {title} role..."
+}`;
+
+  const PROMPT_MULTI_CV = `אתה מגייס הייטק בכיר (Staff Technical Recruiter) וארכיטקט מערכות ATS בישראל.
+צירפתי לכאן חבילה של מספר קבצי קורות חיים שלי (עד 30 קבצי PDF מותאמים לתפקידים שונים).
+המטרה שלך: לנתח את כל 30 הקבצים ולהפיק **קובץ JSON תקני בשם candidate_profile.json** עבור Job Radar v9 — הכולל פרופיל-על + וקטור ניתוב מדויק (core_keywords + anti_keywords) עבור כל אחד מ-30 הקבצים, כך שמנוע הניתוב השקוף יבחר תמיד את ה-Top-3 המדויקים ביותר ללא AI אקטיבי!
+
+הפק בלוק JSON תקני בלבד במבנה:
+{
+  "schema_version": "9.0",
+  "mode": "multi_cv_suite",
+  "candidate_summary_he": "...",
+  "default_cv_filename": "שם_קובץ_ברירת_המחדל.pdf",
+  "max_years_experience": 1,
+  "core_skills": ["..."],
+  "supporting_skills": ["..."],
+  "positive_keywords": ["..."],
+  "missing_skills_or_dealbreakers": ["..."],
+  "hard_exclusions": ["Senior", "Principal", "Staff", "Team Lead", "5+ years"],
+  "target_role_titles": ["..."],
+  "preferred_locations": ["Israel", "Tel Aviv", "Jerusalem", "Lod", "Rehovot", "Herzliya", "Remote", "Hybrid"],
+  "domain_weights": {
+    "Cyber SOC / Blue Team": 0, "Pentest & AppSec": 0, "Security Research / Malware": 0, "GRC & IAM": 0,
+    "QA Automation & SDET": 0, "QA Manual": 0, "IT & Helpdesk / NOC": 0, "System Admin & Networking": 0,
+    "DevOps & Cloud": 0, "Embedded / C / C++ / Low-Level": 0, "Algorithms & AI/ML": 0, "Data & BI": 0,
+    "Mobile (Android/iOS)": 0, "Frontend": 0, "Backend": 0, "Fullstack": 0,
+    "Automation & Scripting / RPA": 0, "Defense / Gov Tech": 0, "Product / Tech Ops": 0, "Software Student / General SWE": 0
+  },
+  "cv_profiles": [{ "filename": "example_role.pdf", "primary_domain": "QA Automation & SDET", "role_summary_he": "...", "core_keywords": ["playwright", "python"], "anti_keywords": ["embedded", "fpga"] }],
+  "intro_template": "Hi {company} team, I am applying for the {title} role..."
+}`;
+
+
+  // v9.4 Haversine GPS Coordinates for Israeli Cities & Hi-Tech Parks (for km radius filtering)
+  const IL_CITY_COORDS = [
+    { key: "lod", label: "לוד", lat: 31.9514, lon: 34.8953, aliases: ["lod", "לוד"] },
+    { key: "airport_city", label: "איירפורט סיטי", lat: 31.9889, lon: 34.9181, aliases: ["airport city", "איירפורט סיטי", "קריית שדה התעופה", "ben gurion"] },
+    { key: "ramla", label: "רמלה", lat: 31.9292, lon: 34.8625, aliases: ["ramla", "רמלה"] },
+    { key: "shoham", label: "שוהם", lat: 31.9986, lon: 34.9453, aliases: ["shoham", "שוהם"] },
+    { key: "beer_yaakov", label: "באר יעקב", lat: 31.9433, lon: 34.8350, aliases: ["beer yaakov", "be'er ya'akov", "באר יעקב"] },
+    { key: "rishon", label: "ראשון לציון", lat: 31.9730, lon: 34.7925, aliases: ["rishon", "rishon lezion", "ראשון לציון", "ראשל\"צ"] },
+    { key: "rehovot", label: "רחובות", lat: 31.8928, lon: 34.8113, aliases: ["rehovot", "רחובות"] },
+    { key: "nes_ziona", label: "נס ציונה", lat: 31.9293, lon: 34.7987, aliases: ["nes ziona", "ness ziona", "נס ציונה"] },
+    { key: "yavne", label: "יבנה", lat: 31.8780, lon: 34.7398, aliases: ["yavne", "יבנה"] },
+    { key: "modiin", label: "מודיעין", lat: 31.8969, lon: 35.0104, aliases: ["modiin", "modi'in", "מודיעין"] },
+    { key: "or_yehuda", label: "אור יהודה", lat: 32.0292, lon: 34.8578, aliases: ["or yehuda", "אור יהודה"] },
+    { key: "yehud", label: "יהוד", lat: 32.0332, lon: 34.8878, aliases: ["yehud", "יהוד"] },
+    { key: "kiryat_ono", label: "קריית אונו", lat: 32.0636, lon: 34.8553, aliases: ["kiryat ono", "קריית אונו"] },
+    { key: "holon", label: "חולון", lat: 32.0114, lon: 34.7748, aliases: ["holon", "חולון"] },
+    { key: "bat_yam", label: "בת ים", lat: 32.0171, lon: 34.7454, aliases: ["bat yam", "בת ים"] },
+    { key: "tel_aviv", label: "תל אביב", lat: 32.0853, lon: 34.7818, aliases: ["tel aviv", "tel-aviv", "tlv", "תל אביב", "גוש דן", "gush dan", "center", "מרכז"] },
+    { key: "ramat_gan", label: "רמת גן", lat: 32.0680, lon: 34.8248, aliases: ["ramat gan", "רמת גן"] },
+    { key: "givatayim", label: "גבעתיים", lat: 32.0723, lon: 34.8125, aliases: ["givatayim", "גבעתיים"] },
+    { key: "bnei_brak", label: "בני ברק", lat: 32.0807, lon: 34.8338, aliases: ["bnei brak", "בני ברק"] },
+    { key: "petah_tikva", label: "פתח תקווה", lat: 32.0840, lon: 34.8878, aliases: ["petah tikva", "petach tikva", "פתח תקווה", "פ\"ת"] },
+    { key: "rosh_haayin", label: "ראש העין", lat: 32.0956, lon: 34.9566, aliases: ["rosh haayin", "rosh ha'ayin", "ראש העין"] },
+    { key: "herzliya", label: "הרצליה", lat: 32.1624, lon: 34.8447, aliases: ["herzliya", "herzlia", "הרצליה"] },
+    { key: "ramat_hasharon", label: "רמת השרון", lat: 32.1461, lon: 34.8394, aliases: ["ramat hasharon", "רמת השרון"] },
+    { key: "hod_hasharon", label: "הוד השרון", lat: 32.1500, lon: 34.8833, aliases: ["hod hasharon", "הוד השרון"] },
+    { key: "raanana", label: "רעננה", lat: 32.1848, lon: 34.8713, aliases: ["raanana", "ra'anana", "רעננה"] },
+    { key: "kfar_saba", label: "כפר סבא", lat: 32.1750, lon: 34.9069, aliases: ["kfar saba", "כפר סבא"] },
+    { key: "netanya", label: "נתניה", lat: 32.3215, lon: 34.8532, aliases: ["netanya", "נתניה"] },
+    { key: "hadera", label: "חדרה", lat: 32.4340, lon: 34.9197, aliases: ["hadera", "חדרה"] },
+    { key: "caesarea", label: "קיסריה", lat: 32.5000, lon: 34.9000, aliases: ["caesarea", "קיסריה"] },
+    { key: "jerusalem", label: "ירושלים", lat: 31.7683, lon: 35.2137, aliases: ["jerusalem", "ירושלים", "har hotzvim", "הר חוצבים"] },
+    { key: "beit_shemesh", label: "בית שמש", lat: 31.7470, lon: 34.9881, aliases: ["beit shemesh", "בית שמש"] },
+    { key: "haifa", label: "חיפה", lat: 32.7940, lon: 34.9896, aliases: ["haifa", "חיפה", "matam", "מת\"מ"] },
+    { key: "yokneam", label: "יקנעם", lat: 32.6594, lon: 35.1100, aliases: ["yokneam", "yoqneam", "יקנעם"] },
+    { key: "migdal_haemek", label: "מגדל העמק", lat: 32.6761, lon: 35.2406, aliases: ["migdal haemek", "מגדל העמק"] },
+    { key: "karmiel", label: "כרמיאל", lat: 32.9136, lon: 35.2961, aliases: ["karmiel", "כרמיאל"] },
+    { key: "ashdod", label: "אשדוד", lat: 31.8044, lon: 34.6553, aliases: ["ashdod", "אשדוד"] },
+    { key: "ashkelon", label: "אשקלון", lat: 31.6688, lon: 34.5743, aliases: ["ashkelon", "אשקלון"] },
+    { key: "kiryat_gat", label: "קריית גת", lat: 31.6100, lon: 34.7642, aliases: ["kiryat gat", "קריית גת"] },
+    { key: "beer_sheva", label: "באר שבע", lat: 31.2530, lon: 34.7915, aliases: ["beer sheva", "be'er sheva", "beersheba", "באר שבע", "omer", "עומר"] },
+    { key: "sderot", label: "שדרות", lat: 31.5250, lon: 34.5969, aliases: ["sderot", "שדרות"] },
+  ];
+
+  function resolveCityCoords(text) {
+    const low = String(text || "").toLowerCase();
+    if (!low) return null;
+    for (const c of IL_CITY_COORDS) {
+      if (c.aliases.some((a) => low.includes(a))) return c;
+    }
+    return null;
+  }
+
+  function computeDistanceKm(baseCityKey, locationText) {
+    const base = IL_CITY_COORDS.find((c) => c.key === baseCityKey) || resolveCityCoords(baseCityKey);
+    const target = resolveCityCoords(locationText);
+    if (!base || !target) return null;
+    const toRad = (d) => (d * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(target.lat - base.lat);
+    const dLon = toRad(target.lon - base.lon);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(base.lat)) * Math.cos(toRad(target.lat)) * Math.sin(dLon / 2) ** 2;
+    return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  }
+
+  function detectJobScope(job) {
+    const txt = `${job.scope || ""} ${job.title || ""} ${job.level || ""} ${job.summary_he || ""}`.toLowerCase();
+    const isShifts = /משמרות|\bshifts?\b|24\/7|24x7|night shift|משמרת לילה/i.test(txt);
+    const isPartStudent = /משרה חלקית|חלקית|\bpart[- ]?time\b|סטודנט|\bstudent\b|\bintern\b|\binternship\b|2-3 ימים|50%|60%|70%|80%/i.test(txt);
+    if (isShifts) return { id: "shifts", label: "משמרות" };
+    if (isPartStudent) return { id: "part_student", label: "חלקית / סטודנט" };
+    return { id: "full", label: "משרה מלאה" };
+  }
+
+  const SALARY_BENCHMARKS_IL_2026 = {
+    "Cyber SOC / Blue Team": { student: "₪55–₪75 / שעה", junior: "₪18,000–₪20,000 / חודש (GotFriends 2027)" },
+    "Pentest & AppSec": { student: "₪65–₪90 / שעה", junior: "₪20,000–₪25,000 / חודש (GotFriends 2027)" },
+    "Security Research / Malware": { student: "₪70–₪100 / שעה", junior: "₪20,000–₪35,000 / חודש (GotFriends 2027)" },
+    "GRC & IAM": { student: "₪55–₪75 / שעה", junior: "₪15,000–₪20,000 / חודש" },
+    "QA Automation & SDET": { student: "₪60–₪85 / שעה", junior: "₪16,000–₪23,000 / חודש" },
+    "QA Manual": { student: "₪45–₪65 / שעה", junior: "₪12,000–₪16,000 / חודש" },
+    "IT & Helpdesk / NOC": { student: "₪45–₪60 / שעה", junior: "₪11,000–₪15,000 / חודש" },
+    "System Admin & Networking": { student: "₪55–₪75 / שעה", junior: "₪14,000–₪19,000 / חודש" },
+    "DevOps & Cloud": { student: "₪70–₪95 / שעה", junior: "₪20,000–₪26,000 / חודש" },
+    "Embedded / C / C++ / Low-Level": { student: "₪70–₪100 / שעה", junior: "₪22,000–₪27,000 / חודש (GotFriends 2027)" },
+    "Algorithms & AI/ML": { student: "₪75–₪105 / שעה", junior: "₪22,000–₪35,000 / חודש (GotFriends 2027)" },
+    "Data & BI": { student: "₪55–₪80 / שעה", junior: "₪16,000–₪22,000 / חודש" },
+    "Mobile (Android/iOS)": { student: "₪65–₪90 / שעה", junior: "₪18,000–₪25,000 / חודש" },
+    "Frontend": { student: "₪60–₪85 / שעה", junior: "₪18,000–₪24,000 / חודש" },
+    "Backend": { student: "₪70–₪95 / שעה", junior: "₪22,000–₪27,000 / חודש (GotFriends 2027)" },
+    "Fullstack": { student: "₪65–₪95 / שעה", junior: "₪20,000–₪26,000 / חודש (GotFriends 2027)" },
+    "Automation & Scripting / RPA": { student: "₪55–₪80 / שעה", junior: "₪15,000–₪21,000 / חודש" },
+    "Defense / Gov Tech": { student: "₪55–₪80 / שעה", junior: "₪16,000–₪23,000 / חודש" },
+    "Product / Tech Ops": { student: "₪55–₪75 / שעה", junior: "₪14,000–₪20,000 / חודש" },
+    "Software Student / General SWE": { student: "₪65–₪95 / שעה", junior: "₪20,000–₪26,000 / חודש (GotFriends 2027)" }
+  };
+
+  function getSalaryBenchmark(domain, level) {
+    const entry = SALARY_BENCHMARKS_IL_2026[domain] || SALARY_BENCHMARKS_IL_2026["Software Student / General SWE"];
+    const isStudent = /student|סטודנט|intern/i.test(String(level || ""));
+    return { primary: isStudent ? entry.student : entry.junior, student: entry.student, junior: entry.junior, isStudent };
+  }
+
+  global.JobRadarEngine = {
+    TRACKS, SYNONYM_GROUPS, CRM_STAGES,
+    containsToken, matchesWithSynonyms, parseYearsExperience, daysSince, isDirectAtsUrl,
+    analyzeJobQuality, matchesHideRules, scoreJob, generateOutreach, computeFunnelAnalytics, IL_CITY_COORDS, resolveCityCoords, computeDistanceKm, detectJobScope, getSalaryBenchmark,
+    PROMPT_SINGLE_CV, PROMPT_MULTI_CV,
+  };
+})(typeof window !== "undefined" ? window : globalThis);
+
+
+// ===== v9.8 3-LAYER PRECISION DEDUPLICATION ENGINE (ZERO DUPLICATES, ZERO FALSE DROPS) =====
+function normalizeAtsUrl(url) {
+  if (!url) return "";
+  try {
+    const u = new URL(url);
+    ["utm_source","utm_medium","utm_campaign","utm_term","utm_content","gclid","fbclid","gbraid","coref","t","ref"].forEach(k => u.searchParams.delete(k));
+    return (u.origin + u.pathname).replace(/\/+$/, "").toLowerCase();
+  } catch { return String(url).trim().toLowerCase(); }
+}
+
+function extractAtsUid(url) {
+  const s = String(url || "");
+  let m = s.match(/comeet\.com\/jobs\/([^/]+)\/[^/]+\/[^/]+\/([A-Za-z0-9.]+)/i);
+  if (m) return `comeet:${m[1].toLowerCase()}:${m[2].toUpperCase()}`;
+  m = s.match(/greenhouse\.io\/([^/]+)\/jobs\/(\d+)/i);
+  if (m) return `gh:${m[1].toLowerCase()}:${m[2]}`;
+  m = s.match(/jobs\.lever\.co\/([^/]+)\/([a-f0-9-]{8,})/i);
+  if (m) return `lever:${m[1].toLowerCase()}:${m[2].toLowerCase()}`;
+  m = s.match(/jobs\.ashbyhq\.com\/([^/]+)\/([a-f0-9-]{8,})/i);
+  if (m) return `ashby:${m[1].toLowerCase()}:${m[2].toLowerCase()}`;
+  return "";
+}
+
+function tokenJaccard(a, b) {
+  const ta = new Set(String(a || "").toLowerCase().replace(/[^a-z0-9\u0590-\u05ff]+/g, " ").split(/\s+/).filter(w => w.length > 1));
+  const tb = new Set(String(b || "").toLowerCase().replace(/[^a-z0-9\u0590-\u05ff]+/g, " ").split(/\s+/).filter(w => w.length > 1));
+  if (!ta.size || !tb.size) return 0;
+  let inter = 0;
+  ta.forEach(x => { if (tb.has(x)) inter++; });
+  return inter / (ta.size + tb.size - inter);
+}
+
+function smartDeduplicateJobs(rawJobs) {
+  const merged = [];
+  const byAtsUid = new Map();
+  const byUrl = new Map();
+
+  const isConfidential = (c) => /חסוי|חברה מובילה|confidential|stealth|ארגון/i.test(String(c || ""));
+  const normComp = (c) => String(c || "").toLowerCase().replace(/\(.*?\)|ltd|inc|israel|בע"מ/g, "").replace(/[^a-z0-9\u0590-\u05ff]+/g, "").trim();
+  const normCity = (loc) => String(loc || "").toLowerCase().split(/[,(-]/)[0].trim();
+  const isDirect = (j) => /direct|comeet|greenhouse|lever|ashby|workday/i.test((j.sources || []).join(" ") + " " + (j.source_type || ""));
+
+  for (const job of (rawJobs || [])) {
+    if (!job || !job.title) continue;
+    const atsUid = extractAtsUid(job.apply_url);
+    const canonUrl = normalizeAtsUrl(job.apply_url);
+    let target = (atsUid && byAtsUid.get(atsUid)) || (canonUrl && byUrl.get(canonUrl)) || null;
+
+    // Layer 2: Composite Guard (never falsely drop different level, city, team, or confidential jobs!)
+    if (!target) {
+      const cKey = normComp(job.company);
+      const cityKey = normCity(job.location);
+      const lvlKey = String(job.level || "").toLowerCase();
+      for (const ex of merged) {
+        if (isConfidential(job.company) || isConfidential(ex.company)) {
+          if (tokenJaccard(job.summary_he, ex.summary_he) >= 0.92 && tokenJaccard(job.title, ex.title) >= 0.90) {
+            target = ex; break;
+          }
+          continue;
+        }
+        if (cKey && cKey === normComp(ex.company)) {
+          const tSim = tokenJaccard(job.title, ex.title);
+          const sameCity = !cityKey || !normCity(ex.location) || cityKey === normCity(ex.location);
+          const sameLevel = !lvlKey || !String(ex.level || "").toLowerCase() || lvlKey === String(ex.level || "").toLowerCase();
+          if (tSim >= 0.85 && sameCity && sameLevel) {
+            target = ex; break;
+          } else if (tSim >= 0.65 && sameCity) {
+            // Layer 3: Borderline — NEVER drop! Keep both and tag for visual awareness
+            ex._similarInCompany = (ex._similarInCompany || 0) + 1;
+            job._similarInCompany = (job._similarInCompany || 0) + 1;
+          }
+        }
+      }
+    }
+
+    if (target) {
+      const combinedSrc = Array.from(new Set([...(target.sources || []), ...(job.sources || [])]));
+      target.sources = combinedSrc;
+      if (!isDirect(target) && isDirect(job)) {
+        target.apply_url = job.apply_url;
+        target.source_type = "Direct ATS";
+      }
+    } else {
+      const copy = { ...job };
+      merged.push(copy);
+      if (atsUid) byAtsUid.set(atsUid, copy);
+      if (canonUrl) byUrl.set(canonUrl, copy);
+    }
+  }
+  return merged;
+}
+
+const V98_ISRAEL_COORDS = {
+  "תל אביב": [32.0853, 34.7818], "ירושלים": [31.7683, 35.2137], "חיפה": [32.7940, 34.9896],
+  "באר שבע": [31.2530, 34.7915], "ראשון לציון": [31.9730, 34.7925], "פתח תקווה": [32.0840, 34.8878],
+  "רמת גן": [32.0684, 34.8248], "הרצליה": [32.1624, 34.8447], "רעננה": [32.1848, 34.8713],
+  "כפר סבא": [32.1750, 34.9069], "הוד השרון": [32.1500, 34.8880], "נתניה": [32.3215, 34.8532],
+  "רחובות": [31.8928, 34.8113], "מודיעין": [31.8969, 35.0104], "לוד": [31.9510, 34.8881],
+  "חולון": [32.0158, 34.7874], "אשדוד": [31.8044, 34.6553], "אילת": [29.5577, 34.9519]
+};
+function findNearestIsraelCity(lat, lon) {
+  let best = "תל אביב", bestD = 1e9;
+  for (const [city, [clat, clon]] of Object.entries(V98_ISRAEL_COORDS)) {
+    const d = Math.hypot(lat - clat, lon - clon);
+    if (d < bestD) { bestD = d; best = city; }
+  }
+  return best;
+}
+if (typeof window !== "undefined") {
+  window.smartDeduplicateJobs = smartDeduplicateJobs;
+  window.findNearestIsraelCity = findNearestIsraelCity;
+}

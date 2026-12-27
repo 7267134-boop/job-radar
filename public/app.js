@@ -1,0 +1,1752 @@
+// Job Radar v9.0 Flagship (Hardened & Polished) — Frontend Controller
+(function () {
+  const {
+    TRACKS, CRM_STAGES, scoreJob, generateOutreach,
+    computeFunnelAnalytics, matchesHideRules, analyzeJobQuality, daysSince, computeDistanceKm, detectJobScope, getSalaryBenchmark,
+    PROMPT_SINGLE_CV, PROMPT_MULTI_CV
+  } = window.JobRadarEngine;
+
+  document.getElementById("promptSingle").textContent = PROMPT_SINGLE_CV;
+  document.getElementById("promptMulti").textContent = PROMPT_MULTI_CV;
+
+  function esc(s) {
+    return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  function sanitizeCsvCell(val) {
+    const s = String(val ?? "");
+    const safe = /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+
+  // Toast with max-3 cap + optional Undo action button
+  function toast(msg, type = "ok", action = null) {
+    const host = document.getElementById("toastHost");
+    while (host.children.length >= 3) host.firstElementChild?.remove();
+    const t = document.createElement("div");
+    t.className = "toast " + type;
+    const span = document.createElement("span");
+    span.textContent = msg;
+    t.appendChild(span);
+    if (action && action.label && typeof action.onClick === "function") {
+      const btn = document.createElement("button");
+      btn.className = "btn sec sm";
+      btn.textContent = action.label;
+      btn.onclick = () => { action.onClick(); t.remove(); };
+      t.appendChild(btn);
+    }
+    host.appendChild(t);
+    setTimeout(() => t.remove(), action ? 6000 : 3600);
+  }
+  window.toast = toast;
+
+  // Theme Toggle (v9.6: Light-first modern default, optional dark mode)
+  const themeBtn = document.getElementById("themeBtn");
+  const applyTheme = (mode) => {
+    document.documentElement.setAttribute("data-theme", mode);
+    if (themeBtn) themeBtn.textContent = mode === "dark" ? "☀️" : "🌙";
+    localStorage.setItem("jr_theme", mode);
+  };
+  applyTheme(localStorage.getItem("jr_theme") || "light");
+  if (themeBtn) {
+    themeBtn.onclick = () => {
+      const curr = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      applyTheme(curr);
+    };
+  }
+
+  // Modular Dual-Mode Controller (Simple Mode vs Advanced Mode)
+  let UI_MODE = localStorage.getItem("jr_ui_mode") || "simple";
+  let SIMPLE_TRACK_GROUP = "";
+
+  function getCategoryVisual(domain, job) {
+    if (job && (job.is_global_il || /samsung|via|taboola|microsoft|google|nvidia|amazon|meta|palo alto|crowdstrike|hibob|at-bay|wiz|monday|wix|check point/i.test(String(job.company || "")))) {
+      return { img: "assets/cat_global.jpg", label: "חברה גלובלית בישראל", group: "global_il" };
+    }
+    const d = String(domain || "").toLowerCase();
+    if (/cyber|soc|pentest|appsec|security|malware|grc|iam|defense/.test(d)) {
+      return { img: "assets/cat_cyber.jpg", label: "סייבר ואבטחת מידע", group: "cyber" };
+    }
+    if (/qa|sdet|it|helpdesk|noc|system|network|devops|cloud|product|rpa/.test(d)) {
+      return { img: "assets/cat_qa_it.jpg", label: "QA, אוטומציה ו-IT", group: "qa" };
+    }
+    return { img: "assets/cat_dev.jpg", label: "פיתוח תוכנה והנדסה", group: "dev" };
+  }
+
+  function isGlobalIsraelJob(job) {
+    if (!job) return false;
+    if (job.is_global_il) return true;
+    const c = String(job.company || "");
+    const s = (job.sources || []).join(" ");
+    return /samsung|via|taboola|microsoft|google|nvidia|amazon|meta|palo alto|crowdstrike|hibob|at-bay|wiz|check point|cyberark|sentinelone|cato|imperva/i.test(c) || /comeet|greenhouse|lever|ashby|wellfound|hiring\.cafe/i.test(s);
+  }
+
+  function buildV97IntelBadges(j, activeCv) {
+    const refDate = j.published_date || j.first_seen_at || j.created_at;
+    const ageD = refDate ? Math.max(0, Math.floor((Date.now() - Date.parse(refDate)) / 86400000)) : 0;
+    const isFresh = ageD <= 1 || (j.freshness || "").includes("חדש") || (j.freshness || "").includes("24h");
+    const isStale = ageD >= 30;
+    const isGlobal = isGlobalIsraelJob(j);
+    const srcText = (j.sources || []).join(" ");
+    const srcType = j.source_type || (/sqlink|gotfriends|ethosia|agency|השמה/i.test(srcText) ? "Placement / OS" : "Direct ATS");
+    const yoe = j.yoe_badge || (/student|סטודנט|intern/i.test(`${j.level || ""} ${j.title || ""}`) ? "0 YOE · Student" : "0-2 YOE · 0 Mgmt");
+    const stack = String(j.required_skills || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 4);
+    const cvText = activeCv ? `${activeCv.filename || ""} ${(activeCv.skills || []).join(" ")}`.toLowerCase() : "python linux sql networking security git playwright java";
+    const matched = stack.filter(sk => cvText.includes(sk.toLowerCase().split(" ")[0]));
+    const missing = stack.filter(sk => !matched.includes(sk)).slice(0, 2);
+    return { ageD, isFresh, isStale, isGlobal, srcType, yoe, stack, matched, missing };
+  }
+
+  function matchesSimpleTrackGroup(job, group) {
+    if (!group) return true;
+    const d = `${job.domain || ""} ${job.title || ""}`.toLowerCase();
+    if (group === "global_il") return isGlobalIsraelJob(job);
+    if (group === "cyber") return /cyber|soc|pentest|appsec|security|malware|grc|iam|סייבר|אבטחת מידע/.test(d);
+    if (group === "dev") return /software|swe|backend|frontend|fullstack|embedded|mobile|algorithm|ai|ml|data|developer|engineer|פיתוח|תוכנה/.test(d) && !/qa|helpdesk|soc/.test(d);
+    if (group === "qa") return /qa|sdet|automation|test|בדיקות|אוטומציה/.test(d);
+    if (group === "it") return /it|helpdesk|help desk|noc|system|network|devops|cloud|טכנאי|תמיכה|רשתות/.test(d);
+    return true;
+  }
+
+  window.setUiMode = (mode, silent = false) => {
+    UI_MODE = mode === "advanced" ? "advanced" : "simple";
+    document.body.classList.toggle("mode-simple", UI_MODE === "simple");
+    document.body.classList.toggle("mode-advanced", UI_MODE === "advanced");
+    localStorage.setItem("jr_ui_mode", UI_MODE);
+    document.querySelectorAll(".mode-btn").forEach((btn) => {
+      const isAct = btn.dataset.mode === UI_MODE;
+      btn.classList.toggle("active", isAct);
+      btn.setAttribute("aria-pressed", String(isAct));
+    });
+    // If user is on an advanced-only tab and switches to simple, return cleanly to Jobs
+    if (UI_MODE === "simple") {
+      const activeTab = document.querySelector(".tab.active");
+      if (activeTab && activeTab.classList.contains("adv-only")) {
+        document.querySelector('.tab[data-tab="jobs"]')?.click();
+      }
+    }
+    if (typeof renderJobs === "function" && JOBS.length) renderJobs();
+    if (!silent) {
+      toast(UI_MODE === "simple" ? "✨ עברת למצב פשוט (ממשק נקי עם 4 מסננים)" : "🎛️ עברת למצב מתקדם (כל 15 המסננים + נתב 30 קו\"ח מלא)");
+    }
+  };
+  document.getElementById("modeSimpleBtn")?.addEventListener("click", () => window.setUiMode("simple"));
+  document.getElementById("modeAdvancedBtn")?.addEventListener("click", () => window.setUiMode("advanced"));
+  document.querySelectorAll("#simpleTrackChips .track-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      SIMPLE_TRACK_GROUP = chip.dataset.trackGroup || "";
+      document.querySelectorAll("#simpleTrackChips .track-chip").forEach((c) => c.classList.toggle("active", c === chip));
+      renderJobs();
+    });
+  });
+
+
+  let API_BASE = localStorage.getItem("jr_api_base") || "";
+  let TOKEN = localStorage.getItem("jr_token") || "";
+  let DEMO_MODE = false;
+  let USER = null, JOBS = [], CVS = [], HIDE_RULES = [];
+  let FILTERED_JOBS = [];
+  let ACTIVE_CARD_IDX = 0;
+  let CARD_CV_OVERRIDE = {};
+  let HIDE_TARGET_JOB_ID = null;
+  let LAST_MODAL_TRIGGER = null;
+  window.setUiMode(UI_MODE, true);
+
+  // Onboarding persistence
+  document.querySelectorAll(".onb-chk").forEach((chk) => {
+    const k = "jr_onb_" + chk.dataset.k;
+    chk.checked = localStorage.getItem(k) === "1";
+    chk.onchange = () => localStorage.setItem(k, chk.checked ? "1" : "0");
+  });
+
+  // Chrome Extension Bridge
+  window.addEventListener("message", (ev) => {
+    if (ev.data?.type === "JOB_RADAR_EXT_READY") {
+      const b = document.getElementById("extBadge");
+      b.textContent = "🟢 תוסף כרום מחובר";
+      b.className = "pill ok";
+    }
+    if (ev.data?.type === "JOB_RADAR_SYNC_OK") toast("✅ הפרופיל סונכרן בהצלחה לתוסף הכרום!");
+  });
+  setTimeout(() => window.postMessage({ type: "JOB_RADAR_PING" }, "*"), 400);
+
+  window.copyPrompt = (id) => {
+    navigator.clipboard?.writeText(document.getElementById(id).textContent).catch(() => {});
+    toast("📋 הפרומפט הועתק! הדבק ב-Gemini יחד עם קבצי קורות החיים שלך.");
+  };
+
+  window.copyText = (txt, label) => {
+    navigator.clipboard?.writeText(txt).catch(() => {});
+    toast(`📋 הועתק: ${label}`);
+  };
+
+  async function api(path, opts = {}) {
+    if (DEMO_MODE) return { ok: true };
+    const headers = opts.headers || {};
+    if (TOKEN) headers["Authorization"] = "Bearer " + TOKEN;
+    if (!(opts.body instanceof FormData) && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+    const r = await fetch(API_BASE.replace(/\/+$/, "") + path, { ...opts, headers, credentials: "include" });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || "API error " + r.status);
+    return data;
+  }
+
+  function detectTrackFromFilename(fname) {
+    const low = fname.toLowerCase();
+    let best = TRACKS[TRACKS.length - 1], bestScore = 0;
+    for (const t of TRACKS) {
+      let sc = 0;
+      for (const w of [t.id, t.label, ...t.kw].join(" ").toLowerCase().split(/\s+/)) {
+        if (w.length > 2 && low.includes(w)) sc++;
+      }
+      if (sc > bestScore) { bestScore = sc; best = t; }
+    }
+    return best;
+  }
+
+  // Theme-aware WCAG-AA score ring (uses CSS vars instead of light-hostile hardcoded hex)
+  function scoreRingSvg(score) {
+    const r = 21, circ = 2 * Math.PI * r;
+    const offset = circ - (Math.max(0, Math.min(100, score)) / 100) * circ;
+    const col = score >= 80 ? "var(--green-text)" : (score >= 60 ? "var(--amber-text)" : "var(--red-text)");
+    return `
+      <div class="ring-wrap" role="img" aria-label="ציון התאמה ${score} אחוז" title="ציון התאמה ${score}%">
+        <svg viewBox="0 0 52 52" aria-hidden="true">
+          <circle cx="26" cy="26" r="${r}" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="5"></circle>
+          <circle cx="26" cy="26" r="${r}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${offset}"></circle>
+        </svg>
+        <div class="ring-val mono" style="color:${col}"><bdi dir="ltr">${score}%</bdi></div>
+      </div>`;
+  }
+
+  function showAppChrome() {
+    document.getElementById("authSection").style.display = "none";
+    document.getElementById("appSection").style.display = "block";
+    document.getElementById("logoutBtn").style.display = "inline-flex";
+    document.getElementById("kbdHelpBtn").style.display = "inline-flex";
+    document.getElementById("syncNowBtn").style.display = DEMO_MODE ? "none" : "inline-flex";
+  }
+
+  async function initDemoMode() {
+    DEMO_MODE = true;
+    const d = window.JobRadarDemo;
+    USER = JSON.parse(JSON.stringify(d.DEMO_USER));
+    CVS = JSON.parse(JSON.stringify(d.DEMO_CVS));
+    JOBS = window.smartDeduplicateJobs ? window.smartDeduplicateJobs(JSON.parse(JSON.stringify(d.DEMO_JOBS))) : JSON.parse(JSON.stringify(d.DEMO_JOBS));
+    HIDE_RULES = [];
+    showAppChrome();
+    document.getElementById("userBadge").textContent = "🧪 " + USER.name;
+    const sb = document.getElementById("syncBadge");
+    sb.textContent = `🟢 מצב דמו פעיל (${JOBS.length} משרות • ${CVS.length} קו"ח)`;
+    sb.className = "pill ok";
+    fillProfileForm(USER.profile);
+    updateAiStatusBadge();
+    populateFilterDropdowns();
+    renderAll();
+    toast("🧪 מצב הדמו של Job Radar v9.8 הופעל! החלף למעלה בין ✨ מצב פשוט ל-🎛️ מצב מתקדם. נסה קיצורי מקלדת (J/K/S/A/H/?) ולוח CRM.");
+  }
+
+  async function initApp() {
+    DEMO_MODE = false;
+    showAppChrome();
+    const me = await api("/api/auth/me");
+    USER = me.user;
+    document.getElementById("userBadge").textContent = "👤 " + USER.name;
+    fillProfileForm(USER.profile || {});
+    updateAiStatusBadge();
+    await Promise.all([loadCvs(), loadJobs()]);
+  }
+
+  function updateAiStatusBadge() {
+    const st = document.getElementById("aiProfileStatus");
+    const ap = USER?.ai_profile;
+    if (ap && (ap.core_skills?.length || ap.domain_weights)) {
+      st.textContent = `🟢 פרופיל AI פעיל (${ap.mode || "custom"} • ${(ap.core_skills || []).length} מיומנויות ליבה • ${(ap.positive_keywords || []).length} מילות מפתח)`;
+      st.className = "pill ok";
+      document.getElementById("aiJsonInput").value = JSON.stringify(ap, null, 2);
+    }
+  }
+
+  function fillProfileForm(p) {
+    document.getElementById("pName").value = p.full_name || USER?.name || "";
+    document.getElementById("pEmail").value = p.email || USER?.email || "";
+    document.getElementById("pPhone").value = p.phone || "";
+    document.getElementById("pCity").value = p.city || "Lod, Israel";
+    document.getElementById("pLinkedin").value = p.linkedin || "";
+    document.getElementById("pGithub").value = p.github || "";
+    document.getElementById("pPortfolio").value = p.portfolio || "";
+    document.getElementById("pUni").value = p.university || "The Open University of Israel";
+    document.getElementById("pIntro").value = p.intro_template || USER?.ai_profile?.intro_template || "Hi {company} team, I am a Computer Science student applying for the {title} role.";
+  }
+
+  function populateFilterDropdowns() {
+    const doms = [...new Set(JOBS.map((j) => j.domain).filter(Boolean))].sort();
+    document.getElementById("fDomain").innerHTML = `<option value="">כל התחומים (${doms.length})</option>` + doms.map((d) => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
+    const srcs = [...new Set(JOBS.flatMap((j) => j.sources || []))].sort();
+    document.getElementById("fSource").innerHTML = `<option value="">כל המקורות (${srcs.length})</option>` + srcs.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+    const compCounts = new Map();
+    for (const j of JOBS) {
+      if (j.hidden || !j.company) continue;
+      compCounts.set(j.company, (compCounts.get(j.company) || 0) + 1);
+    }
+    const comps = [...compCounts.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+    const fc = document.getElementById("fCompany");
+    if (fc) {
+      const prevComp = fc.value;
+      fc.innerHTML = `<option value="">🏢 כל החברות (${comps.length})</option>` + comps.map(([c, n]) => `<option value="${esc(c)}" ${c === prevComp ? "selected" : ""}>${esc(c)} (${n})</option>`).join("");
+    }
+    const cvTracks = [...new Set(CVS.map((c) => c.track_label).filter(Boolean))].sort();
+    const ctf = document.getElementById("cvTrackFilter");
+    if (ctf) {
+      const prev = ctf.value;
+      ctf.innerHTML = `<option value="">כל התחומים בכספת (${cvTracks.length})</option>` + cvTracks.map((t) => `<option value="${esc(t)}" ${t === prev ? "selected" : ""}>${esc(t)}</option>`).join("");
+    }
+  }
+
+  async function loadCvs() {
+    if (!DEMO_MODE) {
+      const res = await api("/api/cvs");
+      CVS = res.cvs || [];
+    }
+    populateFilterDropdowns();
+    document.getElementById("cvsCountTab").textContent = CVS.length;
+    renderCvs();
+  }
+
+  async function loadJobs() {
+    if (!DEMO_MODE) {
+      const res = await api("/api/jobs");
+      JOBS = res.jobs || [];
+      HIDE_RULES = res.hide_rules || [];
+      const last = (res.sync_runs || [])[0];
+      const sb = document.getElementById("syncBadge");
+      if (last) {
+        sb.textContent = last.status === "ok"
+          ? `🔄 סנכרון אחרון (${last.source}): +${last.inserted} (${(last.ran_at || "").slice(11, 16)} UTC)`
+          : `⚠️ שגיאת סנכרון: ${last.error}`;
+        sb.className = last.status === "ok" ? "pill ok" : "pill warn";
+      }
+    }
+    populateFilterDropdowns();
+    renderAll();
+  }
+
+  function renderAll() {
+    document.getElementById("cvsCountTab").textContent = CVS.length;
+    renderJobs();
+    renderCvs();
+    renderKanban();
+    renderAnalytics();
+  }
+
+  function getScoredJobs() {
+    return JOBS.map((j) => ({ ...j, _m: scoreJob(j, USER?.ai_profile, CVS) }));
+  }
+
+  function renderActiveRulesBar() {
+    const bar = document.getElementById("activeRulesBar");
+    if (!HIDE_RULES.length) { bar.style.display = "none"; return; }
+    bar.style.display = "block";
+    bar.innerHTML = `<div class="tags" style="align-items:center"><span style="font-size:12px;color:var(--muted);font-weight:700">🚫 חוקי סינון שליליים פעילים:</span>` +
+      HIDE_RULES.map((r) => `<span class="tag gap">${esc(r.rule_type)}: <bdi dir="ltr">${esc(r.value)}</bdi> <button style="background:none;border:none;color:inherit;cursor:pointer;font-weight:800" aria-label="הסר חוק סינון" onclick="deleteHideRule('${esc(r.id)}')">✕</button></span>`).join("") + `</div>`;
+  }
+
+  // QA Bug #1 Fix: Deleting a company/agency hide rule also restores jobs hidden by that rule
+  window.deleteHideRule = async (id) => {
+    const removed = HIDE_RULES.find((r) => r.id === id);
+    if (!DEMO_MODE) await api(`/api/hide-rules/${id}`, { method: "DELETE" });
+    HIDE_RULES = HIDE_RULES.filter((r) => r.id !== id);
+    if (removed) {
+      const valLow = (removed.value || "").toLowerCase();
+      for (const j of JOBS) {
+        if (!j.hidden) continue;
+        const matchCompany = removed.rule_type === "company" && (j.company || "").toLowerCase().includes(valLow);
+        const matchAgency = removed.rule_type === "agency" && analyzeJobQuality(j).isAgency;
+        if (matchCompany || matchAgency) {
+          j.hidden = false;
+          j.hide_reason = "";
+          if (!DEMO_MODE) await api(`/api/jobs/${j.id}/state`, { method: "POST", body: JSON.stringify({ hidden: false, hide_reason: "" }) }).catch(() => {});
+        }
+      }
+    }
+    toast("✅ חוק הסינון הוסר והמשרות התואמות שוחזרו");
+    renderAll();
+  };
+
+  window.resetAllFilters = () => {
+    document.getElementById("fSearch").value = "";
+    document.getElementById("fSort").value = "score";
+    document.getElementById("fMinScore").value = "0";
+    document.getElementById("fDomain").value = "";
+    document.getElementById("fLevel").value = "";
+    document.getElementById("fStage").value = "todo";
+    document.getElementById("fLocation").value = "";
+    document.getElementById("fWorkMode").value = "";
+    document.getElementById("fSource").value = "";
+    document.getElementById("tDirectOnly").checked = false;
+    document.getElementById("tHideAgency").checked = false;
+    document.getElementById("tHideGhosts").checked = false;
+    if (document.getElementById("fCompany")) document.getElementById("fCompany").value = "";
+    if (document.getElementById("fRadiusKm")) document.getElementById("fRadiusKm").value = "0";
+    if (document.getElementById("fScope")) document.getElementById("fScope").value = "";
+    if (document.getElementById("fMaxAge")) document.getElementById("fMaxAge").value = "0";
+    if (document.getElementById("fLang")) document.getElementById("fLang").value = "";
+    if (document.getElementById("tSearchFullText")) document.getElementById("tSearchFullText").checked = true;
+    if (document.getElementById("tNoGpaGate")) document.getElementById("tNoGpaGate").checked = false;
+    SIMPLE_TRACK_GROUP = "";
+    document.querySelectorAll("#simpleTrackChips .track-chip").forEach((c) => c.classList.toggle("active", (c.dataset.trackGroup || "") === ""));
+    renderJobs();
+  };
+  document.getElementById("resetFiltersBtn").onclick = window.resetAllFilters;
+  const resetSimpleBtn = document.getElementById("resetFiltersSimpleBtn");
+  if (resetSimpleBtn) resetSimpleBtn.onclick = window.resetAllFilters;
+
+  function renderStagePills(scored) {
+    const cur = document.getElementById("fStage").value;
+    const visible = scored.filter((j) => !j.hidden && !matchesHideRules(j, HIDE_RULES));
+    const hiddenCnt = scored.length - visible.length;
+    const pills = [
+      { id: "todo", label: "חדשות + שמורות", cnt: visible.filter((j) => ["new", "saved"].includes(j.stage || (j.applied ? "applied" : "new"))).length },
+      { id: "all", label: "הכול", cnt: visible.length },
+      { id: "saved", label: "שמורות", cnt: visible.filter((j) => j.stage === "saved").length },
+      { id: "applied", label: "הגשתי / בתהליך", cnt: visible.filter((j) => ["applied", "screen", "interview", "offer", "rejected", "ghosted"].includes(j.stage || (j.applied ? "applied" : "new"))).length },
+      { id: "starred", label: "מועדפים ★", cnt: visible.filter((j) => j.starred).length },
+      { id: "hidden", label: "מוסתרות 🙈", cnt: hiddenCnt },
+    ];
+    document.getElementById("stagePills").innerHTML = pills.map((p) =>
+      `<button class="stage-pill ${cur === p.id ? "active" : ""}" onclick="document.getElementById('fStage').value='${p.id}';document.getElementById('fStage').dispatchEvent(new Event('change'))">${esc(p.label)} (${p.cnt})</button>`
+    ).join("");
+  }
+
+  function renderJobs() {
+    renderActiveRulesBar();
+    const q = document.getElementById("fSearch").value.trim().toLowerCase();
+    const sortBy = document.getElementById("fSort").value;
+    const minScore = parseInt(document.getElementById("fMinScore").value || "0", 10);
+    const dom = document.getElementById("fDomain").value;
+    const lvl = document.getElementById("fLevel").value;
+    const stageF = document.getElementById("fStage").value;
+    const locFilter = (document.getElementById("fLocation")?.value || "").toLowerCase();
+    const radiusCity = document.getElementById("fRadiusCity")?.value || "lod";
+    const radiusKm = parseInt(document.getElementById("fRadiusKm")?.value || "0", 10);
+    const scopeFilter = document.getElementById("fScope")?.value || "";
+    const workModeFilter = (document.getElementById("fWorkMode")?.value || "").toLowerCase();
+    const src = document.getElementById("fSource").value;
+    const compFilter = document.getElementById("fCompany")?.value || "";
+    const maxAgeDays = parseInt(document.getElementById("fMaxAge")?.value || "0", 10);
+    const langFilter = document.getElementById("fLang")?.value || "";
+    const directOnly = document.getElementById("tDirectOnly").checked;
+    const hideAgency = document.getElementById("tHideAgency").checked;
+    const globalIlOnly = Boolean(document.getElementById("tGlobalIl")?.checked);
+    const hideGhosts = document.getElementById("tHideGhosts").checked;
+    const searchFullText = document.getElementById("tSearchFullText") ? document.getElementById("tSearchFullText").checked : true;
+    const noGpaGate = document.getElementById("tNoGpaGate")?.checked || false;
+
+    const hasCustomFilter = Boolean(q || SIMPLE_TRACK_GROUP || sortBy !== "score" || minScore > 0 || dom || lvl || locFilter || radiusKm > 0 || scopeFilter || workModeFilter || stageF !== "todo" || src || compFilter || maxAgeDays > 0 || langFilter || directOnly || hideAgency || hideGhosts || !searchFullText || noGpaGate);
+    document.getElementById("resetFiltersBtn").style.display = hasCustomFilter ? "inline-flex" : "none";
+    const rsb = document.getElementById("resetFiltersSimpleBtn");
+    if (rsb) rsb.style.display = (q || SIMPLE_TRACK_GROUP || dom || radiusKm > 0 || workModeFilter) ? "inline-flex" : "none";
+
+    const scored = getScoredJobs();
+    renderStagePills(scored);
+
+    const analytics = computeFunnelAnalytics(scored, CVS);
+    const activeCount = scored.filter((j) => !j.hidden && !matchesHideRules(j, HIDE_RULES)).length;
+    const fdEl = document.getElementById("v98FreshDate");
+    const dsEl = document.getElementById("v98DynamicSources");
+    if (fdEl) { const _d = new Date(); fdEl.textContent = `עודכן לאחרונה: ${String(_d.getDate()).padStart(2,"0")}/${String(_d.getMonth()+1).padStart(2,"0")}/${_d.getFullYear()}`; }
+    if (dsEl) { const _ss = new Set(); JOBS.forEach(j => (j.sources || []).forEach(s => _ss.add(s))); dsEl.textContent = `${_ss.size} מקורות פעילים • ${activeCount} משרות ייחודיות (אחרי ניקוי כפילויות 3-שכבתי)`; }
+
+    document.getElementById("jobsCountTab").textContent = activeCount;
+    document.getElementById("crmCountTab").textContent = analytics.funnel.saved + analytics.funnel.applied;
+    const overdueDot = document.getElementById("crmOverdueDot");
+    overdueDot.textContent = analytics.overdueFollowUps.length;
+    overdueDot.classList.toggle("show", analytics.overdueFollowUps.length > 0);
+
+    document.getElementById("stTotal").textContent = activeCount;
+    document.getElementById("stTopMatch").textContent = scored.filter((j) => !j.hidden && j._m.score >= 80).length;
+    document.getElementById("stDirectAts").textContent = scored.filter((j) => !j.hidden && j._m.quality.isDirectAts).length;
+    document.getElementById("stFollowUps").textContent = analytics.overdueFollowUps.length;
+    document.getElementById("stApplied").textContent = analytics.funnel.applied;
+    const hTot = document.getElementById("heroTotalCnt");
+    const hTop = document.getElementById("heroTopCnt");
+    if (hTot) hTot.textContent = activeCount;
+    if (hTop) hTop.textContent = scored.filter((j) => !j.hidden && j._m.score >= 80).length;
+
+    let filtered = scored.filter((j) => {
+      const ruleHit = matchesHideRules(j, HIDE_RULES);
+      const isHidden = Boolean(j.hidden || ruleHit);
+      if (stageF === "hidden") return isHidden;
+      if (isHidden) return false;
+
+      if (j._m.score < minScore) return false;
+      if (q) {
+        const searchHay = searchFullText
+          ? `${j.title} ${j.company} ${j.location} ${j.domain} ${j.required_skills || ""} ${j.nice_to_have_skills || ""} ${j.summary_he || ""}`
+          : `${j.title} ${j.company} ${j.location} ${j.domain} ${j.required_skills || ""} ${j.nice_to_have_skills || ""}`;
+        if (!searchHay.toLowerCase().includes(q)) return false;
+      }
+      if (compFilter && j.company !== compFilter) return false;
+      if (maxAgeDays > 0) {
+        const refDate = j.published_date || j.first_seen_at || j.created_at || j.updated_at;
+        const ageD = refDate ? Math.max(0, Math.floor((Date.now() - Date.parse(refDate)) / 86400000)) : 999;
+        if (!Number.isNaN(ageD) && ageD > maxAgeDays) return false;
+      }
+      if (langFilter) {
+        const isHeTitle = /[֐-׿]/.test(j.title || "");
+        if (langFilter === "he" && !isHeTitle) return false;
+        if (langFilter === "en" && isHeTitle) return false;
+      }
+      if (globalIlOnly && !isGlobalIsraelJob(j)) return false;
+      if (noGpaGate && /\[gpa|gpa\s*\d|ממוצע\s*\d{2}|סמסטר/i.test(`${j.summary_he || ""} ${j.title || ""}`)) return false;
+      if (UI_MODE === "simple" && SIMPLE_TRACK_GROUP && !matchesSimpleTrackGroup(j, SIMPLE_TRACK_GROUP)) return false;
+      if (dom && j.domain !== dom) return false;
+      if (lvl && !(j.level || "").includes(lvl)) return false;
+      if (src && !(j.sources || []).includes(src)) return false;
+      if (workModeFilter) {
+        const wm = (j.work_mode || "").toLowerCase();
+        if (!wm.includes(workModeFilter)) return false;
+      }
+      if (locFilter) {
+        const locTxt = `${j.location || ""} ${j.work_mode || ""}`.toLowerCase();
+        const LOC_MAP = {
+          center: ["tel aviv", "תל אביב", "ramat gan", "רמת גן", "givatayim", "גבעתיים", "petah tikva", "פתח תקווה", "bnei brak", "holon", "bat yam", "center", "מרכז"],
+          shfela: ["lod", getUserCity(), "rehovot", "רחובות", "rishon", "ראשון", "nes ziona", "נס ציונה", "airport city", "איירפורט סיטי", "modiin", "מודיעין", "yavne", "יבנה", "ramla", "רמלה", "shfela", "שפלה"],
+          sharon: ["herzliya", "הרצליה", "raanana", "ra'anana", "רעננה", "kfar saba", "כפר סבא", "netanya", "נתניה", "hod hasharon", "הוד השרון", "sharon", "שרון"],
+          jerusalem: ["jerusalem", "ירושלים"],
+          north: ["haifa", "חיפה", "yokneam", "יקנעם", "karmiel", "כרמיאל", "caesarea", "קיסריה", "north", "צפון", "migdal haemek"],
+          south: ["beer sheva", "be'er sheva", "באר שבע", "ashdod", "אשדוד", "ashkelon", "אשקלון", "south", "דרום"],
+          remote: ["remote", "מרחוק", "מהבית"]
+        };
+        const keys = LOC_MAP[locFilter] || [locFilter];
+        if (!keys.some((k) => locTxt.includes(k))) return false;
+      }
+      if (radiusKm > 0) {
+        const isRem = /remote|מרחוק|מהבית/i.test(`${j.location || ""} ${j.work_mode || ""}`);
+        const dKm = computeDistanceKm(radiusCity, j.location);
+        if (!isRem && (dKm === null || dKm > radiusKm)) return false;
+      }
+      if (scopeFilter) {
+        const sc = detectJobScope(j);
+        if (sc.id !== scopeFilter) return false;
+      }
+      if (directOnly && !j._m.quality.isDirectAts) return false;
+      if (hideAgency && j._m.quality.isAgency) return false;
+      if (hideGhosts && (j._m.quality.isGhostStale || j._m.quality.isEvergreen || j._m.quality.isSeniorityTrap)) return false;
+
+      const st = j.stage || (j.applied ? "applied" : "new");
+      if (stageF === "todo" && !["new", "saved"].includes(st)) return false;
+      if (stageF === "saved" && st !== "saved") return false;
+      if (stageF === "applied" && !["applied", "screen", "interview", "offer", "rejected", "ghosted"].includes(st)) return false;
+      if (stageF === "starred" && !j.starred) return false;
+      return true;
+    });
+
+    if (sortBy === "score") filtered.sort((a, b) => b._m.score - a._m.score);
+    else if (sortBy === "quality") filtered.sort((a, b) => b._m.quality.qualityScore - a._m.quality.qualityScore || b._m.score - a._m.score);
+    else filtered.sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || ""));
+
+    FILTERED_JOBS = filtered.slice(0, 160);
+    if (ACTIVE_CARD_IDX >= FILTERED_JOBS.length) ACTIVE_CARD_IDX = Math.max(0, FILTERED_JOBS.length - 1);
+
+    const srcCnt = document.getElementById("simpleResultCount");
+    if (srcCnt) srcCnt.textContent = `מציג ${FILTERED_JOBS.length} משרות מותאמות`;
+
+    const grid = document.getElementById("jobsGrid");
+    if (!FILTERED_JOBS.length) {
+      grid.innerHTML = `<div class="box" style="grid-column:1/-1;text-align:center">לא נמצאו משרות לפי הסינון הנוכחי.<br/><button class="btn sec sm" style="margin-top:10px" onclick="resetAllFilters()">↺ אפס את כל המסננים</button></div>`;
+      return;
+    }
+
+    if (UI_MODE === "simple") {
+      grid.innerHTML = FILTERED_JOBS.map((j, idx) => {
+        const m = j._m;
+        const vis = getCategoryVisual(j.domain, j);
+        const overrideCvId = CARD_CV_OVERRIDE[j.id];
+        const activeCand = (overrideCvId && m.cvCandidates.find((c) => c.cv.id === overrideCvId)) || m.cvCandidates[0] || null;
+        const activeCv = activeCand ? activeCand.cv : m.bestCv;
+        const v97 = buildV97IntelBadges(j, activeCv);
+        const dKm = computeDistanceKm(radiusCity, j.location);
+        const sc = detectJobScope(j);
+        const sal = getSalaryBenchmark(j.domain, j.level);
+        const salShort = sal.primary.replace(/\s*\(GotFriends 2027\)/i, "").replace(/ \/ חודש/g, "");
+        const scoreCls = m.score >= 80 ? "hi" : (m.score >= 60 ? "mid" : "");
+        return `
+          <article class="job-card simple-card ${j.applied ? "applied" : ""}" data-job-idx="${idx}" onclick="openApply('${esc(j.id)}')">
+            <div class="simple-card-cover">
+              <img src="${vis.img}" alt="${esc(vis.label)}" loading="lazy" />
+              <div class="simple-cover-scrim">
+                <span class="simple-score-pill ${scoreCls}">✨ <bdi dir="ltr">${m.score}%</bdi> התאמה</span>
+                <button type="button" class="simple-star-btn ${j.starred ? "starred" : ""}" title="שמור למועדפים" aria-label="סמן כמועדף" onclick="event.stopPropagation();quickPatchJob('${esc(j.id)}',{starred:${!j.starred}})">${j.starred ? "★" : "☆"}</button>
+              </div>
+              <span class="simple-cover-cat">${v97.isGlobal ? "🌍 " : ""}${esc(j.domain || vis.label)}${v97.isFresh ? " • 🔥 <24h" : ""}</span>
+            </div>
+            <div class="simple-card-body">
+              <div class="simple-card-head">
+                <h3><bdi dir="auto">${esc(j.title)}</bdi></h3>
+                <div class="simple-card-comp"><bdi dir="auto">${esc(j.company)}</bdi> • ${esc(j.location || "ישראל")}</div>
+              </div>
+              ${j.summary_he ? `<p class="simple-card-summary">${esc(j.summary_he)}</p>` : ""}
+              <div class="tags">
+                ${dKm !== null ? `<span class="tag dist-tag">📍 ~${dKm} ק"מ</span>` : ""}
+                ${j.work_mode ? `<span class="tag cv">🏠 ${esc(j.work_mode)}</span>` : ""}
+                ${sc.id !== "full" ? `<span class="tag scope-tag">⏱️ ${esc(sc.label)}</span>` : ""}
+                <span class="tag sal-tag" title="הערכת שכר שוק 2026–2027">💰 ${esc(salShort)}</span>
+              </div>
+              ${activeCv ? `<div class="simple-cv-pill"><span>📄 קו"ח מומלץ:</span><bdi class="mono" dir="ltr">${esc(activeCv.filename)}</bdi></div>` : ""}
+              <div class="simple-card-foot" onclick="event.stopPropagation()">
+                <button type="button" class="btn green" onclick="openApply('${esc(j.id)}')">⚡ הגשה מהירה</button>
+                <button type="button" class="btn sec sm" onclick="openApply('${esc(j.id)}','intel')">🔍 שכר ופרטים</button>
+                <button type="button" class="btn sec sm" title="שמור למעקב" aria-label="שמור למעקב" onclick="quickPatchJob('${esc(j.id)}',{stage:'${j.stage === "saved" ? "new" : "saved"}'})">${j.stage === "saved" ? "📌" : "🔖"}</button>
+                <button type="button" class="btn sec sm" title="הסתר משרה" aria-label="הסתר משרה" onclick="openHideModal('${esc(j.id)}')">🙈</button>
+              </div>
+            </div>
+          </article>`;
+      }).join("");
+      return;
+    }
+
+    grid.innerHTML = FILTERED_JOBS.map((j, idx) => {
+      const m = j._m, b = m.breakdown, ql = m.quality;
+      const isHot = (j.freshness || "").includes("חדש");
+      const overrideCvId = CARD_CV_OVERRIDE[j.id];
+      const activeCand = (overrideCvId && m.cvCandidates.find((c) => c.cv.id === overrideCvId)) || m.cvCandidates[0] || null;
+      const activeCv = activeCand ? activeCand.cv : m.bestCv;
+      const stObj = CRM_STAGES.find((s) => s.id === (j.stage || "new")) || CRM_STAGES[0];
+
+      const qHtml = `
+        <div class="quality-strip q-${ql.trafficLight}">
+          <span class="q-dot" aria-hidden="true"></span>
+          <span>אמינות <bdi dir="ltr">${ql.qualityScore}/100</bdi> (${ql.lightLabel})</span>
+          ${ql.flags.map((f) => `<span class="tag ${f.type === "good" ? "kw" : (f.type === "bad" ? "gap" : (f.type === "warn" ? "cvdef" : "src"))}">${esc(f.label)}</span>`).join("")}
+        </div>`;
+
+      let cvRouterHtml = `<div class="cv-router-box"><span style="font-size:12px;color:var(--muted)">⬆️ העלה קבצי קו"ח בכספת (עד 30) להפעלת הנתב השקוף</span></div>`;
+      if (activeCv) {
+        const runnersHtml = m.cvCandidates.length > 1
+          ? `<div class="cv-runners">${m.cvCandidates.map((c, rIdx) => {
+              const isSel = c.cv.id === activeCv.id;
+              const diffParts = [];
+              if (c.diffPlus.length) diffParts.push("+" + c.diffPlus.slice(0, 2).join(", "));
+              if (c.diffMinus.length && rIdx > 0) diffParts.push("-" + c.diffMinus.slice(0, 2).join(", "));
+              const diffTip = diffParts.length ? ` (${diffParts.join(" | ")})` : "";
+              return `<button class="cv-runner-chip ${isSel ? "selected" : ""}" style="--w:${c.score}%" title="${esc(c.reasons.join(" • ") + diffTip)}" onclick="event.stopPropagation();selectCardCv('${esc(j.id)}','${esc(c.cv.id)}')"><bdi dir="ltr">#${c.rank} ${esc(c.cv.filename.replace(/\.pdf$/i, "").slice(0, 24))} (${c.score}%)</bdi>${rIdx > 0 && c.diffPlus.length ? ` <span style="color:var(--green-text)">+<bdi dir="ltr">${esc(c.diffPlus[0])}</bdi></span>` : ""}</button>`;
+            }).join("")}</div>`
+          : "";
+
+        cvRouterHtml = `
+          <div class="cv-router-box">
+            <div class="cv-winner-row">
+              <div class="cv-winner-name">
+                ${m.isDefaultFallback && !overrideCvId ? "★ ברירת מחדל:" : `🏆 #${activeCand ? activeCand.rank : 1} מתוך ${m.cvTotalCount}:`}
+                <bdi class="mono" dir="ltr" style="font-size:11.5px;color:var(--accent-text)">${esc(activeCv.filename)}</bdi>
+                ${m.cvAdvantage > 0 && !overrideCvId ? `<span class="tag kw">+${m.cvAdvantage} נק' מעל הממוצע</span>` : ""}
+              </div>
+              <div style="display:flex;gap:4px">
+                <button class="btn sec sm" title="העתק שם קובץ" aria-label="העתק שם קובץ קורות חיים" onclick="event.stopPropagation();copyText('${esc(activeCv.filename)}','שם קו&quot;ח')">📋</button>
+                <button class="btn sec sm" title="הורד PDF" aria-label="הורד קובץ PDF" onclick="event.stopPropagation();downloadCv('${esc(activeCv.id)}','${esc(activeCv.filename)}')">⬇️</button>
+              </div>
+            </div>
+            ${runnersHtml}
+          </div>`;
+      }
+
+      // Cap missing-keyword pills at 4 + overflow count
+      const visibleGaps = m.gapHits.slice(0, 4);
+      const extraGaps = Math.max(0, m.gapHits.length - 4);
+      const gapHtml = visibleGaps.map((g) => {
+        const altCvs = m.missingCrossCv[g];
+        if (altCvs && altCvs.length) {
+          return `<span class="tag gap gap-clickable" role="button" tabindex="0" title="נמצא בקבצי קו&quot;ח אחרים שלך — לחץ לצפייה" onclick="event.stopPropagation();showMissingCrossCv('${esc(j.id)}','${esc(g)}')">⚠️ <bdi dir="ltr">${esc(g)}</bdi> (בקו"ח #${altCvs[0].rank})</span>`;
+        }
+        return `<span class="tag gap">⚠️ <bdi dir="ltr">${esc(g)}</bdi></span>`;
+      }).join("") + (extraGaps > 0 ? `<span class="tag gap">+${extraGaps} נוספים</span>` : "");
+
+      const advVis = getCategoryVisual(j.domain);
+      const visAdv = getCategoryVisual(j.domain, j);
+      const v97 = buildV97IntelBadges(j, activeCv);
+      const advBannerHtml = `
+        <div class="adv-card-banner">
+          <img src="${visAdv.img}" alt="${esc(visAdv.label)}" loading="lazy" />
+          <div class="adv-banner-overlay">
+            <div class="adv-banner-pills">
+              <span class="v97-glass-pill ${v97.srcType === "Direct ATS" ? "direct" : "agency"}">${v97.srcType === "Direct ATS" ? "⚡ Direct ATS" : "🏷️ Placement / OS"}</span>
+              ${v97.isGlobal ? `<span class="v97-glass-pill global">🌍 Global-IL</span>` : ""}
+              ${v97.isFresh ? `<span class="v97-glass-pill hot">🔥 חדש &lt;24h</span>` : (v97.isStale ? `<span class="v97-glass-pill stale">⚠️ ${v97.ageD}+ ימים</span>` : "")}
+            </div>
+            <span class="v97-glass-pill">${esc(v97.yoe)}</span>
+          </div>
+        </div>`;
+      const v97MetaStrip = `
+        <div class="v97-intel-strip">
+          ${j.company_stage ? `<span class="v97-micro-pill trust">🏢 ${esc(j.company_stage)}</span>` : ""}
+          ${j.glassdoor ? `<span class="v97-micro-pill trust">★ ${esc(j.glassdoor)} Glassdoor</span>` : ""}
+          ${v97.stack.map(sk => `<span class="v97-micro-pill stack"><bdi dir="ltr">${esc(sk)}</bdi></span>`).join("")}
+        </div>
+        ${(v97.matched.length || v97.missing.length) ? `<div class="v97-kw-gap"><strong>🎯 פער מילות מפתח (ATS):</strong> ${v97.matched.map(k => `<span class="v97-micro-pill gap-ok">✓ ${esc(k)}</span>`).join("")} ${v97.missing.map(k => `<span class="v97-micro-pill gap-miss">+ ${esc(k)}</span>`).join("")}</div>` : ""}`;
+      return `
+        <article class="job-card ${j.applied ? "applied" : ""} ${idx === ACTIVE_CARD_IDX ? "kbd-active" : ""}" data-job-idx="${idx}" onclick="setActiveCard(${idx})">
+          ${advBannerHtml}
+          <div class="adv-card-body">
+          <div class="job-top">
+            <div style="flex:1;min-width:0">
+              <h3 class="job-title"><bdi dir="auto">${esc(j.title)}</bdi></h3>
+              <div class="job-comp"><bdi dir="auto">${esc(j.company)}</bdi> • ${esc(j.location)}</div>
+            </div>
+            <div style="display:flex;gap:5px;align-items:center">
+              ${scoreRingSvg(m.score)}
+              <button class="btn sec sm" title="מועדף" aria-label="סמן כמועדף" aria-pressed="${Boolean(j.starred)}" onclick="event.stopPropagation();quickPatchJob('${esc(j.id)}',{starred:${!j.starred}})">${j.starred ? "★" : "☆"}</button>
+            </div>
+          </div>
+
+          ${qHtml}
+          ${v97MetaStrip}
+          ${cvRouterHtml}
+
+          <div class="bars-box">
+            <div class="bar-track" title="פילוח ניקוד שקוף">
+              <div class="bar-seg" style="width:${b.domainPts}%;background:#3b82f6"></div>
+              <div class="bar-seg" style="width:${b.skillPts}%;background:#22c55e"></div>
+              <div class="bar-seg" style="width:${b.levelPts}%;background:#a855f7"></div>
+              <div class="bar-seg" style="width:${b.locPts + b.freshPts + b.titlePts}%;background:#f59e0b"></div>
+            </div>
+            <div>תחום <b>+${b.domainPts}</b> • מיומנויות <b>+${b.skillPts}</b>${m.reqTotal ? ` (<bdi class="mono" dir="ltr">${m.reqMatched}/${m.reqTotal}</bdi> חובה)` : ""} • רמה <b>+${b.levelPts}</b>${b.penalty ? ` • <span style="color:var(--red-text)">קנס -${b.penalty}</span>` : ""}</div>
+            ${j.summary_he ? `<div style="color:var(--text)">💡 ${esc(j.summary_he)}</div>` : ""}
+          </div>
+
+          <div class="tags">
+            <span class="tag" style="border-color:${stObj.color};color:${stObj.color}">${esc(stObj.label)}</span>
+            <span class="tag ${isHot ? "hot" : ""}">${esc(j.freshness || "עדכני")}</span>
+            ${(() => {
+              const rd = j.published_date || j.first_seen_at || j.created_at;
+              if (!rd) return "";
+              const dt = Date.parse(rd);
+              if (Number.isNaN(dt)) return "";
+              const dAge = Math.max(0, Math.floor((Date.now() - dt) / 86400000));
+              const lbl = dAge === 0 ? "🆕 נמצאה היום" : (dAge === 1 ? "📅 נמצאה אתמול" : `📅 לפני ${dAge} ימים`);
+              return `<span class="tag age-tag" title="נמצאה לראשונה: ${esc(String(rd).slice(0, 10))}">${lbl}</span>`;
+            })()}
+            ${(() => {
+              const dKm = computeDistanceKm(radiusCity, j.location);
+              return dKm !== null ? `<span class="tag dist-tag" title="מרחק אווירי משוער מעיר המוצא">📍 ~${dKm} ק"מ</span>` : "";
+            })()}
+            ${(() => {
+              const sc = detectJobScope(j);
+              return sc.id !== "full" ? `<span class="tag scope-tag">⏱️ ${esc(sc.label)}</span>` : "";
+            })()}
+            ${(j.sources || []).slice(0, 2).map((s) => `<span class="tag src"><bdi dir="ltr">${esc(s)}</bdi></span>`).join("")}
+          </div>
+          ${(m.matchedSkills.length || gapHtml || j.nice_to_have_skills) ? `
+          <div class="must-nice-strip">
+            ${(m.matchedSkills.length || gapHtml) ? `<div class="must-nice-row"><span class="mn-label">חובה:</span>${m.matchedSkills.slice(0, 4).map((k) => `<span class="tag kw">✓ <bdi dir="ltr">${esc(k)}</bdi></span>`).join("")}${gapHtml}</div>` : ""}
+            ${j.nice_to_have_skills ? `<div class="must-nice-row"><span class="mn-label">יתרון:</span>${String(j.nice_to_have_skills).split(/[,;|]+/).map((s) => s.trim()).filter(Boolean).slice(0, 4).map((n) => `<span class="tag nice-tag"><bdi dir="ltr">${esc(n)}</bdi></span>`).join("")}</div>` : ""}
+          </div>` : ""}
+
+          <div class="card-actions" onclick="event.stopPropagation()">
+            <button class="btn green" onclick="openApply('${esc(j.id)}')">⚡ הגשה + מגייס</button>
+            <button class="btn sec" onclick="quickPatchJob('${esc(j.id)}',{stage:'${j.stage === "saved" ? "new" : "saved"}'})">${j.stage === "saved" ? "📌 שמור" : "שמור"}</button>
+            <button class="btn sec btn-icon" title="הסתר עם סיבה" aria-label="הסתר משרה" onclick="openHideModal('${esc(j.id)}')">🙈</button>
+          </div>
+          </div>
+        </article>`;
+    }).join("");
+  }
+
+  window.setActiveCard = (idx) => {
+    ACTIVE_CARD_IDX = idx;
+    document.querySelectorAll(".job-card").forEach((el, i) => el.classList.toggle("kbd-active", i === idx));
+  };
+
+  window.selectCardCv = (jobId, cvId) => {
+    CARD_CV_OVERRIDE[jobId] = cvId;
+    const cv = CVS.find((c) => c.id === cvId);
+    if (cv) toast(`🎯 נבחר קו"ח חלופי לכרטיס: ${cv.filename}`);
+    renderJobs();
+  };
+
+  window.showMissingCrossCv = (jobId, gap) => {
+    const j = JOBS.find((x) => x.id === jobId);
+    if (!j) return;
+    const m = scoreJob(j, USER?.ai_profile, CVS);
+    const holders = m.missingCrossCv[gap] || [];
+    if (!holders.length) return;
+    const txt = holders.map((h) => `#${h.rank} ${h.filename} (${h.score}%)`).join(" | ");
+    toast(`🔎 "${gap}" קיים אצלך ב: ${txt}`);
+  };
+
+  window.quickPatchJob = async (id, patch, silent = false) => {
+    const j = JOBS.find((x) => x.id === id);
+    if (!j) return;
+    const now = new Date().toISOString();
+    const nextStage = patch.stage || j.stage || "new";
+    const isApp = patch.applied !== undefined ? patch.applied : ["applied", "screen", "interview", "offer", "rejected", "ghosted"].includes(nextStage);
+    const payload = { ...patch, stage: nextStage, applied: isApp };
+    if (isApp && !j.applied_at) payload.applied_at = now;
+    if (nextStage === "applied" && !j.follow_up_due_at && !patch.follow_up_due_at) {
+      const d = new Date(); d.setUTCDate(d.getUTCDate() + 7);
+      payload.follow_up_due_at = d.toISOString().slice(0, 10);
+    }
+
+    if (!DEMO_MODE) {
+      const res = await api(`/api/jobs/${id}/state`, { method: "POST", body: JSON.stringify(payload) });
+      if (res.state) Object.assign(j, res.state);
+    } else {
+      Object.assign(j, payload);
+    }
+    if (!silent) toast("✅ סטטוס המשרה עודכן ב-CRM");
+    renderAll();
+  };
+
+  // Hide with Reason Modal + Undo Toast
+  window.openHideModal = (jobId) => {
+    const j = JOBS.find((x) => x.id === jobId);
+    if (!j) return;
+    LAST_MODAL_TRIGGER = document.activeElement;
+    HIDE_TARGET_JOB_ID = jobId;
+    document.getElementById("hideJobLabel").textContent = `${j.title} — ${j.company}`;
+    const m = document.getElementById("hideModal");
+    m.classList.add("open");
+    m.querySelector("button")?.focus();
+  };
+
+  window.confirmHide = async (reason, ruleType) => {
+    const j = JOBS.find((x) => x.id === HIDE_TARGET_JOB_ID);
+    if (!j) return;
+    const prevHidden = Boolean(j.hidden);
+    const prevReason = j.hide_reason || "";
+    let createdRuleId = null;
+
+    await quickPatchJob(j.id, { hidden: true, hide_reason: reason }, true);
+    if (ruleType) {
+      const val = ruleType === "company" ? j.company : "agency";
+      if (!DEMO_MODE) {
+        const res = await api("/api/hide-rules", { method: "POST", body: JSON.stringify({ rule_type: ruleType, value: val }) });
+        if (res.rule) { HIDE_RULES.unshift(res.rule); createdRuleId = res.rule.id; }
+      } else {
+        createdRuleId = crypto.randomUUID();
+        HIDE_RULES.unshift({ id: createdRuleId, rule_type: ruleType, value: val, created_at: new Date().toISOString() });
+      }
+    }
+    closeModal("hideModal");
+    renderAll();
+    toast(ruleType ? `🚫 הוסתר ונוסף חוק סינון (${reason})` : `🙈 המשרה הוסתרה (${reason})`, "ok", {
+      label: "בטל",
+      onClick: async () => {
+        if (createdRuleId) await deleteHideRule(createdRuleId);
+        await quickPatchJob(j.id, { hidden: prevHidden, hide_reason: prevReason }, true);
+        toast("↩️ ההסתרה בוטלה");
+        renderAll();
+      }
+    });
+  };
+
+  // Horizontal-Rail Kanban CRM Board
+  function renderKanban() {
+    const scored = getScoredJobs();
+    const analytics = computeFunnelAnalytics(scored, CVS);
+    const alertsBox = document.getElementById("crmAlertsBox");
+    let alertsHtml = "";
+
+    if (analytics.overdueFollowUps.length) {
+      alertsHtml += `<div class="box" style="border-color:var(--red);padding:12px 16px"><b style="color:var(--red-text)">⏰ ${analytics.overdueFollowUps.length} משרות ממתינות ל-Follow-Up היום:</b> ` +
+        analytics.overdueFollowUps.slice(0, 6).map((j) => `<button class="btn sec sm" style="margin:3px" onclick="openApply('${esc(j.id)}','outreach')"><bdi dir="auto">${esc(j.company)}</bdi> (${esc(j.follow_up_due_at)})</button>`).join("") + `</div>`;
+    }
+    if (analytics.ghostSuggestions.length) {
+      alertsHtml += `<div class="box" style="border-color:var(--amber);padding:12px 16px"><b style="color:var(--amber-text)">👻 ${analytics.ghostSuggestions.length} הגשות ללא מענה מעל 21 יום — להעביר ל-Ghosted?</b> ` +
+        analytics.ghostSuggestions.slice(0, 6).map((j) => `<button class="btn amber sm" style="margin:3px" onclick="quickPatchJob('${esc(j.id)}',{stage:'ghosted'})">סמן Ghosted: ${esc(j.company)} (${daysSince(j.applied_at)} ימים)</button>`).join("") + `</div>`;
+    }
+    alertsBox.innerHTML = alertsHtml;
+
+    const boardStages = CRM_STAGES.filter((s) => s.id !== "new");
+    const todayIso = new Date().toISOString().slice(0, 10);
+
+    document.getElementById("kanbanBoard").innerHTML = boardStages.map((st) => {
+      const items = scored.filter((j) => !j.hidden && (j.stage || (j.applied ? "applied" : "new")) === st.id);
+      return `
+        <div class="kanban-col">
+          <div class="kanban-head" style="border-color:${st.color}">
+            <span>${esc(st.label)}</span>
+            <span class="tag">${items.length}</span>
+          </div>
+          ${items.length ? items.map((j) => {
+            const isOverdue = Boolean(j.follow_up_due_at && j.follow_up_due_at <= todayIso && ["applied", "screen", "interview"].includes(st.id));
+            return `
+              <div class="kanban-card ${isOverdue ? "overdue" : ""}">
+                <div style="font-weight:700"><bdi dir="auto">${esc(j.title)}</bdi></div>
+                <div style="color:var(--accent-text);font-weight:600"><bdi dir="auto">${esc(j.company)}</bdi> • <bdi dir="ltr">${j._m.score}%</bdi></div>
+                ${j.sent_cv_filename ? `<div class="mono" style="font-size:10.5px;color:var(--muted)">📄 <bdi dir="ltr">${esc(j.sent_cv_filename)}</bdi></div>` : ""}
+                ${j.follow_up_due_at ? `<div style="font-size:11px;color:${isOverdue ? "var(--red-text)" : "var(--amber-text)"}">${isOverdue ? "⏰ Follow-Up באיחור:" : "📅 Follow-Up:"} <bdi dir="ltr">${esc(j.follow_up_due_at)}</bdi></div>` : ""}
+                ${j.interview_notes ? `<div style="font-size:11px;color:var(--muted)">📝 ${esc(j.interview_notes.slice(0, 75))}${j.interview_notes.length > 75 ? "..." : ""}</div>` : ""}
+                <div style="display:flex;gap:5px;margin-top:4px">
+                  <select style="padding:4px 6px;font-size:11px" aria-label="שנה שלב ב-CRM" onchange="quickPatchJob('${esc(j.id)}',{stage:this.value})">
+                    ${CRM_STAGES.map((opt) => `<option value="${opt.id}" ${opt.id === st.id ? "selected" : ""}>${opt.id === "new" ? "↩️ החזר לרשימת החדשות" : esc(opt.label)}</option>`).join("")}
+                  </select>
+                  <button class="btn sec sm" title="פתח הערות ומודיעין" aria-label="פתח הערות ומודיעין" onclick="openApply('${esc(j.id)}','intel')">📝</button>
+                </div>
+              </div>`;
+          }).join("") : `<div class="kanban-empty">אין משרות בשלב זה</div>`}
+        </div>`;
+    }).join("");
+  }
+
+  // Export CRM to CSV with CSV Formula Injection Protection
+  document.getElementById("exportCsvBtn").onclick = () => {
+    const rows = [["Title", "Company", "Stage", "Score", "Sent CV", "Applied At", "Follow Up Due", "URL", "Interview Notes"]];
+    for (const j of getScoredJobs()) {
+      const st = j.stage || (j.applied ? "applied" : "new");
+      if (st === "new") continue;
+      rows.push([j.title, j.company, st, j._m.score, j.sent_cv_filename || "", j.applied_at || "", j.follow_up_due_at || "", j.url, j.interview_notes || ""]);
+    }
+    const csv = "\uFEFF" + rows.map((r) => r.map(sanitizeCsvCell).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `job_radar_v9_crm_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast("⬇️ קובץ CSV של ה-CRM הורד (מוגן מפני CSV Injection)!");
+  };
+
+  // RTL Pure SVG Sankey Conversion Chart (WCAG AA contrast + min-width 640px for crisp mobile scroll)
+  function renderAnalytics() {
+    const scored = getScoredJobs();
+    const { funnel, cvRows } = computeFunnelAnalytics(scored, CVS);
+    const pct = (n) => funnel.applied ? Math.round((n / funnel.applied) * 100) : 0;
+    const sw = (n) => Math.max(4, Math.min(26, Math.round(pct(n) * 0.26)));
+
+    document.getElementById("sankeyWrap").innerHTML = `
+      <svg viewBox="0 0 760 215" style="width:100%;min-width:640px;max-width:760px;height:auto;display:block;margin:0 auto" role="img" aria-label="תרשים משפך המרה מימין לשמאל">
+        <defs>
+          <linearGradient id="gApp" x1="1" x2="0"><stop offset="0%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#8b5cf6"/></linearGradient>
+          <linearGradient id="gInt" x1="1" x2="0"><stop offset="0%" stop-color="#8b5cf6"/><stop offset="100%" stop-color="#06b6d4"/></linearGradient>
+          <linearGradient id="gOff" x1="1" x2="0"><stop offset="0%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#22c55e"/></linearGradient>
+        </defs>
+        <g font-family="Heebo, system-ui, sans-serif" font-size="13" font-weight="700" fill="currentColor">
+          <!-- Rightmost: Applied -->
+          <rect x="610" y="25" width="130" height="46" rx="10" fill="rgba(245,158,11,0.18)" stroke="#f59e0b"/>
+          <text x="675" y="45" text-anchor="middle">הוגש (${funnel.applied})</text>
+          <text x="675" y="62" text-anchor="middle" font-size="11" fill="currentColor" opacity="0.82">100%</text>
+
+          <!-- Applied -> Phone Screen -->
+          <path d="M610,48 C565,48 565,48 530,48" fill="none" stroke="url(#gApp)" stroke-width="${sw(funnel.screen)}" opacity="0.72"/>
+          <rect x="390" y="25" width="140" height="46" rx="10" fill="rgba(139,92,246,0.18)" stroke="#8b5cf6"/>
+          <text x="460" y="45" text-anchor="middle">שיחה טלפונית (${funnel.screen})</text>
+          <text x="460" y="62" text-anchor="middle" font-size="11" fill="currentColor" opacity="0.82">${pct(funnel.screen)}% המרה</text>
+
+          <!-- Screen -> Tech Interview -->
+          <path d="M390,48 C355,48 355,48 320,48" fill="none" stroke="url(#gInt)" stroke-width="${sw(funnel.interview)}" opacity="0.72"/>
+          <rect x="185" y="25" width="135" height="46" rx="10" fill="rgba(6,182,212,0.18)" stroke="#06b6d4"/>
+          <text x="252" y="45" text-anchor="middle">ראיון טכני (${funnel.interview})</text>
+          <text x="252" y="62" text-anchor="middle" font-size="11" fill="currentColor" opacity="0.82">${pct(funnel.interview)}% המרה</text>
+
+          <!-- Interview -> Offer -->
+          <path d="M185,48 C155,48 155,48 130,48" fill="none" stroke="url(#gOff)" stroke-width="${sw(funnel.offer)}" opacity="0.8"/>
+          <rect x="20" y="25" width="110" height="46" rx="10" fill="rgba(34,197,94,0.18)" stroke="#22c55e"/>
+          <text x="75" y="45" text-anchor="middle">הצעה 🎉 (${funnel.offer})</text>
+          <text x="75" y="62" text-anchor="middle" font-size="11" fill="currentColor" opacity="0.82">${pct(funnel.offer)}%</text>
+
+          <!-- Rejected & Ghosted branches -->
+          <path d="M655,71 C655,132 595,146 530,146" fill="none" stroke="#ef4444" stroke-width="${sw(funnel.rejected)}" opacity="0.52"/>
+          <rect x="370" y="124" width="160" height="44" rx="10" fill="rgba(239,68,68,0.14)" stroke="#ef4444"/>
+          <text x="450" y="150" text-anchor="middle">דחייה (${funnel.rejected})</text>
+
+          <path d="M695,71 C695,188 470,188 330,146" fill="none" stroke="#64748b" stroke-width="${sw(funnel.ghosted)}" opacity="0.52"/>
+          <rect x="150" y="124" width="180" height="44" rx="10" fill="rgba(148,163,184,0.16)" stroke="#64748b"/>
+          <text x="240" y="150" text-anchor="middle">Ghosted / ללא מענה (${funnel.ghosted})</text>
+        </g>
+      </svg>`;
+
+    const tblWrap = document.getElementById("cvPerfTableWrap");
+    if (!cvRows.length) {
+      tblWrap.innerHTML = `<div style="color:var(--muted);font-size:13px">עדיין אין הגשות מתועדות ב-CRM. ברגע שתגיש משרות ותנעל קו"ח, טבלת ההמרה תתמלא אוטומטית.</div>`;
+      return;
+    }
+    tblWrap.innerHTML = `
+      <table class="data-table">
+        <thead><tr><th>קובץ קו"ח (מתוך 30)</th><th>תחום</th><th>הגשות</th><th>שיחה טלפונית</th><th>ראיון טכני</th><th>הצעות</th><th>% המרה לשיחה</th></tr></thead>
+        <tbody>
+          ${cvRows.map((r) => `
+            <tr>
+              <td class="mono" style="font-size:11.5px;max-width:240px;overflow:hidden;text-overflow:ellipsis" title="${esc(r.filename)}"><bdi dir="ltr">${esc(r.filename)}</bdi></td>
+              <td>${esc(r.track)}</td>
+              <td><b>${r.applied}</b></td>
+              <td>${r.screen}</td>
+              <td>${r.interview}</td>
+              <td style="color:var(--green-text);font-weight:700">${r.offer}</td>
+              <td><span class="tag ${r.screenRate >= 35 ? "kw" : "cv"}"><bdi dir="ltr">${r.screenRate}%</bdi></span><span class="rate-bar"><i style="width:${r.screenRate}%"></i></span></td>
+            </tr>`).join("")}
+        </tbody>
+      </table>`;
+  }
+
+  // Enhanced 3-Tab Quick Apply, Outreach & Intel Modal
+  function switchModalTab(name) {
+    document.querySelectorAll(".modal-tab").forEach((b) => b.classList.toggle("active", b.dataset.mtab === name));
+    ["apply", "outreach", "intel"].forEach((k) => {
+      document.getElementById("mpanel-" + k).style.display = (k === name) ? "block" : "none";
+    });
+  }
+  document.querySelectorAll(".modal-tab").forEach((b) => { b.onclick = () => switchModalTab(b.dataset.mtab); });
+
+  window.openApply = (id, initialTab = "apply") => {
+    const j = JOBS.find((x) => x.id === id);
+    if (!j) return;
+    LAST_MODAL_TRIGGER = document.activeElement;
+    const m = scoreJob(j, USER?.ai_profile, CVS);
+    const p = USER?.profile || {};
+    const overrideCvId = CARD_CV_OVERRIDE[j.id];
+    let selectedCv = (overrideCvId && CVS.find((c) => c.id === overrideCvId)) || m.bestCv;
+
+    const intro = (p.intro_template || "").replace(/\{company\}/g, j.company).replace(/\{title\}/g, j.title);
+    document.getElementById("mTitle").textContent = `${j.title} (${m.score}% התאמה)`;
+    document.getElementById("mSub").textContent = `${j.company} • ${j.location} • אמינות ${m.quality.qualityScore}/100 (${m.quality.lightLabel})`;
+
+    const b = m.breakdown;
+    document.getElementById("mMatchBox").innerHTML =
+      `<b>פירוט ניקוד שקוף:</b> תחום +${b.domainPts}/22 | מיומנויות +${b.skillPts}/34 | רמה +${b.levelPts}/16 | מיקום +${b.locPts}/10 | טריות +${b.freshPts}/10 | כותרת +${b.titlePts}/8 | קנס -${b.penalty}` +
+      (j.required_skills ? `<div style="margin-top:4px"><b>📌 חובה:</b> <bdi dir="ltr">${esc(j.required_skills)}</bdi></div>` : "") +
+      (j.nice_to_have_skills ? `<div style="margin-top:2px;color:var(--muted)"><b>✨ יתרון:</b> <bdi dir="ltr">${esc(j.nice_to_have_skills)}</bdi></div>` : "");
+
+    const renderOutreachPanel = () => {
+      const out = generateOutreach(j, selectedCv, p, m);
+      document.getElementById("mOutreachContent").innerHTML = `
+        <div class="box" style="padding:12px;margin-bottom:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap">
+            <b>💼 LinkedIn DM למגייס (מותאם ל-<bdi dir="ltr">${esc(selectedCv?.filename || "קו\"ח")}</bdi>)</b>
+            <button class="btn sm" onclick="copyText(document.getElementById('outDm').value,'LinkedIn DM')">📋 העתק DM</button>
+          </div>
+          <textarea id="outDm" rows="3" dir="ltr" aria-label="הודעת LinkedIn DM">${esc(out.linkedinDm)}</textarea>
+        </div>
+        <div class="box" style="padding:12px;margin-bottom:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap">
+            <b>📧 מייל פתיחה / Follow-Up</b>
+            <button class="btn sm" onclick="copyText('Subject: '+document.getElementById('outSubj').value+'\\n\\n'+document.getElementById('outBody').value,'מייל מלא')">📋 העתק מייל</button>
+          </div>
+          <input id="outSubj" dir="ltr" value="${esc(out.coldEmailSubject)}" style="margin-bottom:6px" aria-label="נושא המייל" />
+          <textarea id="outBody" rows="5" dir="ltr" aria-label="גוף המייל">${esc(out.coldEmailBody)}</textarea>
+        </div>
+        <div class="box" style="padding:12px;margin-bottom:0">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap">
+            <b>🎯 פסקת "Why I'm a Fit" לטפסי ATS</b>
+            <button class="btn sm" onclick="copyText(document.getElementById('outFit').value,'Why Fit')">📋 העתק פסקה</button>
+          </div>
+          <textarea id="outFit" rows="3" dir="ltr" aria-label="פסקת התאמה">${esc(out.whyFit)}</textarea>
+        </div>`;
+
+      const sal = getSalaryBenchmark(j.domain, j.level);
+      const salBox = document.getElementById("mSalaryBox");
+      if (salBox) {
+        salBox.innerHTML = `
+          <div><b>💰 טווח שכר שוק משוער 2026–2027 (${esc(j.domain || "הייטק")}):</b> <span style="color:var(--green-text);font-weight:700">${esc(sal.primary)}</span></div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:2px">סטודנט: ${esc(sal.student)} • ג'וניור (0–2 שנים): ${esc(sal.junior)} (מכויל לפי GotFriends 2027 + דרושים IL)</div>`;
+      }
+      const extraSalaryLinks = [
+        { label: "📈 טבלאות שכר 2027 (GotFriends)", url: "https://www.gotfriends.co.il/%D7%91%D7%9C%D7%95%D7%92%D7%99%D7%9D/high-tech-salary-tables/" },
+        { label: "📊 טבלאות שכר 2026 (דרושים IL)", url: "https://www.drushim.co.il/article/87/" },
+        { label: "🧮 מחשבון שכר נטו-ברוטו", url: "https://www.drushim.co.il/calculator/" }
+      ];
+      document.getElementById("mResearchLinks").innerHTML = [...out.researchLinks, ...extraSalaryLinks]
+        .map((l) => `<a class="btn sec sm" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>`)
+        .join("");
+    };
+
+    const renderModalCv = () => {
+      document.getElementById("mCvBox").innerHTML = CVS.length
+        ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+             <div style="flex:1">
+               <div style="font-size:12px;color:var(--muted);margin-bottom:4px">${m.isDefaultFallback ? "★ נבחר אוטומטית (ברירת מחדל)" : `🏆 מומלץ מתוך ${CVS.length} קבצים (${m.cvConfidence}% התאמה)`}</div>
+               <select id="mCvSelect" aria-label="בחירת קובץ קורות חיים">${CVS.map((c) => `<option value="${esc(c.id)}" ${selectedCv && c.id === selectedCv.id ? "selected" : ""}>${Number(c.is_default) === 1 ? "★ " : ""}${esc(c.filename)} (${esc(c.track_label)})</option>`).join("")}</select>
+             </div>
+             <button class="btn sm" id="mDlCvBtn">⬇️ הורד PDF</button>
+           </div>`
+        : `<div>עדיין לא העלית קורות חיים בכספת האישית שלך.</div>`;
+      const sel = document.getElementById("mCvSelect");
+      if (sel) sel.onchange = () => { selectedCv = CVS.find((c) => c.id === sel.value); renderOutreachPanel(); };
+      const dl = document.getElementById("mDlCvBtn");
+      if (dl) dl.onclick = () => selectedCv && downloadCv(selectedCv.id, selectedCv.filename);
+    };
+    renderModalCv();
+    renderOutreachPanel();
+
+    const fields = [
+      ["שם מלא", p.full_name || ""], ["אימייל", p.email || ""], ["טלפון", p.phone || ""],
+      ["LinkedIn", p.linkedin || ""], ["GitHub", p.github || ""], ["פסקת פתיחה", intro]
+    ];
+    document.getElementById("mCopyFields").innerHTML = fields.map(([lbl, val], idx) => `
+      <div class="copy-row">
+        <input id="cf_${idx}" value="${esc(val)}" readonly aria-label="${esc(lbl)}" />
+        <button class="btn sec sm" onclick="copyText(document.getElementById('cf_${idx}').value,'${esc(lbl)}')">העתק ${esc(lbl)}</button>
+      </div>`).join("");
+
+    document.getElementById("mGoApply").onclick = () => {
+      window.postMessage({ type: "JOB_RADAR_PREPARE_APPLY", applyCtx: { company: j.company, title: j.title, intro, cv_filename: selectedCv?.filename || "" } }, "*");
+      trackOutboundApply(j, selectedCv);
+      window.open(j.url, "_blank", "noopener,noreferrer");
+    };
+    document.getElementById("mMarkApplied").onclick = async () => {
+      await quickPatchJob(j.id, { stage: "applied", applied: true, chosen_cv_id: selectedCv?.id || "", sent_cv_id: selectedCv?.id || "", sent_cv_filename: selectedCv?.filename || "" });
+      closeModal("applyModal");
+    };
+
+    document.getElementById("mStageSelect").innerHTML = CRM_STAGES.map((s) => `<option value="${s.id}" ${(j.stage || "new") === s.id ? "selected" : ""}>${esc(s.label)}</option>`).join("");
+    document.getElementById("mFollowUpInput").value = j.follow_up_due_at || "";
+    document.getElementById("mInterviewNotes").value = j.interview_notes || j.notes || "";
+    document.getElementById("mSaveIntelBtn").onclick = async () => {
+      await quickPatchJob(j.id, {
+        stage: document.getElementById("mStageSelect").value,
+        follow_up_due_at: document.getElementById("mFollowUpInput").value,
+        interview_notes: document.getElementById("mInterviewNotes").value.trim(),
+        sent_cv_id: j.sent_cv_id || selectedCv?.id || "",
+        sent_cv_filename: j.sent_cv_filename || selectedCv?.filename || "",
+      });
+      closeModal("applyModal");
+    };
+
+    switchModalTab(initialTab);
+    const modal = document.getElementById("applyModal");
+    modal.classList.add("open");
+    modal.querySelector(".modal-tab.active")?.focus();
+  };
+
+  window.closeModal = (id) => {
+    if (id) document.getElementById(id)?.classList.remove("open");
+    else document.querySelectorAll(".modal-bg.open").forEach((m) => m.classList.remove("open"));
+    if (LAST_MODAL_TRIGGER && typeof LAST_MODAL_TRIGGER.focus === "function") {
+      LAST_MODAL_TRIGGER.focus();
+      LAST_MODAL_TRIGGER = null;
+    }
+  };
+
+  document.querySelectorAll(".modal-bg").forEach((bg) => {
+    bg.addEventListener("click", (e) => { if (e.target === bg) closeModal(bg.id); });
+  });
+
+  // High-Velocity Keyboard Triage
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (["input", "textarea", "select"].includes((e.target?.tagName || "").toLowerCase())) { e.target.blur(); return; }
+      closeModal();
+      return;
+    }
+    if (document.getElementById("appSection").style.display === "none") return;
+    const tag = (e.target?.tagName || "").toLowerCase();
+    if (["input", "textarea", "select"].includes(tag)) return;
+    if (document.querySelector(".modal-bg.open")) return;
+    if (e.key === "/") {
+      e.preventDefault();
+      const s = document.getElementById("fSearch");
+      if (s) { s.focus(); s.select(); }
+      return;
+    }
+
+    const k = e.key.toLowerCase();
+    if (e.key === "?") {
+      LAST_MODAL_TRIGGER = document.activeElement;
+      const km = document.getElementById("kbdModal");
+      km.classList.add("open");
+      km.querySelector("button")?.focus();
+      return;
+    }
+    if (!document.getElementById("tab-jobs").classList.contains("active")) return;
+    if (!FILTERED_JOBS.length) return;
+
+    if (k === "j") {
+      ACTIVE_CARD_IDX = Math.min(FILTERED_JOBS.length - 1, ACTIVE_CARD_IDX + 1);
+      setActiveCard(ACTIVE_CARD_IDX);
+      document.querySelector(`.job-card[data-job-idx="${ACTIVE_CARD_IDX}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } else if (k === "k") {
+      ACTIVE_CARD_IDX = Math.max(0, ACTIVE_CARD_IDX - 1);
+      setActiveCard(ACTIVE_CARD_IDX);
+      document.querySelector(`.job-card[data-job-idx="${ACTIVE_CARD_IDX}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } else {
+      const job = FILTERED_JOBS[ACTIVE_CARD_IDX];
+      if (!job) return;
+      if (k === "s") quickPatchJob(job.id, { stage: job.stage === "saved" ? "new" : "saved" });
+      else if (k === "a") openApply(job.id, "apply");
+      else if (k === "h") openHideModal(job.id);
+      else if (k === "o") {
+        const cv = (CARD_CV_OVERRIDE[job.id] && CVS.find((c) => c.id === CARD_CV_OVERRIDE[job.id])) || job._m.bestCv;
+        trackOutboundApply(job, cv);
+        window.open(job.url, "_blank", "noopener,noreferrer");
+      }
+      else if (k === "c") {
+        const cv = (CARD_CV_OVERRIDE[job.id] && CVS.find((c) => c.id === CARD_CV_OVERRIDE[job.id])) || job._m.bestCv;
+        if (cv) copyText(cv.filename, "שם קו\"ח מנצח");
+      } else if (k === "d") {
+        const cv = (CARD_CV_OVERRIDE[job.id] && CVS.find((c) => c.id === CARD_CV_OVERRIDE[job.id])) || job._m.bestCv;
+        const out = generateOutreach(job, cv, USER?.profile, job._m);
+        copyText(out.linkedinDm, "הודעת LinkedIn DM למגייס");
+      } else if (["1", "2", "3"].includes(k)) {
+        const cand = job._m.cvCandidates[parseInt(k, 10) - 1];
+        if (cand) selectCardCv(job.id, cand.cv.id);
+      }
+    }
+  });
+
+  document.getElementById("kbdHelpBtn").onclick = () => {
+    LAST_MODAL_TRIGGER = document.activeElement;
+    const km = document.getElementById("kbdModal");
+    km.classList.add("open");
+    km.querySelector("button")?.focus();
+  };
+
+  // CV Vault Rendering & Search/Filter (Max 30)
+  function renderCvs() {
+    const el = document.getElementById("cvList");
+    const q = (document.getElementById("cvSearch")?.value || "").trim().toLowerCase();
+    const tf = document.getElementById("cvTrackFilter")?.value || "";
+
+    const list = CVS.filter((cv) => {
+      if (tf && cv.track_label !== tf) return false;
+      if (q && !`${cv.filename} ${cv.track_label} ${cv.keywords}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    if (!list.length) {
+      el.innerHTML = `<div style="color:var(--muted);font-size:13px">${CVS.length ? "לא נמצאו קבצי קו\"ח לפי החיפוש הנוכחי." : "עדיין לא העלית קורות חיים. גרור עד 30 קבצי PDF למעלה."}</div>`;
+      return;
+    }
+    el.innerHTML = list.map((cv) => {
+      const isDef = Number(cv.is_default) === 1;
+      return `
+        <div class="cv-item ${isDef ? "is-def" : ""}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <div style="font-weight:700;font-size:13.5px;word-break:break-word">📄 <bdi dir="ltr">${esc(cv.filename)}</bdi></div>
+            ${isDef ? `<span class="tag cvdef">★ ברירת מחדל</span>` : `<button class="btn sec sm" onclick="setDefaultCv('${esc(cv.id)}')">☆ קבע ברירת מחדל</button>`}
+          </div>
+          <div style="font-size:11px;color:var(--muted);display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+            <span><bdi dir="ltr">${Math.round((cv.size_bytes || 0) / 1024)} KB</bdi> • ${esc((cv.uploaded_at || "").slice(0, 10))}</span>
+            ${cv.analysis_status === "DONE" ? `<span class="tag kw">✅ נותח ע"י Gemini</span>` : (cv.analysis_status === "PENDING" ? `<span class="tag hot">⏳ ממתין לניתוח (:10)</span>` : `<span class="tag">💾 מקומי</span>`)}
+            ${cv.drive_file_id ? `<span class="tag src">☁️ Google Drive</span>` : ""}
+          </div>
+          <select aria-label="תחום קורות החיים" onchange="updateCvTrack('${esc(cv.id)}', this.value)">
+            ${TRACKS.map((t) => `<option value="${esc(t.id)}" ${t.id === cv.track_id ? "selected" : ""}>${esc(t.label)}</option>`).join("")}
+          </select>
+          ${cv.anti_keywords ? `<div style="font-size:11px;color:var(--red-text)">🚫 Anti-Keywords: <bdi dir="ltr">${esc(cv.anti_keywords)}</bdi></div>` : ""}
+          <div style="display:flex;gap:6px">
+            <button class="btn sec sm" style="flex:1" onclick="downloadCv('${esc(cv.id)}','${esc(cv.filename)}')">⬇️ הורד PDF</button>
+            <button class="btn red sm" aria-label="מחק קובץ קורות חיים" onclick="deleteCv('${esc(cv.id)}')">🗑️</button>
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  document.getElementById("cvSearch")?.addEventListener("input", renderCvs);
+  document.getElementById("cvTrackFilter")?.addEventListener("change", renderCvs);
+
+  window.setDefaultCv = async (id) => {
+    if (!DEMO_MODE) await api(`/api/cvs/${id}/default`, { method: "PUT", body: "{}" });
+    CVS.forEach((c) => { c.is_default = c.id === id ? 1 : 0; });
+    toast("★ קורות חיים ברירת מחדל עודכנו!");
+    renderAll();
+  };
+
+  window.updateCvTrack = async (id, trackId) => {
+    const t = TRACKS.find((x) => x.id === trackId) || TRACKS[TRACKS.length - 1];
+    if (!DEMO_MODE) await api("/api/cvs/" + id, { method: "PUT", body: JSON.stringify({ track_id: t.id, track_label: t.label, keywords: t.kw.join(", ") }) });
+    const c = CVS.find((x) => x.id === id);
+    if (c) { c.track_id = t.id; c.track_label = t.label; c.keywords = t.kw.join(", "); }
+    populateFilterDropdowns();
+    toast("✅ תחום קורות החיים עודכן!");
+    renderAll();
+  };
+
+  window.downloadCv = async (id, filename) => {
+    if (DEMO_MODE) { toast(`📄 במצב דמו הקובץ ${filename} מדומה — במצב חי יורד מ-IndexedDB / Google Drive.`); return; }
+    const rec = await window.LocalPdfVault.getPdfLocal(id);
+    let blob = rec && rec.blob ? rec.blob : null;
+    if (!blob) {
+      try {
+        toast("☁️ מוריד PDF מכספת Google Drive...");
+        const r = await fetch(API_BASE.replace(/\/+$/, "") + `/api/cvs/${id}/download`, { headers: TOKEN ? { Authorization: "Bearer " + TOKEN } : {}, credentials: "include" });
+        if (!r.ok) throw new Error("לא נמצא בכספת Drive");
+        blob = await r.blob();
+        await window.LocalPdfVault.savePdfLocal(id, filename, await blob.arrayBuffer()).catch(() => {});
+      } catch (err) { toast("⚠️ " + err.message, "err"); return; }
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+
+  // Safe CV Delete with Undo Toast (in Demo) & Confirm (in Live API)
+  window.deleteCv = async (id) => {
+    const target = CVS.find((c) => c.id === id);
+    if (!target) return;
+    if (!DEMO_MODE) {
+      if (!window.confirm(`למחוק את קובץ קורות החיים "${target.filename}"?`)) return;
+      await api("/api/cvs/" + id, { method: "DELETE" });
+      await window.LocalPdfVault.deletePdfLocal(id).catch(() => {});
+      CVS = CVS.filter((c) => c.id !== id);
+      toast("🗑️ קובץ קורות החיים נמחק");
+      renderAll();
+      return;
+    }
+    const idx = CVS.indexOf(target);
+    CVS = CVS.filter((c) => c.id !== id);
+    renderAll();
+    toast(`🗑️ הוסר: ${target.filename}`, "ok", {
+      label: "בטל",
+      onClick: () => {
+        CVS.splice(Math.min(idx, CVS.length), 0, target);
+        renderAll();
+        toast("↩️ קובץ קורות החיים שוחזר");
+      }
+    });
+  };
+
+  async function uploadFiles(files) {
+    const st = document.getElementById("uploadStatus");
+    const arr = [...files].filter((f) => f.name.toLowerCase().endsWith(".pdf"));
+    if (!arr.length) return;
+    let ok = 0;
+    for (const f of arr) {
+      if (CVS.length + ok >= 30) { toast("הגעת למקסימום 30 קורות חיים", "err"); break; }
+      st.textContent = `מעלה ${f.name} (${ok + 1}/${arr.length})...`;
+      const t = detectTrackFromFilename(f.name);
+      try {
+        const cvId = crypto.randomUUID();
+        const buf = await f.arrayBuffer();
+        await window.LocalPdfVault.savePdfLocal(cvId, f.name, buf);
+        if (!DEMO_MODE) {
+          const fd = new FormData();
+          fd.append("file", f); fd.append("id", cvId);
+          fd.append("track_id", t.id); fd.append("track_label", t.label); fd.append("keywords", t.kw.join(", "));
+          await api("/api/cvs/upload", { method: "POST", body: fd });
+        } else {
+          CVS.push({ id: cvId, filename: f.name, track_id: t.id, track_label: t.label, keywords: t.kw.join(", "), anti_keywords: "", is_default: CVS.length === 0 ? 1 : 0, analysis_status: "LOCAL_ONLY", size_bytes: buf.byteLength, uploaded_at: new Date().toISOString() });
+        }
+        ok++;
+      } catch (e) { toast(e.message, "err"); }
+    }
+    st.textContent = "";
+    toast(`✅ הועלו בהצלחה ${ok} קבצי PDF לכספת!`);
+    if (!DEMO_MODE) await loadCvs();
+    populateFilterDropdowns();
+    renderAll();
+  }
+
+  // Tabs & Filters (with aria-selected sync)
+  document.querySelectorAll(".tab").forEach((btn) => {
+    btn.onclick = () => {
+      document.querySelectorAll(".tab").forEach((b) => { b.classList.remove("active"); b.setAttribute("aria-selected", "false"); });
+      document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active");
+      btn.setAttribute("aria-selected", "true");
+      document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+    };
+  });
+
+  ["fSearch", "fSort", "fMinScore", "fDomain", "fLevel", "fStage", "fLocation", "fRadiusCity", "fRadiusKm", "fScope", "fWorkMode", "fSource", "fCompany", "fMaxAge", "fLang", "tDirectOnly", "tHideAgency", "tHideGhosts", "tSearchFullText", "tNoGpaGate"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("input", renderJobs);
+    el.addEventListener("change", renderJobs);
+  });
+
+  // AI JSON Validator & Saver
+  function parseAiTextarea() {
+    let raw = document.getElementById("aiJsonInput").value.trim();
+    raw = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+    return JSON.parse(raw);
+  }
+
+  document.getElementById("aiJsonFile").onchange = async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    try {
+      document.getElementById("aiJsonInput").value = await f.text();
+      document.getElementById("previewAiBtn").click();
+      toast("📂 קובץ " + f.name + " נטען!");
+    } catch (err) { toast("שגיאה: " + err.message, "err"); }
+    e.target.value = "";
+  };
+
+  document.getElementById("previewAiBtn").onclick = () => {
+    const box = document.getElementById("aiPreviewBox");
+    try {
+      const obj = parseAiTextarea();
+      const topDoms = Object.entries(obj.domain_weights || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      box.innerHTML = `<div class="bars-box" style="color:var(--text)"><div>✅ <b>JSON תקני!</b> מיומנויות ליבה: <b>${(obj.core_skills || []).length}</b> • מילות מפתח: <b>${(obj.positive_keywords || []).length}</b> • פערים: <b>${(obj.missing_skills_or_dealbreakers || []).length}</b></div><div class="tags" style="margin-top:6px">${topDoms.map(([d, v]) => `<span class="tag kw">${esc(d)}: <bdi dir="ltr">${v}%</bdi></span>`).join("")}</div></div>`;
+      toast("✅ ה-JSON תקני ומוכן לשמירה!");
+    } catch (e) {
+      box.innerHTML = `<div class="bars-box" style="color:var(--red-text)">❌ שגיאת תחביר JSON: ${esc(e.message)}</div>`;
+      toast("שגיאת JSON", "err");
+    }
+  };
+
+  document.getElementById("saveAiProfileBtn").onclick = async () => {
+    try {
+      const parsed = parseAiTextarea();
+      if (!DEMO_MODE) await api("/api/auth/ai-profile", { method: "PUT", body: JSON.stringify(parsed) });
+      USER.ai_profile = parsed;
+      updateAiStatusBadge();
+      if (!DEMO_MODE) await loadCvs();
+      renderAll();
+      toast("✅ פרופיל ה-AI נשמר וכל המשרות חושבו מחדש!");
+    } catch (e) { toast("❌ שגיאה: " + e.message, "err"); }
+  };
+
+  // Dropzone
+  const dz = document.getElementById("dropzone"), fi = document.getElementById("cvFileInput");
+  dz.onclick = () => fi.click();
+  dz.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fi.click(); } };
+  fi.onchange = (e) => uploadFiles(e.target.files);
+  dz.ondragover = (e) => { e.preventDefault(); dz.style.background = "rgba(59,130,246,0.18)"; };
+  dz.ondragleave = () => { dz.style.background = "rgba(59,130,246,0.06)"; };
+  dz.ondrop = (e) => { e.preventDefault(); dz.style.background = "rgba(59,130,246,0.06)"; uploadFiles(e.dataTransfer.files); };
+
+  // Profile & Sync
+  function getProfileFromForm() {
+    return {
+      full_name: document.getElementById("pName").value.trim(),
+      email: document.getElementById("pEmail").value.trim(),
+      phone: document.getElementById("pPhone").value.trim(),
+      city: document.getElementById("pCity").value.trim(),
+      linkedin: document.getElementById("pLinkedin").value.trim(),
+      github: document.getElementById("pGithub").value.trim(),
+      portfolio: document.getElementById("pPortfolio").value.trim(),
+      university: document.getElementById("pUni").value.trim(),
+      intro_template: document.getElementById("pIntro").value.trim(),
+    };
+  }
+  document.getElementById("saveProfileBtn").onclick = async () => {
+    const profile = getProfileFromForm();
+    if (!DEMO_MODE) await api("/api/auth/profile", { method: "PUT", body: JSON.stringify(profile) });
+    USER.profile = profile;
+    toast("💾 הפרופיל נשמר!");
+  };
+  document.getElementById("syncExtBtn").onclick = () => {
+    window.postMessage({ type: "JOB_RADAR_SYNC_PROFILE", profile: getProfileFromForm() }, "*");
+    toast("⚡ פקודת סנכרון נשלחה לתוסף הכרום");
+  };
+
+  document.getElementById("syncNowBtn").onclick = async () => {
+    const b = document.getElementById("syncNowBtn");
+    b.textContent = "⏳ מסנכרן...";
+    try {
+      const r = await api("/api/sync/gemini", { method: "POST", body: "{}" });
+      toast(`🔄 סנכרון הושלם: +${r.inserted} חדשות, ${r.merged} אוחדו`);
+      await loadJobs();
+    } catch (e) { toast("שגיאת סנכרון: " + e.message, "err"); }
+    b.textContent = "🔄 סנכרן מ-Gemini";
+  };
+
+  document.getElementById("logoutBtn").onclick = async () => {
+    if (!DEMO_MODE) await api("/api/auth/logout", { method: "POST", body: "{}" }).catch(() => {});
+    localStorage.removeItem("jr_token");
+    location.reload();
+  };
+
+  async function doAuth(endpoint) {
+    API_BASE = document.getElementById("apiBaseInput").value.trim();
+    if (!API_BASE) { document.getElementById("authMsg").textContent = "הזן כתובת Worker API או לחץ על מצב דמו"; return; }
+    localStorage.setItem("jr_api_base", API_BASE);
+    try {
+      const res = await api(endpoint, {
+        method: "POST",
+        body: JSON.stringify({
+          name: document.getElementById("authName").value.trim(),
+          email: document.getElementById("authEmail").value.trim(),
+          password: document.getElementById("authPass").value,
+          invite_code: document.getElementById("authInvite").value.trim(),
+        }),
+      });
+      TOKEN = res.token;
+      localStorage.setItem("jr_token", TOKEN);
+      await initApp();
+    } catch (e) { document.getElementById("authMsg").textContent = e.message; }
+  }
+
+  document.getElementById("loginBtn").onclick = () => doAuth("/api/auth/login");
+  document.getElementById("registerBtn").onclick = () => doAuth("/api/auth/register");
+  document.getElementById("demoModeBtn").onclick = () => initDemoMode();
+
+  if (API_BASE) document.getElementById("apiBaseInput").value = API_BASE;
+  if (API_BASE && TOKEN) initApp().catch(() => { localStorage.removeItem("jr_token"); });
+
+  // v9.3 MisroTech-Inspired Post-Apply Return Prompt (tracks outbound ATS clicks & prompts on tab return)
+  function trackOutboundApply(job, cv) {
+    try {
+      sessionStorage.setItem("jr_pending_apply", JSON.stringify({
+        id: job.id,
+        title: job.title,
+        company: job.company,
+        cvId: cv?.id || "",
+        cvFilename: cv?.filename || "",
+        openedAt: Date.now()
+      }));
+    } catch {}
+  }
+
+  function dismissPostApplyBanner() {
+    const b = document.getElementById("postApplyBanner");
+    if (b) b.style.display = "none";
+    try { sessionStorage.removeItem("jr_pending_apply"); } catch {}
+  }
+  window.dismissPostApplyBanner = dismissPostApplyBanner;
+
+  window.confirmPostApply = async (action) => {
+    let pending = null;
+    try { pending = JSON.parse(sessionStorage.getItem("jr_pending_apply") || "null"); } catch {}
+    dismissPostApplyBanner();
+    if (!pending) return;
+    if (action === "applied") {
+      await quickPatchJob(pending.id, {
+        stage: "applied",
+        applied: true,
+        chosen_cv_id: pending.cvId || "",
+        sent_cv_id: pending.cvId || "",
+        sent_cv_filename: pending.cvFilename || ""
+      });
+      toast(`✅ סומן כ"הגשתי" ב-${pending.company} + תזכורת Follow-Up ל-7 ימים!`);
+    } else if (action === "saved") {
+      await quickPatchJob(pending.id, { stage: "saved" });
+      toast(`📌 המשרה ב-${pending.company} נשמרה לאחר כך`);
+    }
+  };
+
+  function checkPendingApplyReturn() {
+    if (document.visibilityState === "hidden") return;
+    if (document.getElementById("appSection")?.style.display === "none") return;
+    let pending = null;
+    try { pending = JSON.parse(sessionStorage.getItem("jr_pending_apply") || "null"); } catch {}
+    if (!pending || Date.now() - (pending.openedAt || 0) < 3000) return;
+    const job = JOBS.find((x) => x.id === pending.id);
+    if (!job || job.applied || job.stage === "applied") { dismissPostApplyBanner(); return; }
+    const b = document.getElementById("postApplyBanner");
+    if (!b) return;
+    b.innerHTML = `
+      <div class="pa-text">🚀 חזרת מאתר ההגשה של <b>${esc(pending.company)}</b> (<bdi dir="auto">${esc(pending.title)}</bdi>) — האם הגשת מועמדות?</div>
+      <div class="pa-actions">
+        <button class="btn green sm" onclick="confirmPostApply('applied')">✅ כן, הגשתי (נעל קו"ח)</button>
+        <button class="btn sec sm" onclick="confirmPostApply('saved')">📌 שמור לאחר כך</button>
+        <button class="btn sec sm" onclick="dismissPostApplyBanner()">✕ לא הגשתי</button>
+      </div>`;
+    b.style.display = "flex";
+  }
+  document.addEventListener("visibilitychange", checkPendingApplyReturn);
+  window.addEventListener("focus", checkPendingApplyReturn);
+
+})();
+
+
+// ===== v9.8 DYNAMIC USER CITY + HERO CAROUSEL + CUSTOM POPOVER DROPDOWNS =====
+function getUserCity() {
+  return localStorage.getItem("jr_user_city") || (window.USER && window.USER.profile && window.USER.profile.city) || "תל אביב";
+}
+
+function setUserCity(city, silent) {
+  if (!city) return;
+  localStorage.setItem("jr_user_city", city);
+  const rc = document.getElementById("fRadiusCity");
+  if (rc) {
+    let found = [...rc.options].some(o => o.value === city);
+    if (!found) {
+      const opt = document.createElement("option");
+      opt.value = city;
+      opt.textContent = "📍 מוצא: " + city;
+      rc.appendChild(opt);
+    }
+    rc.value = city;
+  }
+  const rk = document.getElementById("fRadiusKm");
+  if (rk) {
+    [...rk.options].forEach((opt, i) => {
+      if (i === 0) opt.textContent = `📍 מרחק מ${city}: הכל`;
+      else if (opt.value) opt.textContent = `📍 עד ${opt.value} ק"מ מ${city}`;
+    });
+  }
+  const gpsBtn = document.getElementById("v98GpsBtn");
+  if (gpsBtn) gpsBtn.textContent = `📍 המיקום שלי (${city})`;
+  if (window.v98SyncAllCustomSelects) window.v98SyncAllCustomSelects();
+  if (!silent && typeof renderJobs === "function") renderJobs();
+}
+
+function initV98HeroCarousel() {
+  const slides = [...document.querySelectorAll("#v98HeroSlides .v98-hero-slide")];
+  const dots = [...document.querySelectorAll("#v98CarouselDots .v98-dot")];
+  const quoteEl = document.querySelector("#v98QuotePill span");
+  if (!slides.length) return;
+  const quotes = [
+    "הצעד הבא בקריירה מתחיל במשרה אחת מדויקת — אנחנו כבר ניפינו את הרעש.",
+    "כל שליחה חכמה עם הקו\"ח המתאים ביותר שווה 20 שליחות עיוורות.",
+    "מוכנים להרים את הרמה? ההזדמנויות הכי טריות בישראל מחכות לך כאן.",
+    "פחות זמן על חיפושים מתישים, יותר אנרגיה לראיונות שבאמת חשובים לך."
+  ];
+  let idx = 0, paused = false;
+  const go = (n) => {
+    idx = (n + slides.length) % slides.length;
+    slides.forEach((s, i) => s.classList.toggle("active", i === idx));
+    dots.forEach((d, i) => d.classList.toggle("active", i === idx));
+    if (quoteEl) quoteEl.textContent = quotes[idx % quotes.length];
+  };
+  dots.forEach((d, i) => d.addEventListener("click", () => go(i)));
+  const hero = document.getElementById("simpleHero");
+  if (hero) {
+    hero.addEventListener("mouseenter", () => { paused = true; });
+    hero.addEventListener("mouseleave", () => { paused = false; });
+  }
+  setInterval(() => { if (!paused) go(idx + 1); }, 5500);
+}
+
+function initV98CustomSelects() {
+  let activeMenu = null, activeWrap = null;
+  const closeActive = () => {
+    if (activeMenu) activeMenu.classList.remove("open");
+    if (activeWrap) activeWrap.classList.remove("open");
+    activeMenu = null; activeWrap = null;
+  };
+  document.addEventListener("click", (e) => {
+    if (activeMenu && !activeMenu.contains(e.target) && activeWrap && !activeWrap.contains(e.target)) closeActive();
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeActive(); });
+
+  const syncList = [];
+  document.querySelectorAll(".filter-bar select, #simpleFilters select, .adv-filters select, select[id^='f']").forEach((sel) => {
+    if (sel.dataset.v98Enhanced) return;
+    sel.dataset.v98Enhanced = "1";
+    const wrap = document.createElement("div");
+    wrap.className = "v98-select-wrap" + (sel.classList.contains("adv-only") ? " adv-only" : "") + (sel.classList.contains("simple-only") ? " simple-only" : "");
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    sel.classList.add("v98-native-hidden");
+
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "v98-select-trigger";
+    trigger.setAttribute("aria-haspopup", "listbox");
+    const lbl = document.createElement("span");
+    lbl.className = "v98-lbl";
+    const chev = document.createElement("span");
+    chev.className = "v98-select-chev";
+    chev.textContent = "▼";
+    trigger.append(lbl, chev);
+    wrap.appendChild(trigger);
+
+    const menu = document.createElement("div");
+    menu.className = "v98-select-menu";
+    menu.setAttribute("role", "listbox");
+    document.body.appendChild(menu);
+
+    const rebuildOptions = (filterText = "") => {
+      const q = filterText.trim().toLowerCase();
+      let listEl = menu.querySelector(".v98-menu-list");
+      if (!listEl) {
+        if (sel.options.length > 7) {
+          const inp = document.createElement("input");
+          inp.type = "search";
+          inp.className = "v98-menu-search";
+          inp.placeholder = "חפש אפשרות...";
+          inp.addEventListener("input", () => rebuildOptions(inp.value));
+          menu.appendChild(inp);
+        }
+        listEl = document.createElement("div");
+        listEl.className = "v98-menu-list";
+        menu.appendChild(listEl);
+      }
+      listEl.innerHTML = "";
+      [...sel.options].forEach((opt) => {
+        if (q && !opt.textContent.toLowerCase().includes(q)) return;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "v98-opt-btn" + (opt.value === sel.value ? " selected" : "");
+        const tSpan = document.createElement("span");
+        tSpan.textContent = opt.textContent;
+        b.appendChild(tSpan);
+        if (opt.value === sel.value) {
+          const ck = document.createElement("span");
+          ck.textContent = "✓";
+          b.appendChild(ck);
+        }
+        b.addEventListener("click", () => {
+          sel.value = opt.value;
+          if (sel.id === "fRadiusCity") setUserCity(opt.value, true);
+          sel.dispatchEvent(new Event("change", { bubbles: true }));
+          sync();
+          closeActive();
+        });
+        listEl.appendChild(b);
+      });
+    };
+
+    const sync = () => {
+      const cur = sel.options[sel.selectedIndex] || sel.options[0];
+      lbl.textContent = cur ? cur.textContent : "";
+      wrap.classList.toggle("has-val", Boolean(sel.value && sel.selectedIndex > 0));
+    };
+    sync();
+    syncList.push(sync);
+    sel.addEventListener("change", sync);
+
+    trigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const wasOpen = menu.classList.contains("open");
+      closeActive();
+      if (!wasOpen) {
+        menu.innerHTML = "";
+        rebuildOptions("");
+        const rect = trigger.getBoundingClientRect();
+        menu.style.minWidth = Math.max(210, rect.width) + "px";
+        menu.style.top = Math.min(window.innerHeight - 320, rect.bottom + 6) + "px";
+        menu.style.left = Math.max(12, Math.min(window.innerWidth - 260, rect.left)) + "px";
+        menu.classList.add("open");
+        wrap.classList.add("open");
+        activeMenu = menu; activeWrap = wrap;
+        const sInp = menu.querySelector(".v98-menu-search");
+        if (sInp) setTimeout(() => sInp.focus(), 20);
+      }
+    });
+  });
+
+  window.v98SyncAllCustomSelects = () => syncList.forEach(fn => fn());
+}
+
+function updateV98DynamicFreshness() {
+  const fd = document.getElementById("v98FreshDate");
+  const ds = document.getElementById("v98DynamicSources");
+  if (fd) {
+    const d = new Date();
+    fd.textContent = `עודכן לאחרונה: ${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`;
+  }
+  if (ds && typeof JOBS !== "undefined") {
+    const srcSet = new Set();
+    JOBS.forEach(j => (j.sources || []).forEach(s => srcSet.add(s)));
+    ds.textContent = `${srcSet.size} מקורות פעילים • ${JOBS.length} משרות ייחודיות (אחרי ניקוי כפילויות 3-שכבתי)`;
+  }
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  initV98HeroCarousel();
+  setTimeout(() => {
+    setUserCity(getUserCity(), true);
+    initV98CustomSelects();
+    updateV98DynamicFreshness();
+  }, 160);
+  const gpsBtn = document.getElementById("v98GpsBtn");
+  if (gpsBtn) {
+    gpsBtn.addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        const picked = prompt("הזן את שם העיר שלך (לדוגמה: תל אביב, חיפה, ירושלים, באר שבע, רחובות):", getUserCity());
+        if (picked && picked.trim()) setUserCity(picked.trim());
+        return;
+      }
+      gpsBtn.textContent = "📡 מאתר מיקום...";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const city = window.findNearestIsraelCity ? window.findNearestIsraelCity(pos.coords.latitude, pos.coords.longitude) : "תל אביב";
+          setUserCity(city);
+          if (typeof toast === "function") toast(`📍 המיקום עודכן אוטומטית לעיר הקרובה: ${city}`);
+        },
+        () => {
+          const picked = prompt("לא ניתן לקרוא GPS — הזן את העיר שלך (לדוגמה: תל אביב, חיפה, ירושלים, לוד, רחובות):", getUserCity());
+          if (picked && picked.trim()) setUserCity(picked.trim());
+          else setUserCity(getUserCity(), true);
+        },
+        { timeout: 4500 }
+      );
+    });
+  }
+});

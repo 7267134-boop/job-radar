@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="he" dir="rtl" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Job Radar v9.8 — מצב פשוט ומצב מתקדם • נתב 30 קו"ח שקוף ו-CRM</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="scoring_engine.js"></script>
+  <script src="local_vault.js"></script>
+  <script src="demo_data.js"></script>
+</head>
+<body class="mode-simple">
+<header>
+  <div class="brand">
+    <div class="logo-mark" aria-hidden="true">🎯</div>
+    <div>
+      <h1>Job Radar <span class="ver-badge mono">v9.8</span></h1>
+      <p>נתב קו"ח חכם בהתאמה אישית • CRM ומעקב הגשות • ללא עלות חודשית</p>
+    </div>
+  </div>
+
+  <!-- MODULAR DUAL-MODE SWITCHER -->
+  <div id="modeSwitchWrap" class="mode-switcher" role="group" aria-label="מעבר בין מצב פשוט למצב מתקדם">
+    <button type="button" id="modeSimpleBtn" class="mode-btn active" data-mode="simple" aria-pressed="true">✨ מצב פשוט</button>
+    <button type="button" id="modeAdvancedBtn" class="mode-btn" data-mode="advanced" aria-pressed="false">🎛️ מצב מתקדם</button>
+  </div>
+
+  <div class="pill-row">
+    <span id="extBadge" class="pill adv-only">⚪ תוסף כרום לא מחובר</span>
+    <span id="syncBadge" class="pill">🔄 ממתין לחיבור</span>
+    <span id="userBadge" class="pill">אורח</span>
+    <button id="kbdHelpBtn" class="btn sec sm adv-only" title="קיצורי מקלדת (?)" aria-label="קיצורי מקלדת" style="display:none">⌨️ ?</button>
+    <button id="themeBtn" class="btn sec sm" title="החלף מצב בהיר/כהה" aria-label="החלף מצב בהיר או כהה">🌙</button>
+    <button id="syncNowBtn" class="btn sec sm" style="display:none">🔄 סנכרן</button>
+    <button id="logoutBtn" class="btn red sm" style="display:none">התנתק</button>
+  </div>
+</header>
+
+<div id="authSection" class="auth-shell">
+  <div class="auth-hero">
+    <img src="assets/hero_workspace.jpg" alt="סביבת עבודה הייטק מודרנית ומוארת" class="auth-hero-img" />
+    <div class="auth-hero-overlay">
+      <span class="hero-kicker">Job Radar v9.8 • שני מצבי עבודה באתר אחד</span>
+      <h2>חיפוש משרות הייטק מדויק, נקי וקליל</h2>
+      <p>בחר ב<strong>מצב פשוט</strong> לסריקה מהירה ונקייה עם 4 מסננים בלבד, או עבור בלחיצה אחת ל<strong>מצב מתקדם</strong> עם 15 מסננים, נתב 30 קו"ח מלא, גלאי משרות רפאים ולוח CRM Kanban.</p>
+    </div>
+  </div>
+  <div class="auth-box">
+    <h2 style="margin:0 0 6px">התחברות / הפעלת דמו</h2>
+    <p style="font-size:13px;color:var(--muted);margin:0 0 14px">התחבר ל-Worker שלך או הפעל מיידית את מצב הדמו לבדיקת הממשק החדש.</p>
+    <div style="display:flex;flex-direction:column;gap:9px">
+      <input id="apiBaseInput" placeholder="כתובת ה-Worker API (למשל https://job-radar-api.xxx.workers.dev)" aria-label="כתובת Worker API" />
+      <input id="authName" placeholder="שם מלא (להרשמה חדשה)" aria-label="שם מלא" />
+      <input id="authEmail" type="email" placeholder="אימייל" aria-label="אימייל" />
+      <input id="authPass" type="password" placeholder="סיסמה (מינימום 8 תווים)" aria-label="סיסמה" />
+      <input id="authInvite" placeholder="קוד הזמנה (אופציונלי)" aria-label="קוד הזמנה" />
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <button id="loginBtn" class="btn" style="flex:1">התחבר</button>
+        <button id="registerBtn" class="btn green" style="flex:1">צור משתמש חדש</button>
+      </div>
+      <button id="demoModeBtn" class="btn amber" style="width:100%;margin-top:2px">✨ הפעל מצב דמו אינטראקטיבי (בדיקה מיידית)</button>
+      <div id="authMsg" style="font-size:12px;color:var(--red-text)"></div>
+    </div>
+  </div>
+</div>
+
+<div id="appSection" style="display:none">
+  <nav class="tabs" role="tablist" aria-label="לשוניות ראשיות">
+    <button class="tab active" data-tab="jobs" role="tab" aria-selected="true" aria-controls="tab-jobs">🎯 משרות (<span id="jobsCountTab">0</span>)</button>
+    <button class="tab" data-tab="crm" role="tab" aria-selected="false" aria-controls="tab-crm">📋 המעקב שלי (<span id="crmCountTab">0</span>) <span id="crmOverdueDot" class="overdue-dot" title="משרות ממתינות ל-Follow-Up">0</span></button>
+    <button class="tab adv-only" data-tab="analytics" role="tab" aria-selected="false" aria-controls="tab-analytics">📊 משפך קו"ח</button>
+    <button class="tab" data-tab="cvs" role="tab" aria-selected="false" aria-controls="tab-cvs">📄 כספת קו"ח (<span id="cvsCountTab">0</span>)</button>
+    <button class="tab adv-only" data-tab="ai" role="tab" aria-selected="false" aria-controls="tab-ai">🧠 אשף פרופיל AI</button>
+    <button class="tab" data-tab="profile" role="tab" aria-selected="false" aria-controls="tab-profile">⚡ פרופיל ותוסף</button>
+  </nav>
+
+  <main>
+    <!-- TAB 1: JOBS (MODULAR SIMPLE + ADVANCED) -->
+    <section id="tab-jobs" class="panel active" role="tabpanel">
+
+      <!-- SIMPLE MODE EDITORIAL HERO BANNER (Nano Banana Photo) -->
+      <div id="simpleHero" class="v98-hero-carousel simple-hero simple-only">
+        <div class="v98-hero-slides" id="v98HeroSlides" aria-hidden="true">
+          <div class="v98-hero-slide active" style="background-image:url('assets/hero_celebrate.jpg')"></div>
+          <div class="v98-hero-slide" style="background-image:url('assets/hero_balcony.jpg')"></div>
+          <div class="v98-hero-slide" style="background-image:url('assets/cat_global.jpg')"></div>
+          <div class="v98-hero-slide" style="background-image:url('assets/cat_cyber.jpg')"></div>
+        </div>
+        <div class="v98-hero-scrim" aria-hidden="true"></div>
+        <div class="v98-hero-content">
+        <img src="assets/hero_workspace.jpg" alt="מרחב עבודה הייטק מואר" class="simple-hero-bg" />
+        <div class="simple-hero-content">
+          <div class="simple-hero-top">
+            <div>
+              <span class="hero-pill">✨ מצב פשוט • נקי ומהיר</span>
+              <h2>המשרות הכי מדויקות עבורך היום</h2>
+              <p id="simpleHeroSub">מסוננות אוטומטית עם הקו"ח המתאים ביותר מתוך קורות החיים שהעלית — בלי רעש ובלי משרות רפאים.</p>
+          <div class="v98-quote-pill" id="v98QuotePill">🚀 <span>הצעד הבא בקריירה מתחיל במשרה אחת מדויקת — אנחנו כבר ניפינו את הרעש.</span></div>
+          <div class="v98-carousel-dots" id="v98CarouselDots" role="tablist" aria-label="שקופיות השראה">
+            <button type="button" class="v98-dot active" data-slide="0" aria-label="שקופית 1"></button>
+            <button type="button" class="v98-dot" data-slide="1" aria-label="שקופית 2"></button>
+            <button type="button" class="v98-dot" data-slide="2" aria-label="שקופית 3"></button>
+            <button type="button" class="v98-dot" data-slide="3" aria-label="שקופית 4"></button>
+          </div>
+            </div>
+            <div class="simple-hero-metrics">
+              <div class="hero-metric"><b id="heroTotalCnt">0</b><span>משרות פעילות</span></div>
+              <div class="hero-metric accent"><b id="heroTopCnt">0</b><span>התאמה 80%+</span></div>
+            </div>
+          </div>
+          <div id="simpleTrackChips" class="hero-track-chips" role="group" aria-label="סינון מהיר לפי מסלול">
+            <button type="button" class="track-chip active" data-track-group="">✨ הכל</button>
+            <button type="button" class="track-chip" data-track-group="cyber">🛡️ סייבר ואבטחת מידע</button>
+            <button type="button" class="track-chip" data-track-group="dev">💻 פיתוח תוכנה</button>
+            <button type="button" class="track-chip" data-track-group="qa">🧪 QA ואוטומציה</button>
+            <button type="button" class="track-chip" data-track-group="it">☁️ IT, רשתות ו-Help Desk</button>
+          
+          <button type="button" class="track-chip global-chip" data-track-group="global_il" data-track="global_il">🌍 חברות גלובליות בישראל</button>
+        </div>
+        </div>
+        </div>
+      </div>
+
+      <!-- ADVANCED MODE BENTO KPI STATS -->
+      <div class="stats adv-only">
+        <div class="stat"><div class="stat-ico">🎯</div><div><b id="stTotal" style="color:var(--accent-text)">0</b><span>משרות פעילות</span></div></div>
+        <div class="stat"><div class="stat-ico">✨</div><div><b id="stTopMatch" style="color:var(--green-text)">0</b><span>התאמה מצוינת (80%+)</span></div></div>
+        <div class="stat"><div class="stat-ico">🏢</div><div><b id="stDirectAts" style="color:var(--cyan)">0</b><span>ATS ישיר מהחברה</span></div></div>
+        <div class="stat"><div class="stat-ico">⏰</div><div><b id="stFollowUps" style="color:var(--red-text)">0</b><span>Follow-Up להיום</span></div></div>
+        <div class="stat"><div class="stat-ico">🚀</div><div><b id="stApplied" style="color:var(--amber-text)">0</b><span>הגשות ב-CRM</span></div></div>
+      </div>
+
+      <div id="stagePills" class="stage-pills adv-only" role="group" aria-label="סינון מהיר לפי סטטוס"></div>
+
+      <!-- MODULAR FILTER BAR: 4 core controls in Simple Mode, all 15 in Advanced Mode -->
+      <div class="filters">
+        <input id="fSearch" placeholder="🔍 חפש תפקיד, חברה או טכנולוגיה ( / )..." aria-label="חיפוש חופשי" />
+
+        <select id="fRadiusKm" aria-label="רדיוס מרחק מלוד">
+          <option value="0">📍 מרחק מהעיר שלך: הכל</option>
+          <option value="10">📍 עד 10 ק"מ מלוד</option>
+          <option value="20">📍 עד 20 ק"מ מלוד</option>
+          <option value="30">📍 עד 30 ק"מ מלוד</option>
+          <option value="50">📍 עד 50 ק"מ מלוד</option>
+          <option value="70">📍 עד 70 ק"מ מלוד</option>
+          <option value="100">📍 עד 100 ק"מ מלוד</option>
+        </select>
+        <button type="button" id="v98GpsBtn" class="v98-gps-btn" title="זהה את העיר הקרובה אליך אוטומטית לפי GPS או בחר עיר">📍 המיקום שלי</button>
+
+        <select id="fDomain" aria-label="סינון לפי תחום"><option value="">כל התחומים</option></select>
+
+        <select id="fWorkMode" aria-label="סינון לפי אופן עבודה">
+          <option value="">🏠 כל אופני העבודה</option>
+          <option value="Remote">מהבית (Remote)</option>
+          <option value="Hybrid">היברידי (Hybrid)</option>
+          <option value="On-site">מהמשרד (On-site)</option>
+        </select>
+
+        <!-- ADVANCED-ONLY FILTERS -->
+        <select id="fSort" class="adv-only" aria-label="מיון משרות">
+          <option value="score">🔥 ציון התאמה (גבוה לנמוך)</option>
+          <option value="quality">🛡️ אמינות משרה (גבוה לנמוך)</option>
+          <option value="recent">🕒 עדכניות (חדש לישן)</option>
+        </select>
+        <select id="fMinScore" class="adv-only" aria-label="ציון התאמה מינימלי">
+          <option value="0">כל הציונים</option>
+          <option value="80">80%+ (מצוינת)</option>
+          <option value="65">65%+ (טובה)</option>
+          <option value="50">50%+ (בינונית+)</option>
+        </select>
+        <select id="fLevel" class="adv-only" aria-label="סינון לפי רמה">
+          <option value="">כל הרמות</option>
+          <option value="Student">סטודנט</option>
+          <option value="Junior">ג'וניור (0-1)</option>
+        </select>
+        <select id="fStage" class="adv-only" aria-label="סינון לפי שלב">
+          <option value="todo">חדשות + שמורות</option>
+          <option value="all">הכול (ללא מוסתרות)</option>
+          <option value="saved">שמורות בלבד</option>
+          <option value="applied">הגשתי / בתהליך</option>
+          <option value="starred">מועדפים ★</option>
+          <option value="hidden">מוסתרות 🙈</option>
+        </select>
+        <select id="fLocation" class="adv-only" aria-label="סינון לפי אזור">
+          <option value="">🗺️ כל האזורים</option>
+          <option value="center">מרכז ותל אביב</option>
+          <option value="shfela">שפלה, לוד ורחובות</option>
+          <option value="sharon">שרון והרצליה</option>
+          <option value="jerusalem">ירושלים</option>
+          <option value="north">צפון וחיפה</option>
+          <option value="south">דרום ובאר שבע</option>
+          <option value="remote">מרחוק (Remote)</option>
+        </select>
+        <select id="fRadiusCity" class="adv-only" aria-label="עיר מוצא לחישוב מרחק">
+          <option value="lod">📍 העיר שלי: תל אביב</option>
+          <option value="tel_aviv">📍 מוצא: תל אביב</option>
+          <option value="rehovot">📍 מוצא: רחובות</option>
+          <option value="rishon">📍 מוצא: ראשון לציון</option>
+          <option value="petah_tikva">📍 מוצא: פתח תקווה</option>
+          <option value="herzliya">📍 מוצא: הרצליה</option>
+          <option value="jerusalem">📍 מוצא: ירושלים</option>
+          <option value="haifa">📍 מוצא: חיפה</option>
+          <option value="beer_sheva">📍 מוצא: באר שבע</option>
+        </select>
+        <select id="fScope" class="adv-only" aria-label="סינון לפי היקף משרה">
+          <option value="">⏱️ כל היקפי המשרה</option>
+          <option value="part_student">🎓 חלקית / סטודנט</option>
+          <option value="shifts">🌙 משמרות (NOC/SOC/IT)</option>
+          <option value="full">💼 משרה מלאה</option>
+        </select>
+        <select id="fSource" class="adv-only" aria-label="סינון לפי מקור"><option value="">כל המקורות</option></select>
+        <select id="fCompany" class="adv-only" aria-label="סינון לפי חברה מגייסת"><option value="">🏢 כל החברות</option></select>
+        <select id="fMaxAge" class="adv-only" aria-label="סינון לפי גיל משרה">
+          <option value="0">📅 כל התאריכים</option>
+          <option value="1">🆕 24 שעות אחרונות</option>
+          <option value="3">🔥 עד 3 ימים</option>
+          <option value="7">✅ עד 7 ימים</option>
+          <option value="14">📆 עד 14 ימים</option>
+        </select>
+        <select id="fLang" class="adv-only" aria-label="סינון לפי שפת המודעה">
+          <option value="">🌐 כל השפות</option>
+          <option value="en">אנגלית (EN)</option>
+          <option value="he">עברית (HE)</option>
+        </select>
+      </div>
+
+      <!-- SIMPLE MODE SUBTLE ACTION BAR -->
+      <div class="simple-filter-foot simple-only">
+        <div class="simple-foot-left">
+          <span id="simpleResultCount" class="result-counter">מציג 0 משרות</span>
+          <button id="resetFiltersSimpleBtn" class="btn sec sm" style="display:none">↺ נקה סינון</button>
+        </div>
+        <button type="button" class="mode-upsell-link" onclick="setUiMode('advanced')">🎛️ צריך סינון לפי שכר, חברה, No-GPA ונתב קו"ח מלא? עבור למצב מתקדם ←</button>
+      </div>
+
+      <!-- ADVANCED MODE QUICK TOGGLES & KEYBOARD SHORTCUTS -->
+      <div class="quick-toggles adv-only">
+        <div class="toggle-group">
+          <label class="toggle-chip"><input type="checkbox" id="tDirectOnly" /> 🏢 ATS ישיר בלבד</label>
+        <label class="toggle-chip"><input type="checkbox" id="tGlobalIl" /> 🌍 חברות גלובליות בישראל</label>
+          <label class="toggle-chip"><input type="checkbox" id="tHideAgency" /> 🚫 הסתר חברות השמה/חסויות</label>
+          <label class="toggle-chip"><input type="checkbox" id="tHideGhosts" /> 👻 הסתר חשד לרפאים/מלכודות</label>
+          <label class="toggle-chip"><input type="checkbox" id="tSearchFullText" checked /> 🔎 חפש גם בתיאור המשרה</label>
+          <label class="toggle-chip"><input type="checkbox" id="tNoGpaGate" /> 🎓 ללא סף GPA/סמסטרים</label>
+          <button id="resetFiltersBtn" class="btn sec sm" style="display:none">↺ אפס סינון</button>
+        </div>
+        <div class="kbd-hint">
+          <span>קיצורים:</span>
+          <kbd>/</kbd> חיפוש <kbd>J</kbd><kbd>K</kbd> ניווט
+          <kbd>S</kbd> שמור
+          <kbd>A</kbd> הגשה
+          <kbd>H</kbd> הסתר
+          <kbd>C</kbd> קו"ח
+          <kbd>?</kbd> הכל
+        </div>
+      </div>
+
+      <div id="postApplyBanner" class="post-apply-banner" style="display:none" role="region" aria-label="אישור הגשת מועמדות"></div>
+      <div id="activeRulesBar" class="adv-only" style="margin-bottom:12px;display:none"></div>
+      
+      <div class="v97-freshness-bar" id="v97FreshnessBar">
+        <div><span class="v97-pulse-dot"></span><strong id="v98FreshDate">עודכן היום</strong> • <span id="v98DynamicSources">טוען מקורות פעילים...</span></div>
+        <div style="display:flex;gap:8px;align-items:center;font-weight:700">
+          <span>🌍 סינון IL קשיח פעיל</span>
+          <span>•</span>
+          <span>🛡️ תיוג Direct / Placement / OS</span>
+        </div>
+      </div>
+      <div id="jobsGrid" class="jobs-grid"></div>
+    </section>
+
+    <!-- TAB 2: FULL APPLICATION CRM KANBAN -->
+    <section id="tab-crm" class="panel" role="tabpanel">
+      <div class="box" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div>
+          <h2 style="margin:0 0 4px">📋 לוח CRM ומעקב הגשות (Kanban)</h2>
+          <p style="margin:0;font-size:12.5px;color:var(--muted)">נעילת קו"ח שנשלח לכל משרה, תזכורת Follow-Up אוטומטית אחרי 7 ימים, וזיהוי אוטומטי של Ghosted אחרי 21 ימים ללא מענה.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="exportCsvBtn" class="btn sec">⬇️ ייצוא CRM ל-CSV</button>
+        </div>
+      </div>
+      <div id="crmAlertsBox"></div>
+      <div id="kanbanBoard" class="kanban-wrap"></div>
+    </section>
+
+    <!-- TAB 3: 30-CV CONVERSION FUNNEL & SANKEY ANALYTICS (ADVANCED) -->
+    <section id="tab-analytics" class="panel" role="tabpanel">
+      <div class="box">
+        <h2 style="margin:0 0 6px">📊 משפך המרה (Sankey) וביצועי 30 קורות החיים</h2>
+        <p style="margin:0 0 14px;font-size:12.5px;color:var(--muted)">זרימה מימין לשמאל: איזה אחוז מההגשות עובר לשיחה טלפונית ולראיון טכני — ואילו גרסאות מתוך ה-30 ממירות הכי טוב.</p>
+        <div id="sankeyWrap" class="sankey-box"></div>
+      </div>
+      <div class="box">
+        <h3 style="margin:0 0 10px">🏆 טבלת המרה לפי קובץ קורות חיים (30-CV Performance)</h3>
+        <div class="table-wrap" id="cvPerfTableWrap"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: MULTI-CV VAULT (MAX 30) -->
+    <section id="tab-cvs" class="panel" role="tabpanel">
+      <div class="box">
+        <h2 style="margin-top:0">📄 כספת קורות החיים האישית (עד 30 PDF + ברירת מחדל ★)</h2>
+        <p style="font-size:13px;color:var(--muted)">גרור או בחר עד 30 קבצי PDF בבת אחת. סמן קובץ אחד כ-<b>"★ ברירת מחדל"</b> — הנתב השקוף ידרג את כל 30 הקבצים לכל משרה ויתאים לך את הגרסה המנצחת.</p>
+        <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="העלאת קבצי PDF לכספת">
+          <div style="font-size:15.5px;font-weight:700">⬆️ לחץ כאן או גרור עד 30 קבצי PDF להעלאה מרוכזת</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:6px">🔒 נשמר מקומית ב-IndexedDB + סנכרון לכספת Google Drive</div>
+          <input id="cvFileInput" type="file" accept=".pdf" multiple style="display:none" />
+        </div>
+        <div id="uploadStatus" style="margin-top:10px;font-size:13px;color:var(--accent-text)"></div>
+        <div class="cv-filter-bar">
+          <input id="cvSearch" placeholder="🔍 חפש קובץ קו&quot;ח לפי שם או מילת מפתח..." aria-label="חיפוש בכספת קורות החיים" />
+          <select id="cvTrackFilter" aria-label="סינון קורות חיים לפי תחום"><option value="">כל התחומים בכספת</option></select>
+        </div>
+        <div id="cvList" class="cv-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: AI CV ANALYSIS WIZARD (ADVANCED) -->
+    <section id="tab-ai" class="panel" role="tabpanel">
+      <div class="box">
+        <h2 style="margin-top:0">🧠 אשף ניתוח קורות חיים ופרופיל AI (ללא מפתח API בתשלום)</h2>
+        <p style="font-size:13px;color:var(--muted)">העלה קובץ <code class="mono">candidate_profile.json</code> שהופק ע"י Gemini (או הדבק את ה-JSON) — מאותו רגע כל 30 קבצי קורות החיים מנותבים דטרמיניסטית ב-0 ש"ח.</p>
+        <div id="aiProfileStatus" class="pill warn">⚪ טרם נטען פרופיל AI אישי</div>
+      </div>
+
+      <div class="grid-2">
+        <div class="box">
+          <h3 style="margin-top:0;color:var(--accent-text)">אופציה א' — קובץ קורות חיים יחיד</h3>
+          <pre id="promptSingle" class="prompt-pre"></pre>
+          <button class="btn" style="margin-top:10px;width:100%" onclick="copyPrompt('promptSingle')">📋 העתק פרומפט קובץ יחיד</button>
+        </div>
+        <div class="box">
+          <h3 style="margin-top:0;color:var(--green-text)">אופציה ב' — חבילת עד 30 קורות חיים</h3>
+          <pre id="promptMulti" class="prompt-pre"></pre>
+          <button class="btn green" style="margin-top:10px;width:100%" onclick="copyPrompt('promptMulti')">📋 העתק פרומפט 30 קורות חיים</button>
+        </div>
+      </div>
+
+      <div class="box">
+        <h3 style="margin-top:0">📥 הדבקה, אימות ושמירת פרופיל JSON</h3>
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+          <label class="btn amber" style="cursor:pointer">
+            ⬆️ העלה candidate_profile.json
+            <input id="aiJsonFile" type="file" accept=".json,application/json" style="display:none" />
+          </label>
+        </div>
+        <textarea id="aiJsonInput" class="mono" rows="8" placeholder='הדבק כאן JSON תקני מג׳מיני...' aria-label="תוכן JSON לפרופיל AI"></textarea>
+        <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
+          <button id="previewAiBtn" class="btn sec">🔍 בדוק ואמת JSON</button>
+          <button id="saveAiProfileBtn" class="btn green">💾 שמור פרופיל וחשב מחדש</button>
+        </div>
+        <div id="aiPreviewBox" style="margin-top:12px"></div>
+      </div>
+    </section>
+
+    <!-- TAB 6: PROFILE, CHROME EXTENSION & ONBOARDING GUIDE -->
+    <section id="tab-profile" class="panel" role="tabpanel">
+      <div class="box">
+        <h2 style="margin-top:0">⚡ פרופיל הגשה מהירה + סנכרון לתוסף כרום</h2>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px">
+          <input id="pName" placeholder="שם מלא (באנגלית לטפסי ATS)" aria-label="שם מלא" />
+          <input id="pEmail" placeholder="אימייל" aria-label="אימייל" />
+          <input id="pPhone" placeholder="טלפון (+972-...)" aria-label="טלפון" />
+          <input id="pCity" placeholder="עיר (Lod, Israel)" aria-label="עיר" />
+          <input id="pLinkedin" placeholder="קישור LinkedIn" aria-label="LinkedIn" />
+          <input id="pGithub" placeholder="קישור GitHub" aria-label="GitHub" />
+          <input id="pPortfolio" placeholder="קישור פורטפוליו" aria-label="פורטפוליו" />
+          <input id="pUni" placeholder="מוסד אקדמי" aria-label="מוסד אקדמי" />
+        </div>
+        <textarea id="pIntro" rows="3" style="margin-top:10px" placeholder="תבנית פסקת פתיחה ({company}, {title})" aria-label="תבנית פסקת פתיחה"></textarea>
+        <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
+          <button id="saveProfileBtn" class="btn green">💾 שמור פרופיל</button>
+          <button id="syncExtBtn" class="btn">⚡ סנכרן לתוסף הכרום</button>
+          <a href="downloads/chrome-autofill-helper.zip" download class="btn amber">⬇️ הורד תוסף כרום (ZIP)</a>
+        </div>
+      </div>
+
+      <div class="box">
+        <h2 style="margin-top:0">📚 צ'קליסט פריסה והפעלה (v9.8)</h2>
+        <div class="step-item"><input type="checkbox" class="onb-chk" data-k="s1" /><div><b>שלב 1 — שיתוף גיליון הסנכרון החי (Gemini_Jobs_Live_Feed):</b> הגדר שיתוף לצפייה לכל מי שיש לו קישור.</div></div>
+        <div class="step-item"><input type="checkbox" class="onb-chk" data-k="s2" /><div><b>שלב 2 — פריסה ל-Cloudflare:</b> הרץ <code class="mono">.\Deploy-JobRadar.ps1</code> (יוצר D1, מפעיל <code class="mono">schema.sql</code> ופורס Worker + Pages בחינם).</div></div>
+        <div class="step-item"><input type="checkbox" class="onb-chk" data-k="s3" /><div><b>שלב 3 — העלאת 30 קבצי ה-PDF:</b> גרור את כל 30 הקבצים ללשונית <b>כספת קו"ח</b> וסמן ★ ברירת מחדל.</div></div>
+        <div class="step-item"><input type="checkbox" class="onb-chk" data-k="s4" /><div><b>שלב 4 — סנכרון תוסף כרום:</b> התקן <code class="mono">chrome-autofill-helper</code> דרך <code class="mono">chrome://extensions</code> ולחץ "סנכרן לתוסף הכרום".</div></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ENHANCED 3-TAB QUICK APPLY, OUTREACH & INTEL MODAL -->
+<div id="applyModal" class="modal-bg" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div>
+        <h3 id="mTitle" style="margin:0">הגשה מהירה</h3>
+        <div id="mSub" style="color:var(--accent-text);font-size:12.5px;margin-top:2px"></div>
+      </div>
+      <button class="btn sec sm" onclick="closeModal('applyModal')" aria-label="סגור">✕</button>
+    </div>
+
+    <div class="modal-tabs" style="margin-top:12px" role="tablist">
+      <button class="modal-tab active" data-mtab="apply" role="tab">📄 הגשה וקו"ח (30-CV)</button>
+      <button class="modal-tab" data-mtab="outreach" role="tab">💬 הודעות למגייס</button>
+      <button class="modal-tab" data-mtab="intel" role="tab">🔍 מודיעין שכר והערות</button>
+    </div>
+
+    <div id="mpanel-apply">
+      <div id="mMatchBox" class="bars-box" style="margin-bottom:10px"></div>
+      <div id="mCvBox" class="box" style="padding:12px;margin-bottom:10px"></div>
+      <div id="mCopyFields"></div>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <button id="mGoApply" class="btn green" style="flex:1">🚀 פתח ATS + טען לתוסף כרום</button>
+        <button id="mMarkApplied" class="btn" style="flex:1">✅ סמן כ"הגשתי" ונעל קו"ח</button>
+      </div>
+    </div>
+
+    <div id="mpanel-outreach" style="display:none">
+      <div id="mOutreachContent"></div>
+    </div>
+
+    <div id="mpanel-intel" style="display:none">
+      <div id="mSalaryBox" class="salary-bench-box" style="margin-bottom:10px"></div>
+      <div id="mResearchLinks" class="tags" style="margin-bottom:12px"></div>
+      <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px">שלב ב-CRM + תאריך Follow-Up:</label>
+      <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+        <select id="mStageSelect" style="flex:1" aria-label="שלב ב-CRM"></select>
+        <input id="mFollowUpInput" type="date" style="flex:1" aria-label="תאריך Follow-Up" />
+      </div>
+      <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px">הערות כלליות והערות ראיון:</label>
+      <textarea id="mInterviewNotes" rows="5" placeholder="רשום כאן שאלות מהראיון, שמות מראיינים, דגשים טכניים..." aria-label="הערות ראיון"></textarea>
+      <button id="mSaveIntelBtn" class="btn green" style="margin-top:10px;width:100%">💾 שמור שלב, Follow-Up והערות</button>
+    </div>
+  </div>
+</div>
+
+<!-- HIDE WITH REASON MODAL -->
+<div id="hideModal" class="modal-bg" role="dialog" aria-modal="true" aria-labelledby="hideModalHeading">
+  <div class="modal" style="max-width:460px">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 id="hideModalHeading" style="margin:0">🙈 הסתרת משרה עם סיבה</h3>
+      <button class="btn sec sm" onclick="closeModal('hideModal')" aria-label="סגור">✕</button>
+    </div>
+    <p id="hideJobLabel" style="font-size:12.5px;color:var(--muted);margin:6px 0 12px"></p>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button class="btn sec" onclick="confirmHide('לא רלוונטי לתחום', false)">הסתר משרה זו בלבד (לא רלוונטי)</button>
+      <button class="btn sec" onclick="confirmHide('דרישת ניסיון גבוהה מדי', false)">הסתר — דורש יותר מדי שנות ניסיון</button>
+      <button class="btn amber" onclick="confirmHide('חסום חברה זו תמיד', 'company')">🚫 הסתר וחסום את החברה הזו תמיד</button>
+      <button class="btn red" onclick="confirmHide('חסום חברות השמה', 'agency')">🚫 הסתר וחסום חברות השמה / חסויות</button>
+    </div>
+  </div>
+</div>
+
+<!-- KEYBOARD SHORTCUTS MODAL -->
+<div id="kbdModal" class="modal-bg" role="dialog" aria-modal="true" aria-labelledby="kbdModalHeading">
+  <div class="modal" style="max-width:480px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h3 id="kbdModalHeading" style="margin:0">⌨️ קיצורי מקלדת לסינון מהיר</h3>
+      <button class="btn sec sm" onclick="closeModal('kbdModal')" aria-label="סגור">✕</button>
+    </div>
+    <div class="bars-box" style="color:var(--text);font-size:13px;gap:8px">
+      <div><kbd>/</kbd> — פוקוס מיידי לשורת החיפוש (<kbd>Esc</kbd> ליציאה)</div>
+      <div><kbd>J</kbd> / <kbd>K</kbd> — מעבר למשרה הבאה / הקודמת</div>
+      <div><kbd>S</kbd> — שמור משרה ל-CRM (או בטל שמירה)</div>
+      <div><kbd>A</kbd> — פתח חלון הגשה מהירה</div>
+      <div><kbd>H</kbd> — הסתר משרה עם סיבה</div>
+      <div><kbd>O</kbd> — פתח קישור משרה ישיר (ATS) בלשונית חדשה</div>
+      <div><kbd>C</kbd> — העתק שם קובץ קו"ח מנצח ללוח</div>
+      <div><kbd>D</kbd> — העתק הודעת LinkedIn DM מוכנה למגייס</div>
+      <div><kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> — החלף קו"ח נבחר בין ה-Top-3 של הכרטיס</div>
+      <div><kbd>Esc</kbd> — סגור כל חלון פתוח</div>
+    </div>
+  </div>
+</div>
+
+<div id="toastHost" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>
