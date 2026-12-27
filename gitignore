@@ -1,0 +1,24 @@
+# Environment & Secrets
+.env
+.env.*
+.dev.vars
+*.pem
+*.key
+
+# Node / Wrangler
+node_modules/
+.wrangler/
+dist/
+
+# Personal CVs & Local Exports (NEVER commit personal resumes)
+*.pdf
+*.docx
+!docs/*.pdf
+cv_vault/
+private/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
