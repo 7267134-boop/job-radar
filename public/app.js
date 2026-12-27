@@ -1,3 +1,7 @@
+
+app_v9.8.4_DROP_IN.js
+
+100%
 // Job Radar v9.0 Flagship (Hardened & Polished) — Frontend Controller
 (function () {
   const {
@@ -104,7 +108,7 @@
     if (group === "cyber") return /cyber|soc|pentest|appsec|security|malware|grc|iam|סייבר|אבטחת מידע/.test(d);
     if (group === "dev") return /software|swe|backend|frontend|fullstack|embedded|mobile|algorithm|ai|ml|data|developer|engineer|פיתוח|תוכנה/.test(d) && !/qa|helpdesk|soc/.test(d);
     if (group === "qa") return /qa|sdet|automation|test|בדיקות|אוטומציה/.test(d);
-    if (group === "it") return /it|helpdesk|help desk|noc|system|network|devops|cloud|טכנאי|תמיכה|רשתות/.test(d);
+    if (group === "it") return /it |helpdesk|help desk|noc|system|network|devops|cloud|טכנאי|תמיכה|רשתות/.test(d);
     return true;
   }
 
@@ -141,7 +145,9 @@
   });
 
 
-  const DEFAULT_API_BASE = "https://job-radar-api.7267134.workers.dev"; let API_BASE = localStorage.getItem("jr_api_base") || DEFAULT_API_BASE;
+  const DEFAULT_API_BASE = "https://job-radar-api.7267134.workers.dev";
+  let API_BASE = DEFAULT_API_BASE;
+  try { localStorage.setItem("jr_api_base", DEFAULT_API_BASE); } catch {}
   let TOKEN = localStorage.getItem("jr_token") || "";
   let DEMO_MODE = false;
   let USER = null, JOBS = [], CVS = [], HIDE_RULES = [];
@@ -498,7 +504,7 @@
         if (langFilter === "en" && isHeTitle) return false;
       }
       if (globalIlOnly && !isGlobalIsraelJob(j)) return false;
-      if (noGpaGate && /\[gpa|gpa\s*\d|ממוצע\s*\d{2}|סמסטר/i.test(`${j.summary_he || ""} ${j.title || ""}`)) return false;
+      if (noGpaGate && /\[gpa| gpa\s*\d|ממוצע\s*\d{2}|סמסטר/i.test(`${j.summary_he || ""} ${j.title || ""}`)) return false;
       if (UI_MODE === "simple" && SIMPLE_TRACK_GROUP && !matchesSimpleTrackGroup(j, SIMPLE_TRACK_GROUP)) return false;
       if (dom && j.domain !== dom) return false;
       if (lvl && !(j.level || "").includes(lvl)) return false;
@@ -1441,9 +1447,8 @@
   };
 
   async function doAuth(endpoint) {
-    API_BASE = (document.getElementById("apiBaseInput")?.value || "").trim() || DEFAULT_API_BASE;
-    
-    localStorage.setItem("jr_api_base", API_BASE);
+    API_BASE = DEFAULT_API_BASE;
+    try { localStorage.setItem("jr_api_base", DEFAULT_API_BASE); } catch {}
     try {
       const res = await api(endpoint, {
         method: "POST",
@@ -1464,7 +1469,8 @@
   document.getElementById("registerBtn").onclick = () => doAuth("/api/auth/register");
   document.getElementById("demoModeBtn").onclick = () => initDemoMode();
 
-  const apiInp = document.getElementById("apiBaseInput"); if (apiInp && API_BASE) apiInp.value = API_BASE;
+  const apiInp = document.getElementById("apiBaseInput");
+  if (apiInp) apiInp.value = DEFAULT_API_BASE;
   if (API_BASE && TOKEN) initApp().catch(() => { localStorage.removeItem("jr_token"); });
 
   // v9.3 MisroTech-Inspired Post-Apply Return Prompt (tracks outbound ATS clicks & prompts on tab return)
@@ -1750,3 +1756,4 @@ window.addEventListener("DOMContentLoaded", () => {
     });
   }
 });
+המערכת מציגה את app_v9.8.4_DROP_IN.js.
