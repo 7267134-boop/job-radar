@@ -558,19 +558,6 @@
     });
   }
 
-  function updateCommunitySearchLinks(qRaw) {
-    const qClean = String(qRaw || "").trim();
-    const extra = qClean ? ` ${qClean}` : "";
-    const tg = document.getElementById("extTgLink");
-    const sh = document.getElementById("extShLink");
-    const li = document.getElementById("extLiPostsLink");
-    const rd = document.getElementById("extRedditLink");
-    if (tg) tg.href = `https://www.google.com/search?q=${encodeURIComponent(`site:t.me/s ("משרות" OR "מגייסים" OR "דרושים") ("סטודנט" OR "ג'וניור" OR "junior" OR "student") ("הייטק" OR "ישראל")${extra}`)}`;
-    if (sh) sh.href = qClean ? `https://www.secrethunter.io/?search=${encodeURIComponent(qClean)}` : "https://www.secrethunter.io/";
-    if (li) li.href = `https://www.google.com/search?q=${encodeURIComponent(`site:linkedin.com/posts ("מגייסים" OR "we are hiring" OR "we're hiring") ("סטודנט" OR "ג'וניור" OR "junior" OR "student") ("Israel" OR "Tel Aviv" OR "ישראל")${extra}`)}&tbs=qdr:d`;
-    if (rd) rd.href = qClean ? `https://www.reddit.com/r/israeltech/search/?q=${encodeURIComponent(qClean)}&restrict_sr=1&sort=new` : "https://www.reddit.com/r/israeltech/new/";
-  }
-
   function renderAll() {
     const ct = document.getElementById("cvsCountTab");
     if (ct) ct.textContent = CVS.length;
@@ -798,7 +785,6 @@
 
     const srcCnt = document.getElementById("simpleResultCount");
     if (srcCnt) srcCnt.textContent = T("showing_jobs", FILTERED_JOBS.length);
-    updateCommunitySearchLinks(document.getElementById("fSearch")?.value || "");
 
     const grid = document.getElementById("jobsGrid");
     if (!FILTERED_JOBS.length) {

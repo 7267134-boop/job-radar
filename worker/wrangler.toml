@@ -23,3 +23,6 @@ ALLOWED_ORIGIN = "https://your-job-radar.pages.dev"
 binding = "DB"
 database_name = "job-radar-db"
 database_id = "REPLACE_WITH_D1_ID"
+
+[ai]
+binding = "AI"
