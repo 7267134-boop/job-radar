@@ -539,7 +539,7 @@ export default {
     ]));
   },
 
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") return new Response(null, { headers: buildHeaders(request, env) });
     if (["POST", "PUT", "DELETE"].includes(request.method) && !isOriginAllowed(request, env)) {
       return json({ error: "CSRF protection: Origin not allowed" }, 403, request, env);
@@ -590,6 +590,15 @@ export default {
         ).bind(id, normEmail, displayName, pwHash, salt, initProfile, now).run();
 
         const token = await signToken({ uid: id, email: normEmail, exp: Date.now() + 14 * 86400 * 1000 }, env.JWT_SECRET);
+        if (env.DRIVE_BRIDGE_URL && env.BRIDGE_SECRET) {
+       const welcomePromise = callDriveBridgePost(env, {
+         action: "send_welcome_email",
+         to: normEmail,
+         name: displayName,
+         app_url: env.ALLOWED_ORIGIN || "",
+       }).catch(() => {});
+       if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(welcomePromise);
+     }
         return json(
           { token, user: { id, email: normEmail, name: displayName, profile: safeJsonParse(initProfile, {}), ai_profile: {} } },
           200, request, env, { "Set-Cookie": makeSessionCookie(token, request) }
