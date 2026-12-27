@@ -1369,78 +1369,338 @@ async function harvestTelegramChannel(handle) {
   return out;
 }
 
+function parseDrushimHebrewJob(jobObj) {
+  if (!jobObj || typeof jobObj !== "object") return null;
+  const splitLines = (raw) => decodeHtmlEntities(String(raw || ""))
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .split(/\s*[•·▪▸►]\s*|\r?\n+|(?<=[.!?])\s+(?=[א-תA-Za-z])/)
+    .map((s) => s.replace(/^[\s\-*–—.]+/, "").replace(/\s+/g, " ").trim())
+    .filter((s) => s.length >= 6 && !/פונה לנשים וגברים|מיועדת לנשים וגברים|לשון זכר|לשון נקבה/.test(s));
+
+  const descLines = splitLines(jobObj.description);
+  const reqLines = splitLines(jobObj.requirements);
+  const overview = [];
+  const must = [];
+  const nice = [];
+
+  for (const l of descLines) {
+    if (overview.length >= 4) break;
+    const t = l.length > 180 ? l.slice(0, 177).trim() + "…" : l;
+    if (!overview.some((x) => x.slice(0, 32) === t.slice(0, 32))) overview.push(t);
+  }
+  for (const l of reqLines) {
+    const t = l.length > 180 ? l.slice(0, 177).trim() + "…" : l;
+    if (/יתרון|רצוי|בונוס|עדיפות/.test(l) && !/חובה/.test(l)) {
+      if (nice.length < 4) nice.push(t);
+    } else if (must.length < 6) {
+      must.push(t);
+    }
+  }
+
+  const expStr = String(jobObj.experience || "").trim();
+  const hasExpInMust = must.some((m) => /ניסיון|שנות|שנה|סטודנט|ללא/.test(m));
+  if (expStr && !hasExpInMust) {
+    must.unshift(`ניסיון: ${expStr}`);
+  }
+  const scopeStr = String(jobObj.scope || "").trim();
+  if (scopeStr && /חלקית|סטודנט|משמרות/.test(scopeStr) && !must.some((m) => /היקף|משמרות|חלקית/.test(m)) && must.length < 6) {
+    must.push(`היקף: ${scopeStr}`);
+  }
+
+  const shortSum = overview[0]
+    ? (overview[0].length > 130 ? overview[0].slice(0, 127).trim() + "…" : overview[0])
+    : "";
+  const fullText = `${jobObj.description || ""}\n${jobObj.requirements || ""}\n${expStr}`;
+  const reqSkills = extractTechSkills(reqLines.filter((l) => !/יתרון/.test(l)).join(" ") || jobObj.description || "");
+  const niceSkills = extractTechSkills(reqLines.filter((l) => /יתרון/.test(l)).join(" ")).filter((sk) => !reqSkills.includes(sk));
+
+  return {
+    fullText,
+    experience: expStr,
+    summary_he: shortSum,
+    role_overview: overview.slice(0, 4).join(" | "),
+    requirements_must: must.slice(0, 6).join(" | "),
+    requirements_nice: nice.slice(0, 4).join(" | "),
+    required_skills: reqSkills.slice(0, 8).join(", "),
+    nice_to_have_skills: niceSkills.slice(0, 5).join(", "),
+  };
+}
+
+async function fetchLiveJobDetail(rawUrl) {
+  const url = String(rawUrl || "").trim();
+  if (!/^https?:\/\//i.test(url)) return null;
+  try {
+    // 1. Drushim IL detail page (__NEXT_DATA__ -> props.pageProps.job)
+    const dm = url.match(/drushim\.co\.il\/job\/(\d+)/i);
+    if (dm) {
+      const html = await fetchTextSafe(`https://www.drushim.co.il/job/${dm[1]}/`, 9000);
+      const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+      if (m) {
+        const d = safeJsonParse(m[1], null);
+        const j = d?.props?.pageProps?.job;
+        if (j && (j.description || j.requirements)) {
+          const parsed = parseDrushimHebrewJob(j);
+          return {
+            sourceType: "drushim",
+            fullText: parsed.fullText,
+            experience: parsed.experience,
+            overview: parsed.role_overview,
+            must: parsed.requirements_must,
+            nice: parsed.requirements_nice,
+            drushimParsed: parsed,
+          };
+        }
+      }
+      return null;
+    }
+
+    // 2. SmartRecruiters JSON API
+    const srm = url.match(/smartrecruiters\.com\/([^/]+)\/(\d+)/i);
+    if (srm) {
+      const data = await fetchJsonSafe(`https://api.smartrecruiters.com/v1/companies/${srm[1]}/postings/${srm[2]}`, 9000);
+      const secs = data?.jobAd?.sections;
+      if (secs) {
+        const desc = secs.jobDescription?.text || "";
+        const qual = secs.qualifications?.text || "";
+        const addl = secs.additionalInformation?.text || "";
+        const combined = `<h3>About the role</h3>${desc}<h3>Requirements</h3>${qual}<h3>Additional Information</h3>${addl}`;
+        const parsed = parseStructuredJobSections(combined);
+        return {
+          sourceType: "smartrecruiters",
+          fullText: stripHtmlBasic(combined),
+          experience: data?.experienceLevel?.label || "",
+          overview: parsed.role_overview,
+          must: parsed.requirements_must,
+          nice: parsed.requirements_nice,
+        };
+      }
+      return null;
+    }
+
+    // 3. Comeet detail page (POSITION_DATA JSON contains details: [{name, value}])
+    if (/comeet\.co(?:m)?\/jobs\//i.test(url)) {
+      const html = await fetchTextSafe(url, 9000);
+      if (html) {
+        const chunks = [];
+        const detRe = /\{"name"\s*:\s*"([^"]+)"\s*,\s*"value"\s*:\s*"((?:\\.|[^"\\])*)"/g;
+        let match;
+        while ((match = detRe.exec(html)) !== null) {
+          const name = match[1];
+          if (/description|requirement|qualif|responsib|about the role|nice to have|advantage|bonus|what you/i.test(name)) {
+            let val = match[2];
+            try { val = JSON.parse(`"${val}"`); } catch {}
+            chunks.push(`<h3>${name}</h3>${val}`);
+          }
+        }
+        if (chunks.length) {
+          const combined = chunks.join("\n");
+          const parsed = parseStructuredJobSections(combined);
+          return {
+            sourceType: "comeet",
+            fullText: stripHtmlBasic(combined),
+            experience: "",
+            overview: parsed.role_overview,
+            must: parsed.requirements_must,
+            nice: parsed.requirements_nice,
+          };
+        }
+      }
+      return null;
+    }
+
+    // 4. Secret Tel Aviv detail page HTML
+    if (/jobs\.secrettelaviv\.com\/job\//i.test(url)) {
+      const html = await fetchTextSafe(url, 9000);
+      if (html) {
+        const bodyMatch = html.match(/<div[^>]*class="[^"]*(?:wpjb-job-content|wpjb-text-box|job-description|entry-content)[^"]*"[^>]*>([\s\S]*?)<\/div>\s*(?:<div[^>]*class="[^"]*wpjb-(?:apply|company|meta)|<\/article>)/i)
+          || html.match(/<article[^>]*>([\s\S]*?)<\/article>/i);
+        const content = bodyMatch ? bodyMatch[1] : html.replace(/<(header|nav|footer|script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ");
+        const parsed = parseStructuredJobSections(content);
+        return {
+          sourceType: "secrettelaviv",
+          fullText: stripHtmlBasic(content),
+          experience: "",
+          overview: parsed.role_overview,
+          must: parsed.requirements_must,
+          nice: parsed.requirements_nice,
+        };
+      }
+      return null;
+    }
+
+    // 5. Greenhouse / Lever / Ashby single posting fallback (when fields are thin)
+    const ghm = url.match(/greenhouse\.io\/([^/]+)\/jobs\/(\d+)/i);
+    if (ghm) {
+      const data = await fetchJsonSafe(`https://boards-api.greenhouse.io/v1/boards/${ghm[1]}/jobs/${ghm[2]}`, 9000);
+      if (data?.content) {
+        const parsed = parseStructuredJobSections(data.content);
+        return { sourceType: "greenhouse", fullText: stripHtmlBasic(data.content), experience: "", overview: parsed.role_overview, must: parsed.requirements_must, nice: parsed.requirements_nice };
+      }
+    }
+    const lvm = url.match(/jobs\.lever\.co\/([^/]+)\/([a-f0-9-]{20,})/i);
+    if (lvm) {
+      const data = await fetchJsonSafe(`https://api.lever.co/v0/postings/${lvm[1]}/${lvm[2]}`, 9000);
+      if (data) {
+        const parsed = parseStructuredJobSections(data.descriptionPlain || "", data.lists || []);
+        const rawText = [data.descriptionPlain || "", ...(data.lists || []).map((l) => `${l.text}: ${l.content}`)].join(" ");
+        return { sourceType: "lever", fullText: stripHtmlBasic(rawText), experience: "", overview: parsed.role_overview, must: parsed.requirements_must, nice: parsed.requirements_nice };
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 // Free Cloudflare Workers AI plain-Hebrew job distiller (10,000 free Neurons/day!)
-async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 6) {
+async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 8) {
   const now = new Date().toISOString();
   if (!env.AI || typeof env.AI.run !== "function") {
     return { ok: false, skipped: true, reason: "AI binding missing" };
   }
   const candidatesRes = await env.DB.prepare(
-    "SELECT id, title, company, domain, location, work_mode, summary_he, role_overview, requirements_must, requirements_nice, required_skills, nice_to_have_skills FROM jobs ORDER BY updated_at DESC LIMIT 80"
+    "SELECT id, title, company, url, domain, location, work_mode, level, scope, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, required_skills, nice_to_have_skills FROM jobs ORDER BY updated_at DESC LIMIT 150"
   ).all();
   const candidates = (candidatesRes.results || []).filter((j) =>
-    !hasHebrew(j.requirements_must) || !hasHebrew(j.role_overview) || !hasHebrew(j.summary_he)
+    !hasHebrew(j.requirements_must)
+    || !hasHebrew(j.role_overview)
+    || !hasHebrew(j.summary_he)
+    || String(j.requirements_must || "").trim().length < 30
   ).slice(0, Math.max(1, Math.min(12, maxJobs)));
 
   if (!candidates.length) {
-    return { ok: true, enriched: 0, remaining_check: 0, ran_at: now };
+    return { ok: true, enriched: 0, purged: 0, remaining_check: 0, ran_at: now };
   }
 
   let enriched = 0;
+  let purged = 0;
   let errors = 0;
+  let firstErr = "";
   for (const job of candidates) {
+    let rawOv = String(job.role_overview || "").trim();
+    let rawMust = String(job.requirements_must || "").trim();
+    let rawNice = String(job.requirements_nice || "").trim();
+    let rawBody = "";
+
+    if (rawOv.length < 60 || rawMust.length < 60) {
+      const detail = await fetchLiveJobDetail(job.url);
+      if (detail) {
+        rawBody = detail.fullText || "";
+        const disq = detectDisqualifyingSeniorityOrYoe({
+          title: job.title,
+          company: job.company,
+          body: rawBody,
+          experience_level_raw: detail.experience || "",
+        });
+        if (disq) {
+          await env.DB.prepare("DELETE FROM jobs WHERE id = ?").bind(job.id).run();
+          purged++;
+          continue;
+        }
+        if (detail.drushimParsed && hasHebrew(detail.drushimParsed.role_overview) && hasHebrew(detail.drushimParsed.requirements_must)) {
+          const dp = detail.drushimParsed;
+          await env.DB.prepare(
+            "UPDATE jobs SET summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, required_skills = COALESCE(NULLIF(?, ''), required_skills), nice_to_have_skills = COALESCE(NULLIF(?, ''), nice_to_have_skills), updated_at = ? WHERE id = ?"
+          ).bind(
+            dp.summary_he || job.summary_he || "",
+            dp.role_overview,
+            dp.requirements_must,
+            dp.requirements_nice || job.requirements_nice || "",
+            dp.required_skills,
+            dp.nice_to_have_skills,
+            now,
+            job.id
+          ).run();
+          enriched++;
+          continue;
+        }
+        if (detail.overview && detail.overview.length > rawOv.length) rawOv = detail.overview;
+        if (detail.must && detail.must.length > rawMust.length) rawMust = detail.must;
+        if (detail.nice && detail.nice.length > rawNice.length) rawNice = detail.nice;
+      }
+    }
+
     const prompt = `אתה עורך משרות הייטק ישראלי. תרגם וסכם את פרטי המשרה הבאה לעברית פשוטה, ישירה וברורה ("תכל'ס ודוגרי", בלי שפה שיווקית ובלי חפירות).
 השאר שמות טכנולוגיות באנגלית (כגון Python, SQL, Linux, Docker, AWS, React, QA, SOC).
-החזר JSON תקני בלבד, ללא טקסט מסביב וללא markdown, במבנה הבא:
-{"summary_he":"משפט אחד קצר בעברית מה התפקיד","role_overview":["2-3 נקודות קצרות בעברית מה עושים בתכל'ס"],"requirements_must":["3-5 דרישות חובה קצרות וברורות בעברית"],"requirements_nice":["0-3 יתרונות קצרים בעברית"]}
+אל תמציא דרישות או ממוצע ציונים אם לא הופיעו במקור!
+החזר JSON תקני בלבד עם המפתחות הבאים:
+- summary_he: משפט אחד חד בעברית (עד 130 תווים) מה התפקיד
+- role_overview: מערך של 2-3 נקודות קצרות בעברית מה עושים בפועל
+- requirements_must: מערך של 3-6 נקודות קצרות בעברית המכסות במפורש: (1) שנות ניסיון ("ללא ניסיון / סטודנט" או "עד שנה" או "1-2 שנים"), (2) תואר/לימודים/יתרת סמסטרים + ממוצע ציונים (GPA) אם צוין, (3) טכנולוגיות חובה, (4) דרישות קריטיות נוספות (ימים בשבוע/היקף/משמרות/אנגלית/סיווג אם צוינו)
+- requirements_nice: מערך של 0-3 יתרונות קצרים בעברית
+- required_skills: מערך של עד 8 מילות מפתח טכנולוגיות חובה באנגלית
+- nice_to_have_skills: מערך של עד 6 מילות מפתח יתרון באנגלית
+- min_years_exp: מספר שלם 0, 1 או 2
 
 כותרת: ${job.title}
 חברה: ${job.company}
 תחום: ${job.domain}
-מיקום: ${job.location} (${job.work_mode || ""})
+מיקום: ${job.location} (${job.work_mode || ""}) | רמה: ${job.level || ""} | היקף: ${job.scope || ""}
 תיאור קיים: ${String(job.summary_he || "").slice(0, 400)}
-מה עושים (מקור): ${String(job.role_overview || "").slice(0, 600)}
-דרישות חובה (מקור): ${String(job.requirements_must || "").slice(0, 900)}
-יתרון (מקור): ${String(job.requirements_nice || "").slice(0, 500)}
-מיומנויות: ${String(job.required_skills || "").slice(0, 300)} ${String(job.nice_to_have_skills || "").slice(0, 200)}`;
+מה עושים (מקור): ${rawOv.slice(0, 900)}
+דרישות חובה (מקור): ${rawMust.slice(0, 1200)}
+יתרון (מקור): ${rawNice.slice(0, 600)}
+קטע מגוף המודעה: ${rawBody.slice(0, 1200)}
+מיומנויות קיימות: ${String(job.required_skills || "").slice(0, 300)} | ${String(job.nice_to_have_skills || "").slice(0, 200)}`;
 
-    let rawText = "";
-    const models = ["@cf/google/gemma-3-12b-it", "@cf/meta/llama-3.1-8b-instruct"];
+    let parsed = null;
+    const models = [
+      "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      "@cf/meta/llama-3.1-8b-instruct-fast",
+      "@cf/meta/llama-3.1-8b-instruct",
+    ];
     for (const model of models) {
       try {
         const res = await env.AI.run(model, {
           messages: [
-            { role: "system", content: "Return valid minified JSON only. Write concise, plain Israeli Hebrew for junior tech candidates." },
+            { role: "system", content: "Return strictly valid JSON only with the requested keys. Write concise, plain Israeli Hebrew for junior tech candidates." },
             { role: "user", content: prompt },
           ],
-          max_tokens: 550,
-          temperature: 0.2,
+          max_tokens: 1400,
+          temperature: 0.15,
+          response_format: { type: "json_object" },
         });
-        rawText = String(res?.response || res?.text || (typeof res === "string" ? res : ""));
-        if (rawText && rawText.includes("{")) break;
-      } catch {
-        // try fallback model
+        if (res && typeof res.response === "object" && res.response !== null && !Array.isArray(res.response)) {
+          parsed = res.response;
+          break;
+        }
+        const rawText = typeof res?.response === "string"
+          ? res.response
+          : (res?.choices?.[0]?.message?.content || res?.result?.response || (typeof res === "string" ? res : ""));
+        const stripped = String(rawText || "").replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+        const jsonMatch = stripped.match(/\{[\s\S]*\}/);
+        const maybe = jsonMatch ? safeJsonParse(jsonMatch[0], null) : null;
+        if (maybe && typeof maybe === "object") {
+          parsed = maybe;
+          break;
+        }
+        if (!firstErr) firstErr = `${model}: non-JSON (${stripped.slice(0, 100)})`;
+      } catch (e) {
+        if (!firstErr) firstErr = `${model}: ${String(e?.message || e).slice(0, 140)}`;
       }
     }
 
-    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-    const parsed = jsonMatch ? safeJsonParse(jsonMatch[0], null) : null;
     if (!parsed || typeof parsed !== "object") {
       errors++;
       continue;
     }
 
-    const cleanArr = (arr, limit) => (Array.isArray(arr) ? arr : [])
+    const cleanArr = (arr, limit) => (Array.isArray(arr) ? arr : (typeof arr === "string" ? arr.split(/\s*\|\s*|\r?\n/) : []))
       .map((x) => String(x || "").replace(/\|/g, "/").replace(/\s+/g, " ").trim())
-      .filter((x) => x.length >= 4 && x.length <= 200)
+      .filter((x) => x.length >= 3 && x.length <= 220)
       .slice(0, limit);
 
     const newSum = String(parsed.summary_he || "").replace(/\s+/g, " ").trim().slice(0, 220);
     const newOv = cleanArr(parsed.role_overview, 4).join(" | ");
     const newMust = cleanArr(parsed.requirements_must, 6).join(" | ");
     const newNice = cleanArr(parsed.requirements_nice, 4).join(" | ");
+    const newReqSk = cleanArr(parsed.required_skills, 8).join(", ");
+    const newNiceSk = cleanArr(parsed.nice_to_have_skills, 6).join(", ");
+    const newMinYrs = Math.max(0, Math.min(2, parseInt(parsed.min_years_exp ?? job.min_years_exp ?? 0, 10) || 0));
 
     if (!hasHebrew(newSum) && !hasHebrew(newMust) && !hasHebrew(newOv)) {
+      if (!firstErr) firstErr = "parsed JSON lacked Hebrew text";
       errors++;
       continue;
     }
@@ -1449,18 +1709,21 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 6) {
     const finalOv = hasHebrew(newOv) ? newOv : (job.role_overview || "");
     const finalMust = hasHebrew(newMust) ? newMust : (job.requirements_must || "");
     const finalNice = hasHebrew(newNice) ? newNice : (job.requirements_nice || "");
+    const finalReqSk = newReqSk || job.required_skills || "";
+    const finalNiceSk = newNiceSk || job.nice_to_have_skills || "";
 
     await env.DB.prepare(
-      "UPDATE jobs SET summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, updated_at = ? WHERE id = ?"
-    ).bind(finalSum, finalOv, finalMust, finalNice, now, job.id).run();
+      "UPDATE jobs SET summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, updated_at = ? WHERE id = ?"
+    ).bind(finalSum, finalOv, finalMust, finalNice, finalReqSk, finalNiceSk, newMinYrs, now, job.id).run();
     enriched++;
   }
 
+  const errNote = errors ? `${errors} fails${firstErr ? ` | ${firstErr.slice(0, 220)}` : ""}` : (purged ? `purged ${purged} >=3 YOE` : "");
   await env.DB.prepare(
     "INSERT INTO sync_runs (source, fetched, inserted, merged, status, error, ran_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
-  ).bind("Workers AI Hebrew Enrich", candidates.length, enriched, 0, errors > 0 && enriched === 0 ? "error" : "ok", errors ? `${errors} parse/model fails` : "", now).run();
+  ).bind("Workers AI Hebrew Enrich", candidates.length, enriched, purged, errors > 0 && enriched === 0 && purged === 0 ? "error" : "ok", errNote, now).run();
 
-  return { ok: true, candidates: candidates.length, enriched, errors, ran_at: now };
+  return { ok: true, candidates: candidates.length, enriched, purged, errors, first_error: firstErr || "", ran_at: now };
 }
 
 async function harvestDirectSources(env, batchIdx = 0) {
@@ -1630,7 +1893,7 @@ export default {
       syncFromGeminiSheet(env),
       syncCompletedProfilesFromBridge(env),
       harvestDirectSources(env, autoBatch),
-      enrichJobsToPlainHebrewWithWorkersAI(env, 6).catch(() => {}),
+      enrichJobsToPlainHebrewWithWorkersAI(env, 8).catch(() => {}),
       env.DB.prepare("DELETE FROM rate_limits WHERE reset_at < ?").bind(Date.now()).run().catch(() => {}),
     ]));
   },
@@ -1780,7 +2043,7 @@ export default {
 
         return json({
           ok: true,
-          version: "12.0.0-hebrew-ai-expanded",
+          version: "12.1.0-full-hebrew-details",
           observability_enabled: true,
           workers_ai_bound: Boolean(env.AI),
           cron_schedule: "*/15 * * * *",

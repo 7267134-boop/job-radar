@@ -98,10 +98,14 @@
       ptab_analytics: "📊 סטטיסטיקת קו\"ח",
       ptab_ai: "🧠 פרופיל AI",
 
-      // Focused Card & Job Details Popup (v11.0)
-      card_must_label: "דרישות חובה:",
+      // Focused Card & Job Details Popup (v12.1)
+      card_overview_label: "🎯 מה כוללת המשרה:",
+      card_must_label: "✅ דרישות חובה (טכנולוגיות, ניסיון, תואר וקריטי):",
+      card_tech_label: "🛠️ טכנולוגיות:",
+      card_fit_label: "🧠 התאמה לפרופיל שלך:",
+      card_fit_gaps: "לשים לב / חסר:",
       modal_overview_title: "🎯 מה כוללת המשרה (תכל'ס)",
-      modal_must_title: "✅ דרישות חובה",
+      modal_must_title: "✅ דרישות חובה (טכנולוגיות, ניסיון, תואר, ממוצע וקריטי)",
       modal_nice_title: "✨ יתרון / כדאי שיהיה",
       modal_cv_title: "📄 קורות החיים המומלצים",
       modal_btn_outreach_tip: "הודעות למגייס וטקסטים להדבקה",
@@ -259,10 +263,14 @@
       ptab_analytics: "📊 CV Stats",
       ptab_ai: "🧠 AI Profile",
 
-      // Focused Card & Job Details Popup (v11.0)
-      card_must_label: "Must-have:",
+      // Focused Card & Job Details Popup (v12.1)
+      card_overview_label: "🎯 What You'll Do:",
+      card_must_label: "✅ Must-Have Requirements:",
+      card_tech_label: "🛠️ Tech Stack:",
+      card_fit_label: "🧠 Your Fit:",
+      card_fit_gaps: "Gaps to note:",
       modal_overview_title: "🎯 What You'll Actually Do",
-      modal_must_title: "✅ Must-Have Requirements",
+      modal_must_title: "✅ Must-Have Requirements (Tech, YOE, Degree, GPA & Critical)",
       modal_nice_title: "✨ Nice to Have",
       modal_cv_title: "📄 Recommended CV",
       modal_btn_outreach_tip: "Recruiter messages & copy snippets",

@@ -79,6 +79,73 @@
     return (sp > maxLen * 0.55 ? cut.slice(0, sp) : cut).trim() + "…";
   }
 
+  function extractCriticalSpecs(j) {
+    const specs = [];
+    const blob = `${j.title || ""} ${j.level || ""} ${j.scope || ""} ${j.summary_he || ""} ${j.role_overview || ""} ${j.requirements_must || ""}`;
+    const yoeNum = Number(j.min_years_exp || 0);
+    const isStu = /student|intern|סטודנט|מתמחה/i.test(`${j.level || ""} ${j.title || ""}`);
+    const expTxt = isStu
+      ? (isEn() ? "Student / Entry" : "סטודנט / ללא ניסיון")
+      : (yoeNum === 0
+        ? (isEn() ? "0 YOE" : "ללא ניסיון (0 שנים)")
+        : (yoeNum === 1 ? (isEn() ? "Up to 1 YOE" : "עד שנת ניסיון") : (isEn() ? "1–2 YOE" : "1–2 שנות ניסיון")));
+    specs.push({ cls: "spec-exp", txt: `⏳ ${expTxt}` });
+
+    // Degree / Student / Semesters
+    const semM = blob.match(/(?:יתרת\s*)?([2-6]\+?)\s*סמסטרים|([2-6]\+?)\s*semesters?/i);
+    if (semM) {
+      const n = semM[1] || semM[2];
+      specs.push({ cls: "spec-deg", txt: isEn() ? `🎓 ${n} semesters left` : `🎓 יתרת ${n} סמסטרים` });
+    } else if (/סטודנט.*(?:מדמ"ח|מדעי המחשב|הנדס|תוכנה|מערכות מידע)|(?:computer science|software engineering|cs)\s+student/i.test(blob)) {
+      specs.push({ cls: "spec-deg", txt: isEn() ? "🎓 CS / Eng Student" : '🎓 סטודנט מדמ"ח/הנדסה' });
+    } else if (/תואר\s*(?:ראשון|b\.?sc)|b\.?sc\.?|bachelor|בוגר[ת]?\s*(?:מדמ"ח|מדעי המחשב|הנדס|תוכנה)|מדעי המחשב|מדמ"ח/i.test(blob)) {
+      specs.push({ cls: "spec-deg", txt: isEn() ? "🎓 B.Sc CS / Eng" : '🎓 תואר מדמ"ח/הנדסה' });
+    }
+
+    // GPA / Grades Transcript (highlight ONLY when actually mentioned)
+    const gpaHeM = blob.match(/ממוצע\s*(?:ציונים\s*)?(?:של\s*)?(\d{2}\+?)/);
+    const gpaEnM = blob.match(/\bGPA\s*(?:of\s*)?(\d{2}\+?|\d\.\d\+?)/i);
+    if (gpaHeM) {
+      specs.push({ cls: "spec-gpa", txt: isEn() ? `📊 GPA ${gpaHeM[1]}` : `📊 ממוצע ${gpaHeM[1]}` });
+    } else if (gpaEnM) {
+      specs.push({ cls: "spec-gpa", txt: isEn() ? `📊 GPA ${gpaEnM[1]}` : `📊 ממוצע ${gpaEnM[1]}` });
+    } else if (/גיליון ציונים|grade\s*sheet|academic transcript/i.test(blob)) {
+      specs.push({ cls: "spec-gpa", txt: isEn() ? "📊 Transcript required" : "📊 נדרש גיליון ציונים" });
+    }
+
+    // Critical requirements
+    if (/סיווג\s*ביטחוני|security\s*clearance/i.test(blob)) {
+      specs.push({ cls: "spec-crit", txt: isEn() ? "🔐 Security Clearance" : "🔐 סיווג ביטחוני" });
+    }
+    const daysM = blob.match(/([2-4]\s*[-–]?\s*[2-5]?)\s*ימים\s*בשבוע/);
+    if (daysM) {
+      specs.push({ cls: "spec-crit", txt: isEn() ? `⏱️ ${daysM[1].trim()} days/wk` : `⏱️ ${daysM[1].trim()} ימים בשבוע` });
+    } else if (/משמרות|24\/7|night shift|לילה/i.test(blob)) {
+      specs.push({ cls: "spec-crit", txt: isEn() ? "⏱️ Shifts" : "⏱️ משמרות" });
+    }
+    if (/אנגלית\s*(?:ברמה\s*)?(?:גבוהה|שוטפת|מצוינת|שפת אם)|fluent\s+english|high\s+level\s+english/i.test(blob)) {
+      specs.push({ cls: "spec-crit", txt: isEn() ? "🌐 High English" : "🌐 אנגלית ברמה גבוהה" });
+    }
+    return specs.slice(0, 6);
+  }
+
+  function buildCardFitHtml(j, m, activeCv, hideMatchScore) {
+    if (hideMatchScore) return "";
+    const matched = (m.candidateFitSummary?.matchedSkills || m.matchedSkills || []).slice(0, 4);
+    const missing = (m.candidateFitSummary?.missingReqs || m.gapHits || []).slice(0, 3);
+    if (!matched.length && !missing.length && !activeCv) return "";
+    const cls = m.score >= 80 ? "hi" : (m.score >= 60 ? "mid" : "");
+    return `<div class="card-fit-box">
+      <div class="card-fit-head">
+        <span>${esc(T("card_fit_label"))}</span>
+        <b class="card-fit-score ${cls}"><bdi dir="ltr">${m.score}%</bdi></b>
+      </div>
+      ${matched.length ? `<div class="tags">${matched.map((sk) => `<span class="tag kw">✓ <bdi dir="auto">${esc(sk)}</bdi></span>`).join("")}</div>` : ""}
+      ${missing.length ? `<div class="card-fit-gaps"><span class="mn-label">${esc(T("card_fit_gaps"))}</span><div class="tags">${missing.map((sk) => `<span class="tag gap"><bdi dir="auto">${esc(sk)}</bdi></span>`).join("")}</div></div>` : ""}
+      ${activeCv ? `<div class="simple-cv-pill"><span>📄 ${isEn() ? "Best CV:" : 'קו"ח מומלץ:'}</span><bdi class="mono" dir="ltr">${esc(activeCv.filename)}</bdi></div>` : ""}
+    </div>`;
+  }
+
   function setProfileSubTab(subtab) {
     const target = ["crm", "cvs", "profile", "analytics", "ai"].includes(subtab) ? subtab : "crm";
     document.querySelectorAll(".ptab").forEach((b) => {
@@ -807,17 +874,20 @@
         const scoreBadgeHtml = hideMatchScore
           ? `<span class="simple-score-pill">${esc(T("cv_mode_off_badge"))}</span>`
           : `<span class="simple-score-pill ${scoreCls}">✨ <bdi dir="ltr">${m.score}%</bdi> ${esc(T("match_label"))}</span>`;
-        const overviewBullets = splitBullets(j.role_overview);
-        const shortDesc = overviewBullets[0] || j.summary_he || "";
-        const mustBullets = splitBullets(j.requirements_must).slice(0, 3);
-        const fallbackSkillChips = !mustBullets.length
-          ? String(j.required_skills || "").split(/[,;|]+/).map((s) => s.trim()).filter(Boolean).slice(0, 4)
-          : [];
-        const reqsPreviewHtml = mustBullets.length
-          ? `<div class="card-reqs-preview"><div class="card-reqs-title">✅ ${esc(T("card_must_label"))}</div><ul class="card-reqs-list">${mustBullets.map((r) => `<li><bdi dir="auto">${esc(trimPreview(r, 82))}</bdi></li>`).join("")}</ul></div>`
-          : (fallbackSkillChips.length
-            ? `<div class="card-reqs-preview"><div class="card-reqs-title">✅ ${esc(T("card_must_label"))}</div><div class="tags">${fallbackSkillChips.map((sk) => `<span class="tag kw"><bdi dir="ltr">${esc(sk)}</bdi></span>`).join("")}</div></div>`
-            : "");
+        const overviewBullets = splitBullets(j.role_overview).slice(0, 2);
+        const overviewHtml = overviewBullets.length
+          ? `<div class="card-overview-box"><div class="card-overview-title">${esc(T("card_overview_label"))}</div><ul class="card-overview-list">${overviewBullets.map((r) => `<li><bdi dir="auto">${esc(trimPreview(r, 125))}</bdi></li>`).join("")}</ul></div>`
+          : (j.summary_he ? `<div class="card-overview-box"><div class="card-overview-title">${esc(T("card_overview_label"))}</div><p class="simple-card-summary"><bdi dir="auto">${esc(j.summary_he)}</bdi></p></div>` : "");
+        const mustBullets = splitBullets(j.requirements_must).slice(0, 4);
+        const techChips = String(j.required_skills || "").split(/[,;|]+/).map((s) => s.trim()).filter(Boolean).slice(0, 6);
+        const critSpecs = extractCriticalSpecs(j);
+        const reqsPreviewHtml = (mustBullets.length || techChips.length)
+          ? `<div class="card-reqs-preview">
+              <div class="card-reqs-title">${esc(T("card_must_label"))}</div>
+              ${mustBullets.length ? `<ul class="card-reqs-list">${mustBullets.map((r) => `<li><bdi dir="auto">${esc(trimPreview(r, 118))}</bdi></li>`).join("")}</ul>` : ""}
+              ${techChips.length ? `<div class="card-tech-row"><span class="card-tech-lbl">${esc(T("card_tech_label"))}</span><div class="tags">${techChips.map((sk) => `<span class="tag kw"><bdi dir="ltr">${esc(sk)}</bdi></span>`).join("")}</div></div>` : ""}
+            </div>`
+          : "";
         return `
           <article class="job-card simple-card ${j.applied ? "applied" : ""}" data-job-idx="${idx}" onclick="openApply('${esc(j.id)}')">
             <div class="simple-card-cover">
@@ -833,14 +903,14 @@
                 <h3><bdi dir="auto">${esc(j.title)}</bdi></h3>
                 <div class="simple-card-comp"><bdi dir="auto">${esc(j.company)}</bdi> • ${esc(j.location || (isEn() ? "Israel" : "ישראל"))}</div>
               </div>
-              ${shortDesc ? `<p class="simple-card-summary"><bdi dir="auto">${esc(shortDesc)}</bdi></p>` : ""}
-              <div class="tags">
+              <div class="tags spec-tags">
+                ${critSpecs.map((sp) => `<span class="tag ${sp.cls}"><bdi dir="auto">${esc(sp.txt)}</bdi></span>`).join("")}
                 ${dKm !== null ? `<span class="tag dist-tag">📍 ~${dKm} ${isEn() ? "km" : 'ק"מ'}</span>` : ""}
                 ${j.work_mode ? `<span class="tag cv">🏠 ${esc(j.work_mode)}</span>` : ""}
-                ${sc.id !== "full" ? `<span class="tag scope-tag">⏱️ ${esc(sc.label)}</span>` : ""}
               </div>
+              ${overviewHtml}
               ${reqsPreviewHtml}
-              ${!CV_DISABLED && activeCv ? `<div class="simple-cv-pill"><span>📄 ${isEn() ? "Best CV:" : 'קו"ח מומלץ:'}</span><bdi class="mono" dir="ltr">${esc(activeCv.filename)}</bdi></div>` : ""}
+              ${buildCardFitHtml(j, m, CV_DISABLED ? null : activeCv, hideMatchScore)}
               ${buildSourceAttributionHtml(j, true)}
               <div class="simple-card-foot" onclick="event.stopPropagation()">
                 <button type="button" class="btn green" onclick="openApply('${esc(j.id)}')">⚡ ${esc(T("open_details"))}</button>
@@ -960,13 +1030,16 @@
             </div>
             <div>תחום <b>+${b.domainPts}</b> • מיומנויות <b>+${b.skillPts}</b>${m.reqTotal ? ` (<bdi class="mono" dir="ltr">${m.reqMatched}/${m.reqTotal}</bdi> חובה)` : ""} • רמה <b>+${b.levelPts}</b>${b.penalty ? ` • <span style="color:var(--red-text)">קנס -${b.penalty}</span>` : ""}</div>
             ${(() => {
+              const specsAdv = extractCriticalSpecs(j);
               const ov = splitBullets(j.role_overview).slice(0, 2);
-              const mb = splitBullets(j.requirements_must).slice(0, 3);
+              const mb = splitBullets(j.requirements_must).slice(0, 4);
+              const specRow = `<div class="tags spec-tags" style="margin-top:4px">${specsAdv.map((sp) => `<span class="tag ${sp.cls}"><bdi dir="auto">${esc(sp.txt)}</bdi></span>`).join("")}</div>`;
               if (ov.length || mb.length) {
-                return (ov.length ? `<div style="color:var(--text);margin-top:4px">${ov.map((x) => `• <bdi dir="auto">${esc(trimPreview(x, 96))}</bdi>`).join("<br/>")}</div>` : "") +
-                  (mb.length ? `<div class="card-reqs-preview" style="margin-top:6px"><div class="card-reqs-title">✅ ${esc(T("card_must_label"))}</div><ul class="card-reqs-list">${mb.map((x) => `<li><bdi dir="auto">${esc(trimPreview(x, 82))}</bdi></li>`).join("")}</ul></div>` : "");
+                return specRow +
+                  (ov.length ? `<div class="card-overview-box" style="margin-top:6px"><div class="card-overview-title">${esc(T("card_overview_label"))}</div><ul class="card-overview-list">${ov.map((x) => `<li><bdi dir="auto">${esc(trimPreview(x, 120))}</bdi></li>`).join("")}</ul></div>` : "") +
+                  (mb.length ? `<div class="card-reqs-preview" style="margin-top:6px"><div class="card-reqs-title">${esc(T("card_must_label"))}</div><ul class="card-reqs-list">${mb.map((x) => `<li><bdi dir="auto">${esc(trimPreview(x, 114))}</bdi></li>`).join("")}</ul></div>` : "");
               }
-              return j.summary_he ? `<div style="color:var(--text)">💡 ${esc(j.summary_he)}</div>` : "";
+              return specRow + (j.summary_he ? `<div style="color:var(--text);margin-top:4px">💡 ${esc(j.summary_he)}</div>` : "");
             })()}
           </div>
 
@@ -1288,15 +1361,12 @@
 
     const metaPillsEl = document.getElementById("mMetaPills");
     if (metaPillsEl) {
-      const yoeNum = Number(j.min_years_exp || 0);
-      const isStu = /student|intern|סטודנט/i.test(`${j.level || ""} ${j.title || ""}`);
-      const yoeLbl = isStu ? T("exp_student") : (yoeNum === 0 ? T("exp_0") : (yoeNum === 1 ? T("exp_1") : T("exp_2")));
+      const specsModal = extractCriticalSpecs(j);
       metaPillsEl.innerHTML = [
         !hideMatchScore ? `<span class="tag ${m.score >= 80 ? "kw" : (m.score >= 60 ? "hot" : "")}">✨ <bdi dir="ltr">${m.score}%</bdi> ${esc(T("match_label"))}</span>` : "",
-        `<span class="tag">🎓 ${esc(yoeLbl)}</span>`,
+        ...specsModal.map((sp) => `<span class="tag ${sp.cls}"><bdi dir="auto">${esc(sp.txt)}</bdi></span>`),
         dKm !== null ? `<span class="tag dist-tag">📍 ~${dKm} ${isEn() ? "km" : 'ק"מ'}</span>` : "",
         j.work_mode ? `<span class="tag cv">🏠 ${esc(j.work_mode)}</span>` : "",
-        sc.id !== "full" ? `<span class="tag scope-tag">⏱️ ${esc(sc.label)}</span>` : "",
         j.domain ? `<span class="tag">${esc(D(j.domain))}</span>` : "",
       ].filter(Boolean).join("");
     }
