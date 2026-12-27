@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Job Radar Autofill Pro — Security-Hardened",
-  "version": "9.8.0",
+  "version": "9.8.3",
   "description": "מילוי אוטומטי מאובטח ומעוצב ב-Shadow DOM סגור עבור Comeet, Greenhouse, Lever, Ashby, Workday, Secret Tel Aviv, Drushim, SQLink ו-JobMaster — ללא שליחה אוטומטית עיוורת.",
   "permissions": [
     "storage",
@@ -17,7 +17,7 @@
   "content_scripts": [
     {
       "matches": [
-        "https://*.pages.dev/*",
+        "https://*.workers.dev/*", "https://*.pages.dev/*",
         "http://localhost:*/*",
         "http://127.0.0.1:*/*"
       ],
