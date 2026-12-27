@@ -1,7 +1,4 @@
 
-app_v9.8.4_DROP_IN.js
-
-100%
 // Job Radar v9.0 Flagship (Hardened & Polished) — Frontend Controller
 (function () {
   const {
