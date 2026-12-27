@@ -60,12 +60,14 @@ CREATE TABLE IF NOT EXISTS jobs (
   primary_source TEXT DEFAULT '',
   access_tier INTEGER DEFAULT 3,
   priority TEXT DEFAULT 'בינונית',
+  publish_status TEXT NOT NULL DEFAULT 'published',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_jobs_domain ON jobs(domain);
 CREATE INDEX IF NOT EXISTS idx_jobs_updated ON jobs(updated_at);
 CREATE INDEX IF NOT EXISTS idx_jobs_direct_ats ON jobs(is_direct_ats);
+CREATE INDEX IF NOT EXISTS idx_jobs_publish_status ON jobs(publish_status, updated_at DESC);
 
 -- Full Application CRM Pipeline State (per user x job)
 CREATE TABLE IF NOT EXISTS user_job_state (

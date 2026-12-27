@@ -476,6 +476,13 @@ function normalizeAiProfileWeights(profileObj) {
   return copy;
 }
 
+function isCompleteHebrewJob(obj) {
+  const sum = String(obj?.summary_he || "").trim();
+  const ov = String(obj?.role_overview || "").trim();
+  const must = String(obj?.requirements_must || "").trim();
+  return hasHebrew(sum) && hasHebrew(ov) && hasHebrew(must) && ov.length >= 18 && must.length >= 30;
+}
+
 function detectDisqualifyingSeniorityOrYoe(raw) {
   const title = String(raw.title || "").trim();
   const body = stripHtmlBasic(raw.body || raw.raw_body || "");
@@ -507,6 +514,12 @@ function detectDisqualifyingSeniorityOrYoe(raw) {
   const checkText = `${must} ${body}`.trim() || sum;
   const nonJuniorStmt = checkText.match(/\b(mid[- ]?level and above|not a junior|looking for an experienced|minimum of [3-9] years|at least [3-9] years|mid[- ]senior level)\b/i);
   if (nonJuniorStmt && !isExplicitStudent) return `body:${nonJuniorStmt[0]}`;
+
+  const isExplicitTechTitle = /\b(software|cyber|qa|data|soc|developer|devops|backend|frontend|fullstack)\b|מפתח|תוכנה|סייבר|בדיקות/i.test(title);
+  if (!isExplicitTechTitle) {
+    const nonTechBody = checkText.match(/\b(mechanical engineering|hvac|bachelor of law|ll\.?b|field sales|account executive)\b|הנדסה מכנית|הנדסת מכונות|משפטים/i);
+    if (nonTechBody) return `nontech_body:${nonTechBody[0]}`;
+  }
 
   const yoePatterns = [
     /\b([3-9]|1\d)\s*(?:\+|plus|\s*[-–]\s*\d+)?\s*(?:years?|yrs?)\s+(?:of\s+|in\s+|as\s+|working\s+|building\s+|developing\s+|hands[- ]on\s+)?(?:[a-z0-9+#./&,'-]+\s+){0,6}?(?:experience|development|engineering|programming|coding|support|analytics|security|cyber|testing|qa|devops|cloud|backend|frontend|full[- ]?stack|data|ad[- ]?tech|industry|production|commercial|working|building|role|roles|field)\b/i,
@@ -562,13 +575,13 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
     const directAts = incomingRank.tier <= 2 ? 1 : (isDirectAtsUrl(url) ? 1 : 0);
 
     let existing = await env.DB.prepare(
-      "SELECT id, url, location, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, updated_at FROM jobs WHERE canonical_key = ? OR canonical_url = ? ORDER BY updated_at DESC LIMIT 1"
+      "SELECT id, url, location, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, publish_status, updated_at FROM jobs WHERE canonical_key = ? OR canonical_url = ? ORDER BY updated_at DESC LIMIT 1"
     ).bind(cKey, cUrl).first();
 
     // Layer 2 Dedup: same non-confidential company + exact title + compatible city
     if (!existing && !agencyFlag && !/חסוי|confidential|stealth|tel aviv tech/i.test(company)) {
       const sameTitleRow = await env.DB.prepare(
-        "SELECT id, url, location, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, updated_at FROM jobs WHERE LOWER(TRIM(company)) = LOWER(TRIM(?)) AND LOWER(TRIM(title)) = LOWER(TRIM(?)) ORDER BY updated_at DESC LIMIT 1"
+        "SELECT id, url, location, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, publish_status, updated_at FROM jobs WHERE LOWER(TRIM(company)) = LOWER(TRIM(?)) AND LOWER(TRIM(title)) = LOWER(TRIM(?)) ORDER BY updated_at DESC LIMIT 1"
       ).bind(company, title).first();
       if (sameTitleRow) {
         const incLoc = String(raw.location || "").toLowerCase();
@@ -580,6 +593,12 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
     }
 
     if (existing) {
+      // Tombstone guard: NEVER re-insert or resurrect a permanently rejected >=3 YOE / non-tech job!
+      if (existing.publish_status === "rejected") {
+        rejected++;
+        continue;
+      }
+
       let sources = safeJsonParse(existing.sources_json, []);
       if (!Array.isArray(sources)) sources = [];
       if (!sources.includes(srcName)) sources.push(srcName);
@@ -607,6 +626,9 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
       const bestOverview = pickBestStructuredText(roleOverview, existing.role_overview);
       const bestMust = pickBestStructuredText(reqMust, existing.requirements_must);
       const bestNiceReq = pickBestStructuredText(reqNice, existing.requirements_nice);
+      const nextStatus = isCompleteHebrewJob({ summary_he: bestSummary, role_overview: bestOverview, requirements_must: bestMust })
+        ? "published"
+        : (existing.publish_status === "published" ? "published" : "pending_enrich");
 
       let repostCount = Number(existing.repost_count || 1);
       const prevUpd = existing.updated_at ? Date.parse(existing.updated_at) : 0;
@@ -616,15 +638,18 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
       }
 
       await env.DB.prepare(
-        "UPDATE jobs SET title = ?, company = ?, url = ?, sources_json = ?, source_urls_json = ?, primary_source = ?, access_tier = ?, published_date = ?, freshness = ?, repost_count = ?, simhash = ?, is_direct_ats = ?, agency_flag = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, updated_at = ? WHERE id = ?"
-      ).bind(title, company, bestUrl, JSON.stringify(sources), JSON.stringify(sourceUrls), bestPrimarySource, bestTier, bestDate, bestFreshness, repostCount, simhash, bestDirect, bestAgency, bestReq, bestNice, bestMinYrs, bestSummary, bestOverview, bestMust, bestNiceReq, now, existing.id).run();
+        "UPDATE jobs SET title = ?, company = ?, url = ?, sources_json = ?, source_urls_json = ?, primary_source = ?, access_tier = ?, published_date = ?, freshness = ?, repost_count = ?, simhash = ?, is_direct_ats = ?, agency_flag = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, publish_status = ?, updated_at = ? WHERE id = ?"
+      ).bind(title, company, bestUrl, JSON.stringify(sources), JSON.stringify(sourceUrls), bestPrimarySource, bestTier, bestDate, bestFreshness, repostCount, simhash, bestDirect, bestAgency, bestReq, bestNice, bestMinYrs, bestSummary, bestOverview, bestMust, bestNiceReq, nextStatus, now, existing.id).run();
       merged++;
     } else {
       const id = crypto.randomUUID();
       const sourceUrls = { [srcName]: url };
+      const initStatus = isCompleteHebrewJob({ summary_he: summaryHe, role_overview: roleOverview, requirements_must: reqMust })
+        ? "published"
+        : "pending_enrich";
       await env.DB.prepare(
-        `INSERT INTO jobs (id, canonical_key, canonical_url, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, simhash, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, sources_json, source_urls_json, primary_source, access_tier, priority, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO jobs (id, canonical_key, canonical_url, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, simhash, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, sources_json, source_urls_json, primary_source, access_tier, priority, publish_status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).bind(
         id, cKey, cUrl, title, company, url,
         raw.location || "Israel", raw.work_mode || "Hybrid", levelVal,
@@ -633,7 +658,7 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
         raw.first_seen_at || now, simhash, directAts, agencyFlag,
         reqSkills, niceSkills, minYears, summaryHe, roleOverview, reqMust, reqNice,
         JSON.stringify([srcName]), JSON.stringify(sourceUrls), srcName, incomingRank.tier,
-        raw.priority || "בינונית", now, now
+        raw.priority || "בינונית", initStatus, now, now
       ).run();
       inserted++;
     }
@@ -1554,19 +1579,16 @@ async function fetchLiveJobDetail(rawUrl) {
 }
 
 // Free Cloudflare Workers AI plain-Hebrew job distiller (10,000 free Neurons/day!)
-async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 8) {
+async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 10) {
   const now = new Date().toISOString();
   if (!env.AI || typeof env.AI.run !== "function") {
     return { ok: false, skipped: true, reason: "AI binding missing" };
   }
   const candidatesRes = await env.DB.prepare(
-    "SELECT id, title, company, url, domain, location, work_mode, level, scope, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, required_skills, nice_to_have_skills FROM jobs ORDER BY updated_at DESC LIMIT 150"
+    "SELECT id, title, company, url, domain, location, work_mode, level, scope, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, required_skills, nice_to_have_skills, publish_status FROM jobs WHERE publish_status != 'rejected' ORDER BY CASE WHEN publish_status = 'pending_enrich' THEN 0 ELSE 1 END, updated_at DESC LIMIT 150"
   ).all();
   const candidates = (candidatesRes.results || []).filter((j) =>
-    !hasHebrew(j.requirements_must)
-    || !hasHebrew(j.role_overview)
-    || !hasHebrew(j.summary_he)
-    || String(j.requirements_must || "").trim().length < 30
+    j.publish_status === "pending_enrich" || !isCompleteHebrewJob(j)
   ).slice(0, Math.max(1, Math.min(12, maxJobs)));
 
   if (!candidates.length) {
@@ -1594,14 +1616,15 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 8) {
           experience_level_raw: detail.experience || "",
         });
         if (disq) {
-          await env.DB.prepare("DELETE FROM jobs WHERE id = ?").bind(job.id).run();
+          // Tombstone instead of DELETE so Direct ATS batches NEVER re-insert it!
+          await env.DB.prepare("UPDATE jobs SET publish_status = 'rejected', updated_at = ? WHERE id = ?").bind(now, job.id).run();
           purged++;
           continue;
         }
-        if (detail.drushimParsed && hasHebrew(detail.drushimParsed.role_overview) && hasHebrew(detail.drushimParsed.requirements_must)) {
+        if (detail.drushimParsed && isCompleteHebrewJob(detail.drushimParsed)) {
           const dp = detail.drushimParsed;
           await env.DB.prepare(
-            "UPDATE jobs SET summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, required_skills = COALESCE(NULLIF(?, ''), required_skills), nice_to_have_skills = COALESCE(NULLIF(?, ''), nice_to_have_skills), updated_at = ? WHERE id = ?"
+            "UPDATE jobs SET summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, required_skills = COALESCE(NULLIF(?, ''), required_skills), nice_to_have_skills = COALESCE(NULLIF(?, ''), nice_to_have_skills), publish_status = 'published', updated_at = ? WHERE id = ?"
           ).bind(
             dp.summary_he || job.summary_he || "",
             dp.role_overview,
@@ -1712,9 +1735,13 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 8) {
     const finalReqSk = newReqSk || job.required_skills || "";
     const finalNiceSk = newNiceSk || job.nice_to_have_skills || "";
 
+    const nextPubStatus = isCompleteHebrewJob({ summary_he: finalSum, role_overview: finalOv, requirements_must: finalMust })
+      ? "published"
+      : "pending_enrich";
+
     await env.DB.prepare(
-      "UPDATE jobs SET summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, updated_at = ? WHERE id = ?"
-    ).bind(finalSum, finalOv, finalMust, finalNice, finalReqSk, finalNiceSk, newMinYrs, now, job.id).run();
+      "UPDATE jobs SET summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, publish_status = ?, updated_at = ? WHERE id = ?"
+    ).bind(finalSum, finalOv, finalMust, finalNice, finalReqSk, finalNiceSk, newMinYrs, nextPubStatus, now, job.id).run();
     enriched++;
   }
 
@@ -1893,7 +1920,7 @@ export default {
       syncFromGeminiSheet(env),
       syncCompletedProfilesFromBridge(env),
       harvestDirectSources(env, autoBatch),
-      enrichJobsToPlainHebrewWithWorkersAI(env, 8).catch(() => {}),
+      enrichJobsToPlainHebrewWithWorkersAI(env, 10).catch(() => {}),
       env.DB.prepare("DELETE FROM rate_limits WHERE reset_at < ?").bind(Date.now()).run().catch(() => {}),
     ]));
   },
@@ -1913,17 +1940,22 @@ export default {
         const ingestKey = request.headers.get("X-Ingest-Key") || "";
         const isAdmin = Boolean(env.INGEST_KEY && timingSafeEqualStr(ingestKey, env.INGEST_KEY));
         if (!isAdmin) {
-          const cnt = await env.DB.prepare("SELECT COUNT(*) as total FROM jobs").first();
+          const cnt = await env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first();
           return json({ ok: true, total_jobs: cnt?.total || 0 }, 200, request, env);
         }
 
         const deep = url.searchParams.get("deep") === "1";
         const tD1 = Date.now();
-        const [lastSync, cnt, srcRows] = await Promise.all([
+        const [lastSync, cnt, statusRows, srcRows] = await Promise.all([
           env.DB.prepare("SELECT * FROM sync_runs ORDER BY id DESC LIMIT 10").all(),
-          env.DB.prepare("SELECT COUNT(*) as total FROM jobs").first(),
-          env.DB.prepare("SELECT sources_json, COUNT(*) as cnt FROM jobs GROUP BY sources_json ORDER BY cnt DESC").all(),
+          env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first(),
+          env.DB.prepare("SELECT publish_status, COUNT(*) as cnt FROM jobs GROUP BY publish_status").all(),
+          env.DB.prepare("SELECT sources_json, COUNT(*) as cnt FROM jobs WHERE publish_status = 'published' GROUP BY sources_json ORDER BY cnt DESC").all(),
         ]);
+        const statusCounts = {};
+        for (const r of (statusRows.results || [])) statusCounts[r.publish_status || "unknown"] = Number(r.cnt || 0);
+        const pendingEnrichJobs = statusCounts.pending_enrich || 0;
+        const rejectedTombstones = statusCounts.rejected || 0;
         const d1LatencyMs = Date.now() - tD1;
         const syncRuns = lastSync.results || [];
         const totalJobs = cnt?.total || 0;
@@ -2043,9 +2075,11 @@ export default {
 
         return json({
           ok: true,
-          version: "12.1.0-full-hebrew-details",
+          version: "12.3.0-zero-naked-gate",
           observability_enabled: true,
           workers_ai_bound: Boolean(env.AI),
+          pending_enrich_jobs: pendingEnrichJobs,
+          rejected_tombstones: rejectedTombstones,
           cron_schedule: "*/15 * * * *",
           direct_harvester_batches: DIRECT_HARVEST_BATCHES.length,
           direct_sources_count: DIRECT_HARVEST_BATCHES.reduce((a, b) => a + b.length, 0),
@@ -2491,9 +2525,11 @@ export default {
           return json({ error: "Too many requests" }, 429, request, env);
         }
         const jobsRes = await env.DB.prepare(
-          "SELECT id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs ORDER BY updated_at DESC LIMIT 500"
+          "SELECT id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15 ORDER BY updated_at DESC LIMIT 500"
         ).all();
-        const enriched = (jobsRes.results || []).map((j) => {
+        const enriched = (jobsRes.results || [])
+          .filter((j) => hasHebrew(j.summary_he) && hasHebrew(j.role_overview) && hasHebrew(j.requirements_must))
+          .map((j) => {
           const sources = safeJsonParse(j.sources_json, []);
           const sourceUrls = safeJsonParse(j.source_urls_json, {});
           const primarySource = j.primary_source || (Array.isArray(sources) && sources[0]) || inferPublisherName(j.url);
@@ -2519,8 +2555,8 @@ export default {
       if (path === "/api/jobs" && request.method === "GET") {
         const auth = await getAuthUser(request, env);
         if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
-        const jobsRes = await env.DB.prepare("SELECT * FROM jobs ORDER BY updated_at DESC LIMIT 1500").all();
-        const jobs = jobsRes.results || [];
+        const jobsRes = await env.DB.prepare("SELECT * FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15 ORDER BY updated_at DESC LIMIT 1500").all();
+        const jobs = (jobsRes.results || []).filter((j) => hasHebrew(j.summary_he) && hasHebrew(j.role_overview) && hasHebrew(j.requirements_must));
         const stRes = await env.DB.prepare("SELECT * FROM user_job_state WHERE user_id = ?").bind(auth.uid).all();
         const stateMap = {};
         for (const s of (stRes.results || [])) stateMap[s.job_id] = s;
