@@ -2013,7 +2013,7 @@ export default {
         const isAdmin = Boolean(env.INGEST_KEY && timingSafeEqualStr(ingestKey, env.INGEST_KEY));
         if (!isAdmin) {
           const cnt = await env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first();
-          return json({ ok: true, version: "13.0.1-qa-goldmaster", total_jobs: cnt?.total || 0 }, 200, request, env);
+          return json({ ok: true, version: "14.0.0-unified-studio", total_jobs: cnt?.total || 0 }, 200, request, env);
         }
 
         const deep = url.searchParams.get("deep") === "1";
@@ -2147,7 +2147,7 @@ export default {
 
         return json({
           ok: true,
-          version: "13.0.1-qa-goldmaster",
+          version: "14.0.0-unified-studio",
           observability_enabled: true,
           workers_ai_bound: Boolean(env.AI),
           pending_enrich_jobs: pendingEnrichJobs,
@@ -2589,6 +2589,54 @@ export default {
           }
         }
         return json({ ok: true }, 200, request, env);
+      }
+
+      // Public Cached Company Logos & Brand Directory (from company_logos sheet tab)
+      if (path === "/api/company-logos" && request.method === "GET") {
+        const nowMs = Date.now();
+        if (globalThis.__JR_LOGOS_CACHE && (nowMs - globalThis.__JR_LOGOS_CACHE.ts) < 10 * 60 * 1000) {
+          return json(globalThis.__JR_LOGOS_CACHE.data, 200, request, env, { "Cache-Control": "public, max-age=300" });
+        }
+        const logos = {};
+        try {
+          const baseCsv = String(env.GEMINI_SHEET_CSV_URL || "");
+          const idMatch = baseCsv.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+          if (idMatch) {
+            const tabUrl = `https://docs.google.com/spreadsheets/d/${idMatch[1]}/gviz/tq?tqx=out:csv&sheet=company_logos`;
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), 5000);
+            const resp = await fetch(tabUrl, { signal: ctrl.signal });
+            clearTimeout(t);
+            if (resp.ok) {
+              const csvTxt = await resp.text();
+              const rows = parseCsvRfc4180(csvTxt);
+              if (rows.length > 1) {
+                const hdr = rows[0].map((h) => String(h || "").trim().toLowerCase());
+                const idx = (k) => hdr.indexOf(k);
+                const iSlug = idx("company_slug"), iName = idx("company_name"), iDom = idx("official_domain"),
+                  iLogo = idx("logo_url"), iBanner = idx("banner_url"), iColor = idx("brand_color"), iCat = idx("category");
+                for (let r = 1; r < rows.length; r++) {
+                  const row = rows[r];
+                  const slug = String((iSlug >= 0 ? row[iSlug] : "") || "").trim().toLowerCase();
+                  if (!slug) continue;
+                  const lUrl = String((iLogo >= 0 ? row[iLogo] : "") || "").trim();
+                  const bUrl = String((iBanner >= 0 ? row[iBanner] : "") || "").trim();
+                  logos[slug] = {
+                    name: String((iName >= 0 ? row[iName] : "") || "").trim(),
+                    domain: String((iDom >= 0 ? row[iDom] : "") || "").trim(),
+                    logo_url: (lUrl === "mascot" || /^https:\/\//i.test(lUrl)) ? lUrl : "",
+                    banner_url: /^https:\/\//i.test(bUrl) ? bUrl : "",
+                    brand_color: /^#[0-9a-f]{3,8}$/i.test(String((iColor >= 0 ? row[iColor] : "") || "").trim()) ? String(row[iColor]).trim() : "",
+                    category: String((iCat >= 0 ? row[iCat] : "") || "").trim(),
+                  };
+                }
+              }
+            }
+          }
+        } catch {}
+        const payload = { ok: true, count: Object.keys(logos).length, logos };
+        globalThis.__JR_LOGOS_CACHE = { ts: nowMs, data: payload };
+        return json(payload, 200, request, env, { "Cache-Control": "public, max-age=300" });
       }
 
       // Public Read-Only Guest Jobs Endpoint (Zero user data, zero logs)

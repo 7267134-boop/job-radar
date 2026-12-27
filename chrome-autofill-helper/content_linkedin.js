@@ -1,4 +1,4 @@
-// Job Radar Copilot Pro v10.0 — LinkedIn Safe Assist Bundle (NO Auto-Submit, NO Scraping)
+// Job Radar Copilot Pro v10.1 — LinkedIn Safe Assist Bundle (NO Auto-Submit, NO Scraping)
 (() => {
   if (window.self !== window.top) return;
   if (document.getElementById("jr-li-v10-host")) return;
@@ -53,13 +53,14 @@
 
   const style = document.createElement("style");
   style.textContent = `
-    .card{pointer-events:auto;font-family:system-ui,-apple-system,sans-serif;direction:rtl;background:rgba(255,255,255,0.96);backdrop-filter:blur(16px);border:1.5px solid rgba(13,148,136,0.3);border-radius:20px;padding:12px 14px;box-shadow:0 16px 36px -12px rgba(15,23,42,0.24);width:280px;color:#102027}
+    .card{pointer-events:auto;font-family:system-ui,-apple-system,sans-serif;direction:rtl;background:rgba(255,255,255,0.97);backdrop-filter:blur(16px);border:1.5px solid rgba(13,148,136,0.3);border-radius:22px;padding:13px 14px;box-shadow:0 16px 36px -12px rgba(15,23,42,0.24);width:290px;color:#102027}
     .hdr{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}
-    .brand{font-weight:800;font-size:12.5px;color:#0f766e}
+    .brand{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:12.5px;color:#0f766e}
+    .mascot{width:24px;height:24px;border-radius:8px;object-fit:cover;box-shadow:0 2px 6px rgba(15,23,42,0.16)}
     .lock{font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;background:rgba(239,68,68,0.12);color:#be123c}
-    .warn{display:none;font-size:11px;font-weight:700;padding:7px 9px;border-radius:10px;background:rgba(245,158,11,0.15);color:#92400e;margin-bottom:8px;line-height:1.35}
+    .warn{display:none;font-size:11px;font-weight:700;padding:7px 9px;border-radius:12px;background:rgba(245,158,11,0.15);color:#92400e;margin-bottom:8px;line-height:1.35}
     .note{font-size:10.5px;color:#526770;margin-bottom:9px;line-height:1.4}
-    .btn{width:100%;border:none;border-radius:999px;padding:8px 12px;font-weight:700;font-size:12px;cursor:pointer;background:linear-gradient(135deg,#0d9488,#059669);color:#fff}
+    .btn{width:100%;border:none;border-radius:999px;padding:9px 12px;font-weight:700;font-size:12px;cursor:pointer;background:linear-gradient(135deg,#0d9488,#059669);color:#fff}
     .btn:hover{filter:brightness(1.06)}
     .st{font-size:11px;color:#0f766e;margin-top:6px;text-align:center;min-height:14px}
   `;
@@ -71,7 +72,13 @@
   hdr.className = "hdr";
   const brand = document.createElement("span");
   brand.className = "brand";
-  brand.textContent = "🎯 Job Radar v10";
+  const mascotImg = document.createElement("img");
+  mascotImg.className = "mascot";
+  mascotImg.src = chrome.runtime.getURL("icons/icon48.png");
+  mascotImg.alt = "";
+  const brandTxt = document.createElement("span");
+  brandTxt.textContent = "Job Radar v10.1";
+  brand.append(mascotImg, brandTxt);
   const lock = document.createElement("span");
   lock.className = "lock";
   lock.textContent = "🔒 LinkedIn Safe Lock";

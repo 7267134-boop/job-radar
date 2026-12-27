@@ -2,128 +2,138 @@
 <html lang="he" dir="rtl">
 <head>
   <meta charset="utf-8" />
-  <title>Job Radar Copilot Pro v10.0</title>
+  <title>Job Radar Copilot Pro v10.1</title>
   <style>
+    :root {
+      --jr-a1: #0d9488;
+      --jr-a2: #059669;
+      --jr-a3: #0284c7;
+      --jr-bg: #f3f7f6;
+      --jr-card: #ffffff;
+      --jr-card2: #f0f6f4;
+      --jr-text: #102027;
+      --jr-muted: #526770;
+      --jr-border: rgba(15, 23, 42, 0.09);
+    }
+    html[data-theme="dark"] {
+      --jr-bg: #0f172a;
+      --jr-card: #1e293b;
+      --jr-card2: #162133;
+      --jr-text: #f1f5f9;
+      --jr-muted: #94a3b8;
+      --jr-border: rgba(148, 163, 184, 0.16);
+    }
     * { box-sizing: border-box; }
     body {
-      width: 380px;
+      width: 392px;
       margin: 0;
       font-family: "Heebo", "Rubik", system-ui, -apple-system, sans-serif;
-      background: #f6faf8;
-      color: #102027;
+      background: var(--jr-bg);
+      color: var(--jr-text);
       font-size: 12.5px;
     }
     .hdr {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 12px 14px;
-      background: linear-gradient(135deg, #0d9488 0%, #059669 60%, #ff4f79 100%);
+      gap: 8px;
+      padding: 13px 15px;
+      background: linear-gradient(135deg, var(--jr-a1) 0%, var(--jr-a2) 60%, var(--jr-a3) 100%);
       color: #fff;
+      border-radius: 0 0 22px 22px;
+      box-shadow: 0 10px 22px -12px rgba(13, 148, 136, 0.55);
     }
-    .hdr h1 { margin: 0; font-size: 14px; font-weight: 800; }
+    .hdr-brand { display: flex; align-items: center; gap: 9px; }
+    .hdr-brand img {
+      width: 34px; height: 34px; border-radius: 11px; object-fit: cover;
+      background: rgba(255,255,255,0.92); padding: 1px;
+      box-shadow: 0 4px 10px rgba(15,23,42,0.22);
+    }
+    .hdr h1 { margin: 0; font-size: 14px; font-weight: 800; line-height: 1.15; }
+    .hdr small { display: block; font-size: 10px; opacity: 0.9; font-weight: 600; }
     .hdr .pill {
-      font-size: 10.5px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: rgba(255,255,255,0.22);
+      font-size: 10.5px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
+      background: rgba(255,255,255,0.22); backdrop-filter: blur(8px); white-space: nowrap;
     }
     .tabs {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 4px;
-      padding: 8px 10px 0;
-      background: #fff;
-      border-bottom: 1px solid rgba(15,23,42,0.08);
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+      padding: 9px 11px 6px;
     }
     .tab {
-      border: none;
-      background: transparent;
-      padding: 8px 4px;
-      font-size: 11px;
-      font-weight: 700;
-      color: #526770;
-      cursor: pointer;
-      border-bottom: 2.5px solid transparent;
+      border: 1px solid var(--jr-border); background: var(--jr-card);
+      border-radius: 14px; padding: 8px 4px; font-size: 11px; font-weight: 800;
+      color: var(--jr-muted); cursor: pointer; transition: all 0.16s ease;
     }
     .tab.active {
-      color: #0f766e;
-      border-bottom-color: #0d9488;
+      color: #fff; background: var(--jr-a1); border-color: var(--jr-a1);
+      box-shadow: 0 6px 14px -6px rgba(13,148,136,0.5);
     }
-    .body {
-      padding: 12px;
-      max-height: 460px;
-      overflow-y: auto;
-    }
+    .body { padding: 6px 11px 12px; max-height: 465px; overflow-y: auto; }
     .panel { display: none; }
     .panel.active { display: block; }
     .card {
-      background: #fff;
-      border: 1px solid rgba(15,23,42,0.08);
-      border-radius: 14px;
-      padding: 10px 12px;
-      margin-bottom: 10px;
+      background: var(--jr-card); border: 1px solid var(--jr-border);
+      border-radius: 20px; padding: 12px 13px; margin-bottom: 10px;
+      box-shadow: 0 6px 18px -14px rgba(15, 23, 42, 0.25);
     }
-    .card h3 { margin: 0 0 8px; font-size: 12.5px; color: #0f766e; }
+    .card h3 { margin: 0 0 8px; font-size: 12.5px; font-weight: 800; color: var(--jr-a1); }
     .btn {
-      border: none;
-      border-radius: 999px;
-      padding: 8px 12px;
-      font-weight: 700;
-      font-size: 11.5px;
-      cursor: pointer;
-      background: linear-gradient(135deg, #0d9488, #059669);
-      color: #fff;
+      border: none; border-radius: 999px; padding: 8px 13px; font-weight: 800; font-size: 11.5px;
+      cursor: pointer; background: linear-gradient(135deg, var(--jr-a1), var(--jr-a2)); color: #fff;
+      transition: transform 0.12s ease, filter 0.12s ease;
     }
-    .btn.sec { background: #e3eeea; color: #102027; }
-    .btn.coral { background: linear-gradient(135deg, #ff4f79, #ff7a59); color: #fff; }
-    .btn.sm { padding: 5px 9px; font-size: 10.5px; }
+    .btn:hover { filter: brightness(1.05); }
+    .btn.sec { background: var(--jr-card2); color: var(--jr-text); border: 1px solid var(--jr-border); }
+    .btn.coral { background: linear-gradient(135deg, #f43f5e, #fb7185); color: #fff; }
+    .btn.sm { padding: 6px 10px; font-size: 10.5px; }
     .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     input[type="text"], input[type="number"], input[type="time"], select {
-      width: 100%;
-      padding: 7px 9px;
-      border: 1px solid rgba(15,23,42,0.14);
-      border-radius: 9px;
-      font-size: 12px;
-      margin-bottom: 6px;
-      background: #fff;
+      width: 100%; padding: 8px 11px; border: 1px solid var(--jr-border);
+      border-radius: 13px; font-size: 12px; margin-bottom: 6px;
+      background: var(--jr-card2); color: var(--jr-text);
     }
     label.chk {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      font-size: 11.5px;
-      margin-bottom: 6px;
-      cursor: pointer;
+      display: flex; align-items: center; gap: 8px; font-size: 11.5px;
+      margin-bottom: 7px; cursor: pointer; font-weight: 600;
     }
-    .meter { height: 6px; background: #e3eeea; border-radius: 99px; overflow: hidden; margin: 4px 0 8px; }
-    .meter > div { height: 100%; background: #0d9488; width: 0%; }
+    .meter { height: 7px; background: var(--jr-card2); border-radius: 999px; overflow: hidden; margin: 5px 0 9px; }
+    .meter > div { height: 100%; background: linear-gradient(90deg, var(--jr-a1), var(--jr-a3)); width: 0%; border-radius: 999px; transition: width 0.3s ease; }
     .item {
-      border: 1px solid rgba(15,23,42,0.08);
-      border-radius: 10px;
-      padding: 8px 9px;
-      margin-bottom: 6px;
-      background: #f9fcfb;
+      border: 1px solid var(--jr-border); border-radius: 15px;
+      padding: 9px 11px; margin-bottom: 7px; background: var(--jr-card2);
     }
-    .muted { color: #526770; font-size: 11px; }
-    .toast { font-size: 11.5px; font-weight: 700; color: #047857; text-align: center; min-height: 16px; margin-top: 6px; }
+    .sync-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 8px;
+    }
+    .sync-chip {
+      border-radius: 13px; padding: 7px 9px; background: var(--jr-card2);
+      border: 1px solid var(--jr-border); font-size: 10.8px; font-weight: 700;
+    }
+    .sync-chip b { display: block; color: var(--jr-text); font-size: 12px; margin-top: 1px; }
+    .muted { color: var(--jr-muted); font-size: 11px; }
+    .toast { font-size: 11.5px; font-weight: 800; color: var(--jr-a1); text-align: center; min-height: 16px; margin-top: 4px; }
     .dial-opt {
-      display: flex;
-      gap: 8px;
-      align-items: flex-start;
-      padding: 8px;
-      border: 1.5px solid rgba(15,23,42,0.1);
-      border-radius: 11px;
-      margin-bottom: 6px;
-      cursor: pointer;
+      display: flex; gap: 9px; align-items: flex-start; padding: 10px 11px;
+      border: 1.5px solid var(--jr-border); border-radius: 16px;
+      margin-bottom: 7px; cursor: pointer; background: var(--jr-card2);
+      transition: all 0.14s ease;
     }
-    .dial-opt.sel { border-color: #0d9488; background: rgba(13,148,136,0.06); }
+    .dial-opt.sel {
+      border-color: var(--jr-a1); background: var(--jr-card);
+      box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.14);
+    }
+    .dial-opt input { margin-top: 2px; accent-color: var(--jr-a1); }
   </style>
 </head>
 <body>
   <div class="hdr">
-    <h1>🎯 Job Radar Copilot v10</h1>
+    <div class="hdr-brand">
+      <img src="icons/icon48.png" alt="Job Radar Mascot" />
+      <div>
+        <h1>Job Radar Copilot</h1>
+        <small>גרסה v10.1 • Anti-Bot</small>
+      </div>
+    </div>
     <span id="hdrSync" class="pill">⏳ טוען...</span>
   </div>
 
@@ -135,20 +145,26 @@
   </div>
 
   <div class="body">
-    <!-- TAB 1: ALERTS & STATUS -->
+    <!-- TAB 1: ALERTS & SYNC SUMMARY -->
     <section id="p-alerts" class="panel active">
       <div class="card">
-        <h3>📡 סנכרון ומד מכסות אנטי-בוט</h3>
-        <div id="syncInfo" class="muted" style="margin-bottom:6px">בודק חיבור...</div>
+        <h3>📡 סטטוס סנכרון מול Job Radar v14</h3>
+        <div id="syncInfo" class="muted" style="margin-bottom:8px">בודק חיבור...</div>
+        <div id="syncedFiltersGrid" class="sync-grid">
+          <div class="sync-chip">📍 מיקום ורדיוס<b id="syncCityVal">לוד • 45 ק"מ</b></div>
+          <div class="sync-chip">🚫 חוקי הסתרה<b id="syncHideVal">0 פעילים</b></div>
+          <div class="sync-chip">💬 בנק שאלות<b id="syncQaVal">34 כללים</b></div>
+          <div class="sync-chip">⭐ חיפושים שמורים<b id="syncPresetVal">0</b></div>
+        </div>
         <div class="muted" id="dailyCapTxt">הגשות מצב 3 היום: 0/10</div>
         <div class="meter"><div id="dailyCapBar"></div></div>
         <div class="row">
-          <button id="pollNowBtn" class="btn sm">🔄 בדוק משרות חדשות עכשיו</button>
-          <button id="openRadarBtn" class="btn sec sm">🌐 פתח Job Radar</button>
+          <button id="pollNowBtn" class="btn sm">🔄 בדוק משרות עכשיו</button>
+          <button id="openRadarBtn" class="btn sec sm">🌐 פתח מרכז בקרה</button>
         </div>
       </div>
       <div class="card">
-        <div class="row" style="justify-content:space-between;margin-bottom:6px">
+        <div class="row" style="justify-content:space-between;margin-bottom:7px">
           <h3 style="margin:0">🔔 משרות חדשות (לא נקראו)</h3>
           <button id="clearAlertsBtn" class="btn sec sm">נקה הכל</button>
         </div>
@@ -156,21 +172,25 @@
       </div>
     </section>
 
-    <!-- TAB 2: APPLY, DIAL, BATCH & CV CACHE -->
+    <!-- TAB 2: APPLY, 4-MODE DIAL, BATCH & CV CACHE -->
     <section id="p-apply" class="panel">
       <div class="card">
-        <h3>🎛️ בורר אוטומציה (Automation Dial)</h3>
+        <h3>🎛️ בורר מצבי עבודה (4 מצבים)</h3>
+        <label class="dial-opt" id="lblObserver">
+          <input type="radio" name="dial" value="observer" />
+          <div><b>מצב 0 — תצפית ושמירה בלבד (Observer)</b><div class="muted">לא ממלא אוטומטית; כפתור ממוזער לשמירה ותזכורת כפילויות.</div></div>
+        </label>
         <label class="dial-opt" id="lblCopilot">
           <input type="radio" name="dial" value="copilot" />
-          <div><b>מצב 1 — Copilot (ברירת מחדל, 0% סיכון)</b><div class="muted">ממלא הכל + קו"ח ועוצר לאישור Submit ידני שלך.</div></div>
+          <div><b>מצב 1 — עוזר חכם (Copilot, ברירת מחדל)</b><div class="muted">ממלא הכל + קו"ח ועוצר לאישור Submit ידני שלך.</div></div>
         </label>
         <label class="dial-opt" id="lblBatch">
           <input type="radio" name="dial" value="batch" />
-          <div><b>מצב 2 — Batch Runner (סבב מהיר)</b><div class="muted">פותח משרות מ-Job Radar אחת-אחת, ממלא ומעביר ל"הבא בתור".</div></div>
+          <div><b>מצב 2 — סבב מונחה (Batch Runner)</b><div class="muted">פותח משרות מ-Job Radar אחת-אחת, ממלא ומעביר ל"הבא בתור".</div></div>
         </label>
         <label class="dial-opt" id="lblSafeAuto">
           <input type="radio" name="dial" value="safe_auto" />
-          <div><b>מצב 3 — Safe Auto (Direct ATS בלבד)</b><div class="muted">רק Comeet/Greenhouse/Lever/Ashby • כבוי ב-LinkedIn • עוצר ב-CAPTCHA.</div></div>
+          <div><b>מצב 3 — אוטו-בטוח (Direct ATS בלבד)</b><div class="muted">רק Comeet/Greenhouse/Lever/Ashby • חסום ב-LinkedIn • עוצר ב-CAPTCHA.</div></div>
         </label>
       </div>
 
@@ -178,7 +198,7 @@
         <h3>🚀 תור הגשה פעיל + Job Clipper</h3>
         <div id="batchStatusTxt" class="muted" style="margin-bottom:8px">אין סבב פעיל כרגע.</div>
         <div class="row">
-          <button id="clipPageBtn" class="btn sm">📋 שמור דף נוכחי ל-Job Radar</button>
+          <button id="clipPageBtn" class="btn sm">📋 שמור דף נוכחי</button>
           <button id="batchResumeBtn" class="btn sec sm">▶ המשך</button>
           <button id="batchCancelBtn" class="btn coral sm">✕ עצור</button>
         </div>
@@ -186,13 +206,13 @@
 
       <div class="card">
         <h3>📄 מטמון קובצי קו"ח לצירוף אוטומטי (PDF)</h3>
-        <div class="muted" style="margin-bottom:6px">העלה כאן קובצי PDF מה-30 גרסאות שלך והתוסף יצרף את הקובץ המתאים אוטומטית לטפסי ATS!</div>
+        <div class="muted" style="margin-bottom:6px">העלה עד 30 גרסאות PDF והתוסף יצרף את הקובץ המתאים אוטומטית לטפסי ATS!</div>
         <input type="file" id="cvFileInput" accept="application/pdf,.pdf" multiple style="margin-bottom:8px;font-size:11px" />
         <div id="cvCacheList"></div>
       </div>
     </section>
 
-    <!-- TAB 3: BILINGUAL Q&A BANK -->
+    <!-- TAB 3: 34+ BILINGUAL Q&A BANK -->
     <section id="p-qa" class="panel">
       <div class="card">
         <h3>💬 הוסף כלל חדש לבנק השאלות</h3>
@@ -202,16 +222,16 @@
         <button id="addQaBtn" class="btn sm" style="width:100%">➕ הוסף לבנק השאלות</button>
       </div>
       <div class="card">
-        <h3>📚 כללים פעילים (<span id="qaCount">0</span>)</h3>
+        <h3>📚 כללים פעילים (<span id="qaCount">34</span>)</h3>
         <input type="text" id="qaSearch" placeholder="חפש כלל..." />
         <div id="qaList"></div>
       </div>
     </section>
 
-    <!-- TAB 4: SETTINGS & ANTI-BOT -->
+    <!-- TAB 4: SETTINGS & 6 ANTI-BOT LAYERS -->
     <section id="p-settings" class="panel">
       <div class="card">
-        <h3>🔔 הגדרות התראות</h3>
+        <h3>🔔 הגדרות התראות מסונכרנות</h3>
         <label class="chk"><input type="checkbox" id="cfgAlertsOn" /> הפעל התראות משרות חדשות ברקע</label>
         <label class="chk"><input type="checkbox" id="cfgDirectOnly" /> התרא רק על משרות Direct ATS</label>
         <div class="muted">ציון התאמה מינימלי (%):</div>
@@ -237,7 +257,7 @@
         <label class="chk"><input type="checkbox" id="cfgZeroYellow" /> חסום שליחה אוטומטית אם יש שדות צהובים לבדיקה</label>
         <div class="muted">מכסה יומית מקסימלית למצב 3 (1–20):</div>
         <input type="number" id="cfgDailyCap" min="1" max="20" value="10" />
-        <div class="muted" style="color:#be123c;font-weight:700;margin-bottom:8px">🔒 נעול קבוע: חסימת LinkedIn + עצירת CAPTCHA + דילוג Honeypot</div>
+        <div class="muted" style="color:#e11d48;font-weight:700;margin-bottom:8px">🔒 נעול קבוע: חסימת LinkedIn + עצירת CAPTCHA + דילוג Honeypot + הגנה על ת"ז ובדיקת רקע</div>
         <button id="saveCfgBtn" class="btn" style="width:100%">💾 שמור הגדרות</button>
       </div>
     </section>

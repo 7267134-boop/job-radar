@@ -79,6 +79,38 @@ window.MOOD_CATALOG = {
     ],
     "hero_badge_he": "🤝 מצב אנשים וחופשי · 100 תמונות קהילה וחופש",
     "hero_badge_en": "🤝 People & Free Spirit · 100 Human Scenes"
+  },
+  "mix": {
+    "id": "mix",
+    "emoji": "🎲",
+    "name_he": "מעורבב",
+    "name_en": "Mixed Vibes",
+    "tagline_he": "שילוב חי ומגוון מכל 500 תמונות האווירה — רענן ודינמי בכל כרטיס",
+    "tagline_en": "Dynamic mix across all 500 curated atmosphere scenes",
+    "swatches": [
+      "#0d9488",
+      "#8b5cf6",
+      "#ec4899",
+      "#f59e0b"
+    ],
+    "hero_badge_he": "🎲 מצב מעורבב · כל 500 תמונות האווירה יחד",
+    "hero_badge_en": "🎲 Mixed Vibes · All 500 Curated Scenes"
+  },
+  "company": {
+    "id": "company",
+    "emoji": "🏢",
+    "name_he": "תמונות חברות",
+    "name_en": "Company Brands",
+    "tagline_he": "תצוגת לוגו וזהות ויזואלית של החברות המגייסות בישראל + סמל המשקפת לחסויות",
+    "tagline_en": "Real company logos & brand banners + binoculars mascot for stealth roles",
+    "swatches": [
+      "#0f172a",
+      "#0d9488",
+      "#2563eb",
+      "#f8fafc"
+    ],
+    "hero_badge_he": "🏢 מצב תמונות חברות · מאגר לוגואים וזהות מעסיקים",
+    "hero_badge_en": "🏢 Company Brands · Israeli Hi-Tech Visual Directory"
   }
 };
 

@@ -1,4 +1,4 @@
-// Job Radar Copilot Pro v10.0 — MV3 Service Worker (Alerts, Batch Runner, Anti-Bot Rate Gate, CRM Sync)
+// Job Radar Copilot Pro v10.1 — MV3 Service Worker (Alerts, Batch Runner, Anti-Bot Rate Gate, CRM Sync)
 importScripts("qa_defaults.js");
 
 const S = globalThis.JR_SHARED_V10;
@@ -9,14 +9,55 @@ const STORAGE_KEYS = [
   "jr_auth_v10",
   "jr_applied_v10",
   "jr_hide_rules_v10",
+  "jr_search_presets_v10",
   "jr_seen_jobs_v10",
   "jr_unread_alerts_v10",
   "jr_batch_v10",
   "jr_rate_limit_v10",
   "jr_crm_outbox_v10",
   "jr_cv_cache_v10",
-  "jr_active_job_v10"
+  "jr_active_job_v10",
+  "jr_last_sync_v10"
 ];
+
+function mergeQaBank(existingList, incomingList) {
+  const byId = new Map();
+  // Always keep canonical 34 defaults as the base
+  for (const r of S.DEFAULT_QA_BANK) {
+    if (r && r.id) byId.set(r.id, r);
+  }
+  for (const list of [existingList, incomingList]) {
+    if (!Array.isArray(list)) continue;
+    for (const r of list) {
+      if (r && r.id) byId.set(r.id, r);
+    }
+  }
+  // Keep custom/learned rules near the top while respecting cap 120
+  return Array.from(byId.values()).slice(0, 120);
+}
+
+function matchesHideRuleExt(job, rule) {
+  if (!rule || !rule.value) return false;
+  const rt = String(rule.rule_type || "").toLowerCase();
+  const valLow = S.normalizeText(rule.value);
+  if (!valLow && rt !== "agency") return false;
+  const compNorm = S.normalizeCompany(job.company || "");
+  const titleNorm = S.normalizeText(job.title || "");
+  const descNorm = S.normalizeText(`${job.title || ""} ${job.company || ""} ${job.summary_he || ""} ${job.description || ""}`);
+  if (rt === "company") return compNorm.includes(S.normalizeCompany(rule.value));
+  if (rt === "keyword") return descNorm.includes(valLow);
+  if (rt === "agency") return /חברה חסויה|חברת השמה|מיקור חוץ|outsourcing|staffing|confidential|gotfriends|sqlink|nisha|ethosia|manpower|experis|cps jobs/i.test(`${job.company || ""} ${job.summary_he || ""}`);
+  if (rt === "job_fingerprint") {
+    const cleanU = S.cleanJobUrl(job.url || "").toLowerCase();
+    const parts = String(rule.value).split("||").map((p) => p.trim().toLowerCase());
+    if (parts.length >= 2 && parts[0] && parts[1]) {
+      const urlHit = parts[2] && cleanU && cleanU === S.cleanJobUrl(parts[2]).toLowerCase();
+      return urlHit || (compNorm.includes(S.normalizeCompany(parts[0])) && titleNorm.includes(S.normalizeText(parts[1])));
+    }
+    return (cleanU && cleanU === valLow) || (`${compNorm} ${titleNorm}`.includes(valLow));
+  }
+  return false;
+}
 
 // Ephemeral tab -> child frame IDs map (rebuilt automatically on frame ready)
 const tabSubframes = new Map();
@@ -31,8 +72,9 @@ function setStore(obj) {
 async function ensureDefaults() {
   const st = await getStore(["jr_qa_bank_v10", "jr_settings_v10", "jr_rate_limit_v10"]);
   const patch = {};
-  if (!Array.isArray(st.jr_qa_bank_v10) || !st.jr_qa_bank_v10.length) {
-    patch.jr_qa_bank_v10 = S.DEFAULT_QA_BANK;
+  const mergedQa = mergeQaBank(st.jr_qa_bank_v10, null);
+  if (!Array.isArray(st.jr_qa_bank_v10) || st.jr_qa_bank_v10.length < S.DEFAULT_QA_BANK.length) {
+    patch.jr_qa_bank_v10 = mergedQa;
   }
   if (!st.jr_settings_v10) {
     patch.jr_settings_v10 = { ...S.DEFAULT_SETTINGS };
@@ -97,8 +139,9 @@ async function updateBadge() {
 
 // Real-Time Job Alerts Polling (Cloudflare API ONLY — Zero Browser Scraping)
 async function pollJobsForAlerts(manual = false) {
-  const st = await getStore(["jr_settings_v10", "jr_auth_v10", "jr_seen_jobs_v10", "jr_unread_alerts_v10", "jr_applied_v10", "jr_hide_rules_v10"]);
+  const st = await getStore(["jr_profile_v98", "jr_settings_v10", "jr_auth_v10", "jr_seen_jobs_v10", "jr_unread_alerts_v10", "jr_applied_v10", "jr_hide_rules_v10"]);
   const cfg = { ...S.DEFAULT_SETTINGS, ...(st.jr_settings_v10 || {}) };
+  const prof = st.jr_profile_v98 || {};
   if (!manual && !cfg.alertsEnabled) return { ok: true, skipped: "disabled" };
 
   const auth = st.jr_auth_v10 || {};
@@ -136,7 +179,10 @@ async function pollJobsForAlerts(manual = false) {
   const appliedList = Array.isArray(st.jr_applied_v10) ? st.jr_applied_v10 : [];
   const appliedUrls = new Set(appliedList.map((a) => S.cleanJobUrl(a.url)));
   const hideRules = Array.isArray(st.jr_hide_rules_v10) ? st.jr_hide_rules_v10 : [];
-  const mutedCompanies = hideRules.filter((r) => r.rule_type === "company").map((r) => S.normalizeCompany(r.value));
+  const originInput = (cfg.userCoords && Number.isFinite(Number(cfg.userCoords.lat))) ? cfg.userCoords : (cfg.userCity || prof.city || "lod");
+  const prefDomains = Array.isArray(cfg.alertPreferredDomains) ? cfg.alertPreferredDomains.map((d) => String(d).toLowerCase()).filter(Boolean) : [];
+  const workModes = Array.isArray(cfg.alertWorkModes) ? cfg.alertWorkModes.map((w) => String(w).toLowerCase()).filter(Boolean) : [];
+  const levelsFilter = Array.isArray(cfg.alertLevels) ? cfg.alertLevels.map((l) => String(l).toLowerCase()).filter(Boolean) : [];
 
   const now = Date.now();
   const maxAgeMs = (Number(cfg.alertMaxAgeHours) || 24) * 3600000;
@@ -148,10 +194,37 @@ async function pollJobsForAlerts(manual = false) {
     const cleanU = S.cleanJobUrl(j.url || "");
     if (appliedUrls.has(cleanU)) { seenSet.add(jid); continue; }
 
-    const compNorm = S.normalizeCompany(j.company || "");
-    if (mutedCompanies.some((mc) => mc && compNorm.includes(mc))) { seenSet.add(jid); continue; }
+    if (hideRules.some((r) => matchesHideRuleExt(j, r))) { seenSet.add(jid); continue; }
 
     if (cfg.alertDirectOnly && !j.is_direct_ats) continue;
+
+    if (prefDomains.length) {
+      const cat = String(j.category || j.domain || "").toLowerCase();
+      if (cat && !prefDomains.some((d) => cat.includes(d))) continue;
+    }
+
+    const workRaw = `${j.work_mode || ""} ${j.location || ""} ${j.title || ""}`.toLowerCase();
+    const isRemote = /remote|מרחוק|מהבית/.test(workRaw);
+    const isHybrid = /hybrid|היבריד/.test(workRaw);
+    if (workModes.length) {
+      const modeHit = workModes.some((w) =>
+        (w === "remote" && isRemote) ||
+        (w === "hybrid" && isHybrid) ||
+        (w === "onsite" && !isRemote && !isHybrid)
+      );
+      if (!modeHit) continue;
+    }
+
+    if (levelsFilter.length) {
+      const lvlRaw = `${j.level || ""} ${j.title || ""}`.toLowerCase();
+      const lvlHit = levelsFilter.some((l) =>
+        (l === "student" && /student|סטודנט/.test(lvlRaw)) ||
+        (l === "intern" && /intern|מתמח|התמחות/.test(lvlRaw)) ||
+        (l === "no_exp" && /no exp|entry|ללא ניסיון|ללא נסיון|0\s*[-–]\s*1/.test(lvlRaw)) ||
+        (l === "junior" && /junior|ג'וניור|גוניור|0\s*[-–]\s*2|1\s*[-–]\s*2/.test(lvlRaw))
+      );
+      if (!lvlHit) continue;
+    }
 
     const ts = Date.parse(j.published_date || j.created_at || j.updated_at || "");
     if (!Number.isNaN(ts) && (now - ts) > maxAgeMs) continue;
@@ -159,9 +232,8 @@ async function pollJobsForAlerts(manual = false) {
     const score = Number(j.match_score ?? j.score ?? 80);
     if (score < (Number(cfg.alertMinScore) || 75)) continue;
 
-    const isRemote = /remote|מרחוק|מהבית/i.test(`${j.work_mode || ""} ${j.location || ""}`);
-    const distKm = S.distanceFromLodKm(j.location || "");
-    if (!isRemote && distKm !== null && distKm > (Number(cfg.alertMaxDistanceKm) || 45)) continue;
+    const distKm = S.distanceFromOriginKm(originInput, j.location || "");
+    if (!isRemote && distKm !== null && Number(cfg.alertMaxDistanceKm) > 0 && distKm > Number(cfg.alertMaxDistanceKm)) continue;
 
     seenSet.add(jid);
     freshMatches.push({
@@ -396,19 +468,29 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === "JR_SYNC_FROM_WEB") {
-    getStore(["jr_qa_bank_v10", "jr_settings_v10"]).then(async (cur) => {
-      const patch = { jr_profile_v98: msg.profile };
-      if (Array.isArray(msg.qa_bank) && msg.qa_bank.length) patch.jr_qa_bank_v10 = msg.qa_bank;
-      if (msg.settings) patch.jr_settings_v10 = { ...S.DEFAULT_SETTINGS, ...(cur.jr_settings_v10 || {}), ...msg.settings };
+    getStore(["jr_qa_bank_v10", "jr_settings_v10", "jr_hide_rules_v10"]).then(async (cur) => {
+      const syncedAt = Date.now();
+      const patch = {
+        jr_profile_v98: msg.profile,
+        jr_last_sync_v10: syncedAt
+      };
+      // MERGE custom rules with canonical 34 defaults so nothing is ever erased!
+      const mergedQa = mergeQaBank(cur.jr_qa_bank_v10, msg.qa_bank);
+      patch.jr_qa_bank_v10 = mergedQa;
+      if (msg.settings) {
+        patch.jr_settings_v10 = { ...S.DEFAULT_SETTINGS, ...(cur.jr_settings_v10 || {}), ...msg.settings };
+      }
       if (Array.isArray(msg.applied_jobs)) patch.jr_applied_v10 = msg.applied_jobs;
       if (Array.isArray(msg.hide_rules)) patch.jr_hide_rules_v10 = msg.hide_rules;
+      if (Array.isArray(msg.search_presets)) patch.jr_search_presets_v10 = msg.search_presets.slice(0, 40);
       if (msg.active_job) patch.jr_active_job_v10 = msg.active_job;
       if (msg.auth_token || msg.api_base) {
-        patch.jr_auth_v10 = { token: msg.auth_token || "", api_base: msg.api_base || S.DEFAULT_API_BASE, synced_at: Date.now() };
+        patch.jr_auth_v10 = { token: msg.auth_token || "", api_base: msg.api_base || S.DEFAULT_API_BASE, synced_at: syncedAt };
       }
       await setStore(patch);
       await scheduleAlarms();
-      sendResponse({ ok: true, qa_count: (patch.jr_qa_bank_v10 || cur.jr_qa_bank_v10 || S.DEFAULT_QA_BANK).length });
+      const hideCount = Array.isArray(patch.jr_hide_rules_v10) ? patch.jr_hide_rules_v10.length : (Array.isArray(cur.jr_hide_rules_v10) ? cur.jr_hide_rules_v10.length : 0);
+      sendResponse({ ok: true, version: "10.1.0", qa_count: mergedQa.length, hide_count: hideCount, synced_at: syncedAt });
     });
     return true;
   }

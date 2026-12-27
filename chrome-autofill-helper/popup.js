@@ -1,7 +1,25 @@
-// Job Radar Copilot Pro v10.0 — Popup Controller (Zero innerHTML XSS)
+// Job Radar Copilot Pro v10.1 — Popup Controller (Zero innerHTML XSS + Mood/Theme Sync)
 function initPopup() {
   const S = globalThis.JR_SHARED_V10;
   const toastEl = document.getElementById("toast");
+
+  const MOOD_PALETTES = {
+    calm: ["#0d9488", "#059669", "#0284c7"],
+    fun: ["#ec4899", "#f59e0b", "#06b6d4"],
+    art: ["#c2410c", "#d97706", "#1d4ed8"],
+    work: ["#1e3a8a", "#0f172a", "#0284c7"],
+    people: ["#b45309", "#0d9488", "#ea580c"],
+    mix: ["#8b5cf6", "#ec4899", "#0d9488"],
+    company: ["#0284c7", "#0d9488", "#1e3a8a"]
+  };
+
+  function applyPopupTheme(cfg) {
+    const pal = MOOD_PALETTES[cfg?.uiMood] || MOOD_PALETTES.calm;
+    document.documentElement.style.setProperty("--jr-a1", pal[0]);
+    document.documentElement.style.setProperty("--jr-a2", pal[1]);
+    document.documentElement.style.setProperty("--jr-a3", pal[2]);
+    document.documentElement.setAttribute("data-theme", cfg?.uiTheme === "dark" ? "dark" : "light");
+  }
 
   function toast(msg) {
     toastEl.textContent = msg;
@@ -126,19 +144,30 @@ function initPopup() {
   function loadAll() {
     chrome.storage.local.get([
       "jr_profile_v98", "jr_qa_bank_v10", "jr_settings_v10", "jr_unread_alerts_v10",
-      "jr_batch_v10", "jr_rate_limit_v10", "jr_cv_cache_v10", "jr_last_poll_v10"
+      "jr_batch_v10", "jr_rate_limit_v10", "jr_cv_cache_v10", "jr_last_poll_v10",
+      "jr_hide_rules_v10", "jr_search_presets_v10", "jr_last_sync_v10"
     ], (st) => {
       const prof = st.jr_profile_v98;
       const cfg = { ...S.DEFAULT_SETTINGS, ...(st.jr_settings_v10 || {}) };
+      applyPopupTheme(cfg);
       const rl = st.jr_rate_limit_v10 || { dailyTimestamps: [] };
       const now = Date.now();
       const todayUsed = (rl.dailyTimestamps || []).filter((t) => now - t < 86400000).length;
       const cap = Number(cfg.mode3DailyCap) || 10;
 
-      document.getElementById("hdrSync").textContent = prof?.full_name ? "🟢 מסונכרן" : "🟡 ממתין לסנכרון";
+      document.getElementById("hdrSync").textContent = prof?.full_name ? "🟢 מסונכרן" : "🟡 ממתין";
+      const lastSyncStr = st.jr_last_sync_v10 ? ` • סונכרן: ${new Date(st.jr_last_sync_v10).toLocaleTimeString("he-IL")}` : "";
       document.getElementById("syncInfo").textContent = prof?.full_name
-        ? `פרופיל פעיל: ${prof.full_name}${st.jr_last_poll_v10 ? ` • בדיקה אחרונה: ${new Date(st.jr_last_poll_v10).toLocaleTimeString("he-IL")}` : ""}`
-        : "פתח את אתר Job Radar ולחץ 'סנכרן הכל לתוסף הכרום'.";
+        ? `פרופיל: ${prof.full_name}${lastSyncStr}`
+        : "פתח את אתר Job Radar לסנכרון אוטומטי מהיר.";
+
+      const hideArr = Array.isArray(st.jr_hide_rules_v10) ? st.jr_hide_rules_v10 : [];
+      const presetArr = Array.isArray(st.jr_search_presets_v10) ? st.jr_search_presets_v10 : [];
+      const qaLen = Array.isArray(st.jr_qa_bank_v10) && st.jr_qa_bank_v10.length ? st.jr_qa_bank_v10.length : S.DEFAULT_QA_BANK.length;
+      document.getElementById("syncCityVal").textContent = `${cfg.userCity || prof?.city || "לוד"} • ${cfg.alertMaxDistanceKm || 45} ק"מ`;
+      document.getElementById("syncHideVal").textContent = `${hideArr.length} פעילים`;
+      document.getElementById("syncQaVal").textContent = `${qaLen} כללים`;
+      document.getElementById("syncPresetVal").textContent = String(presetArr.length);
 
       document.getElementById("dailyCapTxt").textContent = `הגשות מצב 3 היום: ${todayUsed}/${cap}`;
       document.getElementById("dailyCapBar").style.width = `${Math.min(100, Math.round((todayUsed / Math.max(1, cap)) * 100))}%`;
@@ -205,7 +234,7 @@ function initPopup() {
       if (val === "safe_auto") patch.mode3Enabled = true;
       chrome.runtime.sendMessage({ type: "JR_UPDATE_SETTINGS", settings: patch }, () => {
         loadAll();
-        const DIAL_HE = { copilot: "מצב 1 — עוזר חכם", batch: "מצב 2 — סבב מונחה", safe_auto: "מצב 3 — אוטו-בטוח (Direct ATS)" }; toast(`🎛️ עודכן ל-${DIAL_HE[val] || val}`);
+        const DIAL_HE = { observer: "מצב 0 — תצפית", copilot: "מצב 1 — עוזר חכם", batch: "מצב 2 — סבב מונחה", safe_auto: "מצב 3 — אוטו-בטוח (Direct ATS)" }; toast(`🎛️ עודכן ל-${DIAL_HE[val] || val}`);
       });
     });
   });

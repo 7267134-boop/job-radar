@@ -1,4 +1,4 @@
-// Job Radar Copilot Pro v10.0 — Closed Shadow DOM Floating HUD & Cross-Frame Orchestrator
+// Job Radar Copilot Pro v10.1 — Closed Shadow DOM Floating HUD & Cross-Frame Orchestrator
 (() => {
   const SHARED = globalThis.JR_SHARED_V10;
   const ENGINE = globalThis.JR_ENGINE_V10;
@@ -118,7 +118,8 @@
     .pill{display:none;align-items:center;gap:8px;height:44px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,0.96);backdrop-filter:blur(16px);border:1.5px solid rgba(13,148,136,0.34);box-shadow:0 14px 32px -10px rgba(15,45,42,0.24);cursor:pointer;font-size:12px;font-weight:700}
     .drawer{width:316px;max-height:78vh;overflow-y:auto;background:rgba(255,255,255,0.96);backdrop-filter:blur(18px);border:1.5px solid rgba(13,148,136,0.3);border-radius:22px;padding:13px 14px;box-shadow:0 18px 42px -12px rgba(15,45,42,0.25)}
     .hdr{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:9px;cursor:grab;user-select:none}
-    .brand{font-weight:800;font-size:13px;color:#0f766e}
+    .brand{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:13px;color:var(--jr-accent,#0f766e)}
+    .mascot{width:24px;height:24px;border-radius:8px;object-fit:cover;box-shadow:0 2px 6px rgba(15,23,42,0.16)}
     .chips{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
     .chip{font-size:10px;font-weight:700;padding:3px 7px;border-radius:999px;background:rgba(13,148,136,0.12);color:#0f766e}
     .chip.amber{background:rgba(245,158,11,0.15);color:#b45309}
@@ -153,9 +154,13 @@
   // Collapsed Pill
   const pill = document.createElement("div");
   pill.className = "pill";
+  const pillMascot = document.createElement("img");
+  pillMascot.className = "mascot";
+  pillMascot.src = chrome.runtime.getURL("icons/icon48.png");
+  pillMascot.alt = "";
   const pillText = document.createElement("span");
-  pillText.textContent = `🎯 Job Radar • ${ats.label} ▾`;
-  pill.append(pillText);
+  pillText.textContent = `Job Radar • ${ats.label} ▾`;
+  pill.append(pillMascot, pillText);
 
   // Expanded Drawer
   const drawer = document.createElement("div");
@@ -165,7 +170,13 @@
   hdr.className = "hdr";
   const brand = document.createElement("span");
   brand.className = "brand";
-  brand.textContent = "🎯 Job Radar v10";
+  const hdrMascot = document.createElement("img");
+  hdrMascot.className = "mascot";
+  hdrMascot.src = chrome.runtime.getURL("icons/icon48.png");
+  hdrMascot.alt = "";
+  const brandTxt = document.createElement("span");
+  brandTxt.textContent = "Job Radar v10.1";
+  brand.append(hdrMascot, brandTxt);
   const chips = document.createElement("div");
   chips.className = "chips";
   const atsBadge = document.createElement("span");
@@ -318,18 +329,35 @@
   }
   autoCancelBtn.addEventListener("click", () => cancelMode3Countdown("✋ שליחה אוטומטית בוטלה — תוכל לבדוק ולשלוח ידנית."));
 
+  const MOOD_ACCENTS = {
+    calm: "#0f766e", fun: "#ec4899", art: "#c2410c", work: "#1e3a8a", people: "#b45309", mix: "#8b5cf6", company: "#0284c7"
+  };
+
   function refreshHudUI() {
     const st = stateCache;
+    const accent = MOOD_ACCENTS[st.settings?.uiMood] || "#0f766e";
+    drawer.style.setProperty("--jr-accent", accent);
+    drawer.style.borderColor = accent + "55";
+    pill.style.borderColor = accent + "66";
     const dial = st.settings?.automationDial || "copilot";
-    if (dial === "safe_auto" && st.settings?.mode3Enabled && SHARED.MODE3_ALLOWED_ATS.includes(ats.id)) {
+    if (dial === "observer") {
+      dialBadge.textContent = "מצב 0 • תצפית";
+      dialBadge.className = "chip green";
+      fillBtn.textContent = "👁️ מצב תצפית (לחץ למילוי ידני)";
+      drawer.style.display = "none";
+      pill.style.display = "inline-flex";
+    } else if (dial === "safe_auto" && st.settings?.mode3Enabled && SHARED.MODE3_ALLOWED_ATS.includes(ats.id)) {
       dialBadge.textContent = "מצב 3 • Auto בטוח";
       dialBadge.className = "chip red";
+      fillBtn.textContent = "⚡ מלא טופס (Auto בטוח)";
     } else if (dial === "batch" || st.batch_meta) {
       dialBadge.textContent = "מצב 2 • Batch";
       dialBadge.className = "chip amber";
+      fillBtn.textContent = "⚡ מלא טופס (Batch)";
     } else {
       dialBadge.textContent = "מצב 1 • Copilot";
       dialBadge.className = "chip";
+      fillBtn.textContent = "⚡ מלא טופס (Copilot)";
     }
 
     const captcha = ENGINE.detectCaptchaWall();

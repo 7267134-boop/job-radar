@@ -4,47 +4,49 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Job Radar — משרות הייטק פתוחות ומעקב הגשות</title>
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" href="assets/logo_mascot.png" />
   <link rel="stylesheet" href="styles.css" />
   <script src="i18n.js"></script>
   <script src="scoring_engine.js"></script>
   <script src="local_vault.js"></script>
   <script src="mood_assets_manifest.js"></script>
 </head>
-<body class="mode-simple">
-<header>
+<body class="v14-unified">
+<header class="v14-header">
   <div class="brand" id="brandHomeBtn" role="button" tabindex="0" aria-label="Job Radar — חזרה לחיפוש משרות">
-    <div class="logo-mark" aria-hidden="true">🎯</div>
+    <div class="logo-mark mascot-mark" aria-hidden="true"><img src="assets/logo_mascot.png" alt="Job Radar" /></div>
     <div>
       <h1>Job Radar</h1>
-      <p data-i18n="brand_sub">משרות הייטק חיות • חיפוש נקי ומעקב הגשות</p>
+      <p data-i18n="brand_sub">משרות הייטק חיות • חיפוש נקי ומעקב</p>
     </div>
   </div>
 
-  <!-- Clean Mode Switcher -->
-  <div id="modeSwitchWrap" class="mode-switcher" role="group" aria-label="מעבר בין תצוגה נקייה לסינון מתקדם">
-    <button type="button" id="modeSimpleBtn" class="mode-btn active" data-mode="simple" aria-pressed="true" data-i18n="mode_simple">✨ תצוגה נקייה</button>
-    <button type="button" id="modeAdvancedBtn" class="mode-btn" data-mode="advanced" aria-pressed="false" data-i18n="mode_advanced">🎛️ סינון מתקדם</button>
-  </div>
-
-  <div class="pill-row">
-    <div id="langSwitchWrap" class="lang-switcher" role="group" aria-label="Language / שפה">
-      <button type="button" id="langHeBtn" class="lang-btn active" data-lang="he" aria-pressed="true">עברית</button>
+  <!-- Open-University-Inspired Rounded Control Hub -->
+  <div id="jrControlHub" class="jr-control-hub" role="toolbar" aria-label="מרכז שליטה מהיר">
+    <button type="button" id="themeBtn" class="hub-cell hub-theme-cell" title="החלף מצב בהיר/כהה" aria-label="החלף מצב בהיר או כהה">
+      <span id="themeIcon" class="hub-orb">🌙</span>
+    </button>
+    <div id="langSwitchWrap" class="hub-cell hub-lang-cell" role="group" aria-label="Language / שפה">
+      <button type="button" id="langHeBtn" class="lang-btn active" data-lang="he" aria-pressed="true">עב</button>
       <button type="button" id="langEnBtn" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
     </div>
-    <div class="mood-switcher-wrap" id="moodSwitcherWrap">
-      <button type="button" id="moodQuickBtn" class="btn sec sm mood-quick-btn" aria-haspopup="true" aria-expanded="false" title="שנה סגנון ואווירה">
+    <div class="mood-switcher-wrap hub-cell hub-mood-cell" id="moodSwitcherWrap">
+      <button type="button" id="moodQuickBtn" class="hub-mood-btn" aria-haspopup="true" aria-expanded="false" title="מצב אווירה">
         <span id="moodQuickEmoji">🌿</span>
         <span id="moodQuickLabel">רגוע ונקי</span>
         <span class="mood-caret" aria-hidden="true">▾</span>
       </button>
       <div id="moodPopover" class="mood-popover" role="menu" aria-label="בחירת סגנון אווירה" style="display:none"></div>
     </div>
-    <button id="themeBtn" class="btn sec sm icon-circle" title="החלף מצב בהיר/כהה" aria-label="החלף מצב בהיר או כהה">🌙</button>
-    <button type="button" id="profileBtn" class="profile-header-btn" aria-label="מרכז הבקרה">
+    <button type="button" id="profileBtn" class="hub-cell hub-cc-btn" aria-label="מרכז הבקרה">
       <span class="profile-avatar" aria-hidden="true">🎛️</span>
       <span id="profileBtnLabel" data-i18n="nav_profile">מרכז הבקרה</span>
       <span id="crmOverdueDot" class="overdue-dot" title="משרות ממתינות ל-Follow-Up">0</span>
     </button>
+  </div>
+
+  <div class="pill-row header-auth-row">
     <button type="button" id="openAuthBtn" class="btn" data-i18n="btn_open_auth">כניסה / הרשמה</button>
     <button type="button" id="logoutBtn" class="btn sec sm" style="display:none" data-i18n="logout">התנתק</button>
   </div>
@@ -56,194 +58,221 @@
     <div id="view-jobs" class="app-view active">
     <section id="tab-jobs" class="panel active" role="region" aria-label="חיפוש משרות">
 
-      <!-- Guest Welcome Banner (hidden once logged in) -->
-      <div id="guestBanner" class="guest-banner" role="region" aria-label="ברוך הבא">
+      <!-- Compact Guest Welcome Strip (clean, zero clutter) -->
+      <div id="guestBanner" class="guest-banner guest-compact" role="region" aria-label="ברוך הבא">
         <div class="guest-banner-copy">
-          <span class="guest-kicker" data-i18n="guest_kicker">👋 צפייה כאורח • ללא התחברות</span>
-          <h2 data-i18n="guest_title">כל משרות ההייטק הפתוחות במקום אחד — נקי ופשוט</h2>
-          <p data-i18n="guest_desc">אפשר לחפש, לסנן ולגשת ישירות לכל משרה כבר עכשיו. רוצה לשמור משרות, לעקוב אחרי הגשות ולהתאים קורות חיים?</p>
+          <h2 data-i18n="guest_title">משרות הייטק חיות — נקי, מהיר ומותאם אישית</h2>
         </div>
         <div class="guest-banner-actions">
-          <button type="button" id="guestAuthCta" class="btn green" data-i18n="guest_cta_auth">כניסה / הרשמה בחינם</button>
-          <button type="button" id="guestControlCenterBtn" class="btn sec" data-i18n="btn_open_control_center">🎛️ מרכז הבקרה ואווירה</button>
+          <button type="button" id="guestAuthCta" class="btn green sm" data-i18n="guest_cta_auth">כניסה / הרשמה</button>
+          <button type="button" id="guestControlCenterBtn" class="btn sec sm" data-i18n="btn_open_control_center">🎛️ מרכז הבקרה</button>
         </div>
       </div>
 
-            <!-- Dynamic Mood Atmosphere Hero Banner -->
+      <!-- Dynamic Mood Atmosphere Hero Banner (7 modes: calm, fun, art, work, people, mix, company) -->
       <div id="moodHeroBanner" class="mood-hero-banner" role="region" aria-label="אווירת הלוח">
         <img id="moodHeroImg" class="mood-hero-img" src="assets/moods/calm/hero.webp" alt="אווירת הלוח" />
         <div class="mood-hero-scrim"></div>
         <div class="mood-hero-content">
           <div class="mood-hero-top">
-            <span id="moodHeroBadge" class="mood-hero-badge">🌿 מצב רגוע ונקי · 100 תמונות אווירה מותאמות</span>
-            <button type="button" id="openMoodStudioBtn" class="mood-hero-studio-btn">🎨 פתח סטודיו אווירה</button>
+            <span id="moodHeroBadge" class="mood-hero-badge">🌿 רגוע ונקי</span>
+            <button type="button" id="openMoodStudioBtn" class="mood-hero-studio-btn">🎨 סטודיו אווירה</button>
           </div>
           <div class="mood-hero-bottom">
             <div>
-              <h2 id="moodHeroTitle" class="mood-hero-title">חיפוש עבודה באווירה שמתאימה בדיוק לך</h2>
-              <p id="moodHeroSub" class="mood-hero-sub">אווירה מינימליסטית, מרווחת ומרגיעה לחיפוש עבודה בלי לחץ</p>
+              <h2 id="moodHeroTitle" class="mood-hero-title">חיפוש באווירה שמתאימה לך</h2>
+              <p id="moodHeroSub" class="mood-hero-sub">רגוע, צבעוני, אמנותי, מעורבב או לוגואים של חברות</p>
             </div>
             <div id="moodHeroChips" class="mood-hero-chips" role="group" aria-label="בחירה מהירה של סגנון אווירה"></div>
           </div>
         </div>
       </div>
 
-      <!-- Calm, Clear Search & Explore Card -->
-      <div class="explore-card">
+      <!-- Supercharged Unified Search, Location Popover, Presets & Customizable Drawer -->
+      <div class="explore-card v14-explore">
         <div class="explore-head">
           <div>
             <h2 data-i18n="search_label">מצא את המשרה הבאה שלך</h2>
-            <p data-i18n="search_sub">חיפוש חופשי וסינון פשוט — כל המשרות הפתוחות ישירות מהמעסיקים.</p>
           </div>
           <div class="explore-metrics">
-            <div class="metric-chip"><b id="heroTotalCnt">0</b><span data-i18n="metric_active_jobs">משרות פעילות</span></div>
+            <div class="metric-chip"><b id="heroTotalCnt">0</b><span data-i18n="metric_active_jobs">משרות</span></div>
             <div class="metric-chip accent" id="heroTopWrap"><b id="heroTopCnt">0</b><span data-i18n="metric_top_match">התאמה 80%+</span></div>
           </div>
         </div>
 
-        <div class="search-row">
+        <div class="search-row v14-search-row">
           <input id="fSearch" class="search-main" data-i18n-ph="ph_search" placeholder="🔍 חפש תפקיד, חברה או טכנולוגיה..." aria-label="חיפוש משרות" />
-          <button type="button" id="v98GpsBtn" class="v98-gps-btn" data-i18n="gps_btn" title="זהה את העיר הקרובה אליך או בחר עיר">📍 המיקום שלי</button>
+
+          <!-- Inline Searchable Location + Radius Popover (Zero prompt()!) -->
+          <div class="loc-picker-wrap" id="locPickerWrap">
+            <button type="button" id="locTriggerBtn" class="loc-trigger-btn" aria-haspopup="true" aria-expanded="false">
+              <span id="locTriggerText">📍 תל אביב • הכל</span>
+              <span class="mood-caret" aria-hidden="true">▾</span>
+            </button>
+            <div id="locPopover" class="loc-popover" role="dialog" aria-label="מיקום ומרחק" style="display:none">
+              <div class="loc-pop-head">
+                <strong>📍 בחר מיקום ורדיוס נסיעה</strong>
+                <button type="button" id="locGpsAutoBtn" class="btn sm">📡 זהה GPS</button>
+              </div>
+              <input id="locCitySearch" type="search" placeholder="חפש עיר בישראל (לוד, ת&quot;א, חיפה, רעננה...)" aria-label="חיפוש עיר" />
+              <div id="locCityList" class="loc-city-list"></div>
+              <div class="loc-radius-section">
+                <div class="loc-radius-label">רדיוס מקסימלי:</div>
+                <div id="locRadiusChips" class="loc-radius-chips">
+                  <button type="button" class="multi-pill active" data-km="0">הכל</button>
+                  <button type="button" class="multi-pill" data-km="10">10 ק"מ</button>
+                  <button type="button" class="multi-pill" data-km="20">20 ק"מ</button>
+                  <button type="button" class="multi-pill" data-km="30">30 ק"מ</button>
+                  <button type="button" class="multi-pill" data-km="50">50 ק"מ</button>
+                  <button type="button" class="multi-pill" data-km="70">70 ק"מ</button>
+                  <button type="button" class="multi-pill" data-km="100">100 ק"מ</button>
+                </div>
+                <label class="toggle-chip" style="margin-top:8px"><input type="checkbox" id="locIncludeRemote" checked /> 🏠 כלול עבודה מרחוק (Remote)</label>
+              </div>
+            </div>
+          </div>
+
+          <button type="button" id="toggleFiltersDrawerBtn" class="btn sec filters-drawer-btn" aria-expanded="false" aria-controls="allFiltersDrawer">
+            🎛️ סינונים <span id="activeFilterCountBadge" class="filter-cnt-badge" style="display:none">0</span>
+          </button>
         </div>
 
+        <!-- Saved Search Presets Bar (Search X, Search Y, Default Star) -->
+        <div id="searchPresetsBar" class="search-presets-bar" aria-label="חיפושים שמורים">
+          <div id="searchPresetsList" class="presets-list"></div>
+          <div class="presets-actions">
+            <button type="button" id="savePresetQuickBtn" class="btn sec sm">➕ שמור חיפוש</button>
+            <button type="button" id="customizeSearchBtn" class="btn sec sm">🧩 התאם כרטיס וסרגל</button>
+          </div>
+        </div>
+
+        <!-- Quick Track Circles -->
         <div id="simpleTrackChips" class="hero-track-chips" role="group" aria-label="סינון מהיר לפי תחום">
           <button type="button" class="track-chip active" data-track-group="" data-i18n="chip_all">✨ הכל</button>
           <button type="button" class="track-chip" data-track-group="dev" data-i18n="chip_dev">💻 פיתוח תוכנה</button>
           <button type="button" class="track-chip" data-track-group="cyber" data-i18n="chip_cyber">🛡️ סייבר ואבטחת מידע</button>
           <button type="button" class="track-chip" data-track-group="qa" data-i18n="chip_qa">🧪 QA ואוטומציה</button>
-          <button type="button" class="track-chip" data-track-group="it" data-i18n="chip_it">☁️ IT ותמיכה</button>
-          <button type="button" class="track-chip global-chip" data-track-group="global_il" data-track="global_il" data-i18n="chip_global">🌍 חברות גלובליות</button>
+          <button type="button" class="track-chip" data-track-group="it" data-i18n="chip_it">☁️ IT וענן</button>
+          <button type="button" class="track-chip" data-track-group="data">📊 דאטה ו-AI</button>
+          <button type="button" class="track-chip global-chip" data-track-group="global_il" data-track="global_il" data-i18n="chip_global">🌍 גלובליות</button>
         </div>
 
-        <div class="filters">
-          <select id="fRadiusKm" aria-label="רדיוס מרחק">
-            <option value="0">📍 מרחק: הכל</option>
-            <option value="10">📍 עד 10 ק"מ</option>
-            <option value="20">📍 עד 20 ק"מ</option>
-            <option value="30">📍 עד 30 ק"מ</option>
-            <option value="50">📍 עד 50 ק"מ</option>
-            <option value="70">📍 עד 70 ק"מ</option>
-            <option value="100">📍 עד 100 ק"מ</option>
-          </select>
+        <!-- Pinned Multi-Select Levels & Work Mode Strip (user-customizable from Control Center!) -->
+        <div id="pinnedQuickRow" class="pinned-quick-row">
+          <div class="pinned-group" data-pin="levels">
+            <span class="pinned-lbl">רמות:</span>
+            <div id="pinnedLevelChips" class="multi-pill-row"></div>
+          </div>
+          <div class="pinned-group" data-pin="work_mode">
+            <span class="pinned-lbl">אופן עבודה:</span>
+            <div id="pinnedWorkChips" class="multi-pill-row"></div>
+          </div>
+        </div>
 
-          <select id="fDomain" aria-label="סינון לפי תחום"><option value="" data-i18n="opt_all_domains">כל התחומים</option></select>
+        <!-- Expandable Full Filter Drawer (EVERY filter in one spotless drawer) -->
+        <div id="allFiltersDrawer" class="filters-drawer" style="display:none">
+          <div class="drawer-grid">
+            <div class="drawer-section">
+              <div class="drawer-title">🎓 רמת ניסיון (בחירה מרובה)</div>
+              <div id="fLevelChips" class="multi-pill-row"></div>
+            </div>
+            <div class="drawer-section">
+              <div class="drawer-title">🏠 אופן עבודה (בחירה מרובה)</div>
+              <div id="fWorkChips" class="multi-pill-row"></div>
+            </div>
+            <div class="drawer-section">
+              <div class="drawer-title">🗺️ אזורים בארץ (בחירה מרובה)</div>
+              <div id="fRegionChips" class="multi-pill-row"></div>
+            </div>
+          </div>
 
-          <select id="fWorkMode" aria-label="סינון לפי אופן עבודה">
-            <option value="" data-i18n="opt_all_work">🏠 כל אופני העבודה</option>
-            <option value="Remote" data-i18n="opt_remote">מהבית (Remote)</option>
-            <option value="Hybrid" data-i18n="opt_hybrid">היברידי (Hybrid)</option>
-            <option value="On-site" data-i18n="opt_onsite">מהמשרד (On-site)</option>
-          </select>
+          <div class="filters drawer-selects">
+            <select id="fDomain" aria-label="סינון לפי תחום"><option value="" data-i18n="opt_all_domains">כל התחומים</option></select>
+            <select id="fSort" aria-label="מיון משרות">
+              <option value="recent">🕒 עדכניות (חדש לישן)</option>
+              <option value="score">🔥 ציון התאמה (גבוה לנמוך)</option>
+              <option value="distance">📍 מרחק (קרוב ביותר)</option>
+              <option value="quality">🛡️ אמינות משרה</option>
+            </select>
+            <select id="fMinScore" aria-label="ציון התאמה מינימלי">
+              <option value="0">כל הציונים</option>
+              <option value="85">85%+ (מושלמת)</option>
+              <option value="80">80%+ (מצוינת)</option>
+              <option value="65">65%+ (טובה)</option>
+              <option value="50">50%+ (בינונית+)</option>
+            </select>
+            <select id="fMaxAge" aria-label="תאריך פרסום">
+              <option value="0">📅 כל התאריכים</option>
+              <option value="1">🆕 24 שעות אחרונות</option>
+              <option value="3">🔥 עד 3 ימים</option>
+              <option value="7">✅ עד 7 ימים</option>
+              <option value="14">📆 עד 14 ימים</option>
+              <option value="30">🗓️ עד 30 ימים</option>
+            </select>
+            <select id="fScope" aria-label="היקף משרה">
+              <option value="">⏱️ כל ההיקפים</option>
+              <option value="part_student">🎓 חלקית / סטודנט</option>
+              <option value="shifts">🌙 משמרות</option>
+              <option value="full">💼 משרה מלאה</option>
+            </select>
+            <select id="fLang" aria-label="שפת המודעה">
+              <option value="">🌐 כל השפות</option>
+              <option value="he">עברית (HE)</option>
+              <option value="en">אנגלית (EN)</option>
+            </select>
+            <select id="fStage" aria-label="שלב במעקב">
+              <option value="todo">חדשות + שמורות</option>
+              <option value="all">הכול (ללא מוסתרות)</option>
+              <option value="saved">שמורות בלבד</option>
+              <option value="applied">הגשתי / בתהליך</option>
+              <option value="starred">מועדפים ★</option>
+              <option value="hidden">מוסתרות</option>
+            </select>
+            <select id="fSource" aria-label="סינון לפי מקור"><option value="">כל המקורות</option></select>
+            <select id="fCompany" aria-label="סינון לפי חברה"><option value="">🏢 כל החברות</option></select>
+            <!-- Legacy hidden state mirrors for clean backward compatibility -->
+            <select id="fRadiusKm" style="display:none" aria-hidden="true">
+              <option value="0">0</option><option value="10">10</option><option value="20">20</option>
+              <option value="30">30</option><option value="50">50</option><option value="70">70</option><option value="100">100</option>
+            </select>
+            <select id="fRadiusCity" style="display:none" aria-hidden="true"><option value="תל אביב">תל אביב</option></select>
+            <select id="fLocation" style="display:none" aria-hidden="true"><option value="">all</option></select>
+            <select id="fWorkMode" style="display:none" aria-hidden="true"><option value="">all</option></select>
+            <select id="fLevel" style="display:none" aria-hidden="true"><option value="">all</option></select>
+          </div>
 
-          <!-- ADVANCED-ONLY FILTERS -->
-          <select id="fSort" class="adv-only" aria-label="מיון משרות">
-            <option value="recent">🕒 עדכניות (חדש לישן)</option>
-            <option value="score">🔥 ציון התאמה (גבוה לנמוך)</option>
-            <option value="quality">🛡️ אמינות משרה (גבוה לנמוך)</option>
-          </select>
-          <select id="fMinScore" class="adv-only" aria-label="ציון התאמה מינימלי">
-            <option value="0">כל הציונים</option>
-            <option value="80">80%+ (מצוינת)</option>
-            <option value="65">65%+ (טובה)</option>
-            <option value="50">50%+ (בינונית+)</option>
-          </select>
-          <select id="fLevel" class="adv-only" aria-label="סינון לפי רמה">
-            <option value="">כל הרמות</option>
-            <option value="Student">סטודנט</option>
-            <option value="Junior">ג'וניור (0-1)</option>
-          </select>
-          <select id="fStage" class="adv-only" aria-label="סינון לפי שלב">
-            <option value="todo">חדשות + שמורות</option>
-            <option value="all">הכול (ללא מוסתרות)</option>
-            <option value="saved">שמורות בלבד</option>
-            <option value="applied">הגשתי / בתהליך</option>
-            <option value="starred">מועדפים ★</option>
-            <option value="hidden">מוסתרות</option>
-          </select>
-          <select id="fLocation" class="adv-only" aria-label="סינון לפי אזור">
-            <option value="">🗺️ כל האזורים</option>
-            <option value="center">מרכז ותל אביב</option>
-            <option value="shfela">שפלה, לוד ורחובות</option>
-            <option value="sharon">שרון והרצליה</option>
-            <option value="jerusalem">ירושלים</option>
-            <option value="north">צפון וחיפה</option>
-            <option value="south">דרום ובאר שבע</option>
-            <option value="remote">מרחוק (Remote)</option>
-          </select>
-          <select id="fRadiusCity" class="adv-only" aria-label="עיר מוצא">
-            <option value="תל אביב">📍 מוצא: תל אביב</option>
-            <option value="לוד">📍 מוצא: לוד</option>
-            <option value="רחובות">📍 מוצא: רחובות</option>
-            <option value="ראשון לציון">📍 מוצא: ראשון לציון</option>
-            <option value="פתח תקווה">📍 מוצא: פתח תקווה</option>
-            <option value="הרצליה">📍 מוצא: הרצליה</option>
-            <option value="ירושלים">📍 מוצא: ירושלים</option>
-            <option value="חיפה">📍 מוצא: חיפה</option>
-            <option value="באר שבע">📍 מוצא: באר שבע</option>
-          </select>
-          <select id="fScope" class="adv-only" aria-label="סינון לפי היקף משרה">
-            <option value="">⏱️ כל ההיקפים</option>
-            <option value="part_student">🎓 חלקית / סטודנט</option>
-            <option value="shifts">🌙 משמרות</option>
-            <option value="full">💼 משרה מלאה</option>
-          </select>
-          <select id="fSource" class="adv-only" aria-label="סינון לפי מקור"><option value="">כל המקורות</option></select>
-          <select id="fCompany" class="adv-only" aria-label="סינון לפי חברה"><option value="">🏢 כל החברות</option></select>
-          <select id="fMaxAge" class="adv-only" aria-label="סינון לפי גיל משרה">
-            <option value="0">📅 כל התאריכים</option>
-            <option value="1">🆕 24 שעות אחרונות</option>
-            <option value="3">🔥 עד 3 ימים</option>
-            <option value="7">✅ עד 7 ימים</option>
-            <option value="14">📆 עד 14 ימים</option>
-          </select>
-          <select id="fLang" class="adv-only" aria-label="סינון לפי שפת המודעה">
-            <option value="">🌐 כל השפות</option>
-            <option value="en">אנגלית (EN)</option>
-            <option value="he">עברית (HE)</option>
-          </select>
+          <div class="toggle-group drawer-toggles">
+            <label class="toggle-chip"><input type="checkbox" id="tDirectOnly" /> 🏢 קישור ישיר לחברה</label>
+            <label class="toggle-chip"><input type="checkbox" id="tGlobalIl" /> 🌍 חברות גלובליות</label>
+            <label class="toggle-chip"><input type="checkbox" id="tHideAgency" /> 🚫 הסתר השמה</label>
+            <label class="toggle-chip"><input type="checkbox" id="tHideGhosts" /> 👻 הסתר ישנות/חשודות</label>
+            <label class="toggle-chip"><input type="checkbox" id="tSearchFullText" checked /> 🔎 חפש גם בתיאור</label>
+            <label class="toggle-chip"><input type="checkbox" id="tNoGpaGate" /> 🎓 ללא סף ציונים</label>
+          </div>
+
+          <div id="jobsBatchBar" class="drawer-ext-bar">
+            <span id="extBadge" class="pill">⚪ תוסף כרום לא מחובר</span>
+            <button id="startBatchBtn" class="btn green sm" type="button">🚀 סבב הגשה בתוסף (Batch)</button>
+          </div>
         </div>
 
         <div class="results-bar">
           <div class="results-bar-left">
             <span id="simpleResultCount" class="result-counter">מציג 0 משרות פתוחות</span>
-            <button id="resetFiltersSimpleBtn" class="btn sec sm" style="display:none" data-i18n="reset_filters">↺ נקה סינון</button>
+            <button id="resetFiltersBtn" class="btn sec sm" style="display:none" data-i18n="reset_filters">↺ נקה סינון</button>
+            <button id="resetFiltersSimpleBtn" style="display:none" aria-hidden="true"></button>
           </div>
-          <button type="button" class="mode-upsell-link simple-only" onclick="setUiMode('advanced')" data-i18n="upsell_adv">צריך עוד אפשרויות סינון? עבור לסינון מתקדם ←</button>
+          <div id="stagePills" class="stage-pills compact-stage-pills" role="group" aria-label="סינון לפי שלב"></div>
         </div>
       </div>
 
-      <!-- ADVANCED MODE STATS & QUICK TOGGLES (Clean, no kbd/dev noise) -->
-      <div class="stats adv-only">
-        <div class="stat"><div class="stat-ico">🎯</div><div><b id="stTotal" style="color:var(--accent-text)">0</b><span>משרות פעילות</span></div></div>
-        <div class="stat"><div class="stat-ico">✨</div><div><b id="stTopMatch" style="color:var(--green-text)">0</b><span>התאמה 80%+</span></div></div>
-        <div class="stat"><div class="stat-ico">🏢</div><div><b id="stDirectAts" style="color:var(--cyan)">0</b><span>קישור ישיר לחברה</span></div></div>
-        <div class="stat"><div class="stat-ico">⏰</div><div><b id="stFollowUps" style="color:var(--red-text)">0</b><span>תזכורות להיום</span></div></div>
-        <div class="stat"><div class="stat-ico">🚀</div><div><b id="stApplied" style="color:var(--amber-text)">0</b><span>הגשות במעקב</span></div></div>
-      </div>
-
-      <div id="stagePills" class="stage-pills adv-only" role="group" aria-label="סינון לפי שלב"></div>
-
-      <div class="quick-toggles adv-only">
-        <div class="toggle-group">
-          <label class="toggle-chip"><input type="checkbox" id="tDirectOnly" /> 🏢 קישור ישיר לחברה</label>
-          <label class="toggle-chip"><input type="checkbox" id="tGlobalIl" /> 🌍 חברות גלובליות</label>
-          <label class="toggle-chip"><input type="checkbox" id="tHideAgency" /> 🚫 הסתר השמה</label>
-          <label class="toggle-chip"><input type="checkbox" id="tHideGhosts" /> 👻 הסתר ישנות/חשודות</label>
-          <label class="toggle-chip"><input type="checkbox" id="tSearchFullText" checked /> 🔎 חפש גם בתיאור</label>
-          <label class="toggle-chip"><input type="checkbox" id="tNoGpaGate" /> 🎓 ללא סף ציונים</label>
-          <button id="resetFiltersBtn" class="btn sec sm" style="display:none" data-i18n="reset_filters">↺ נקה סינון</button>
-        </div>
+      <!-- Compact Live Metrics Hidden Anchors (updated safely by JS) -->
+      <div style="display:none" aria-hidden="true">
+        <b id="stTotal">0</b><b id="stTopMatch">0</b><b id="stDirectAts">0</b><b id="stFollowUps">0</b><b id="stApplied">0</b>
       </div>
 
       <div id="postApplyBanner" class="post-apply-banner" style="display:none" role="region" aria-label="אישור הגשת מועמדות"></div>
-      <div id="activeRulesBar" class="adv-only" style="margin-bottom:14px;display:none"></div>
-
-      <div class="adv-only">
-        <div id="jobsBatchBar" class="box" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;margin-bottom:12px">
-          <span id="extBadge" class="pill">⚪ תוסף כרום לא מחובר</span>
-          <button id="startBatchBtn" class="btn green sm" type="button">🚀 הפעל סבב הגשה מונחה (Batch)</button>
-        </div>
-      </div>
+      <div id="activeRulesBar" style="margin-bottom:14px;display:none"></div>
 
       <div id="jobsGrid" class="jobs-grid"></div>
     </section>
@@ -256,9 +285,9 @@
           <div class="cc-hero-title-group">
             <button type="button" id="backToJobsBtn" class="btn btn-cancel sm" data-i18n="back_to_jobs">← חזרה ללוח המשרות</button>
             <div>
-              <span class="cc-kicker">🎛️ CONTROL CENTER · v13.0</span>
+              <span class="cc-kicker">🎛️ CONTROL CENTER · v14.0</span>
               <h2 class="cc-title" data-i18n="profile_hub_title">מרכז הבקרה והפרופיל</h2>
-              <p class="cc-sub" data-i18n="profile_hub_sub">שליטה מלאה בסגנון האווירה, מודעות שחסמת מכל המקורות, מעקב הגשות, קורות חיים ופרטים אישיים.</p>
+              <p class="cc-sub" data-i18n="profile_hub_sub">עיצוב הכרטיס והחיפוש, מצבי אווירה, חסימות, מעקב הגשות, קו"ח והגדרות תוסף.</p>
             </div>
           </div>
           <div class="cc-active-mood-pill" id="ccActiveMoodPill">
@@ -291,14 +320,56 @@
 
         <div class="profile-subtabs cc-tabs" role="tablist" aria-label="לשוניות מרכז הבקרה">
           <button type="button" class="ptab active" data-ptab="crm" role="tab" aria-selected="true" aria-controls="tab-crm"><span data-i18n="ptab_crm">📋 המעקב שלי</span> <span class="ptab-badge" id="crmCountTab">0</span></button>
-          <button type="button" class="ptab" data-ptab="mood" role="tab" aria-selected="false" aria-controls="tab-mood"><span>🎨 אווירה ומצב רוח</span> <span class="ptab-badge">500</span></button>
+          <button type="button" class="ptab" data-ptab="mood" role="tab" aria-selected="false" aria-controls="tab-mood"><span>🎨 אווירה</span> <span class="ptab-badge">7</span></button>
+          <button type="button" class="ptab" data-ptab="customize" role="tab" aria-selected="false" aria-controls="tab-customize"><span>🧩 חיפוש וכרטיס</span></button>
           <button type="button" class="ptab" data-ptab="hidden" role="tab" aria-selected="false" aria-controls="tab-hidden"><span>🚫 מוסתרות וחוקים</span> <span class="ptab-badge" id="hiddenCountTab">0</span></button>
           <button type="button" class="ptab" data-ptab="cvs" role="tab" aria-selected="false" aria-controls="tab-cvs"><span data-i18n="ptab_cvs">📄 קורות החיים שלי</span> <span class="ptab-badge" id="cvsCountTab">0</span></button>
-          <button type="button" class="ptab" data-ptab="profile" role="tab" aria-selected="false" aria-controls="tab-profile" data-i18n="ptab_details">⚡ פרטים אישיים ותוסף</button>
-          <button type="button" class="ptab adv-only" data-ptab="analytics" role="tab" aria-selected="false" aria-controls="tab-analytics" data-i18n="ptab_analytics">📊 סטטיסטיקת קו"ח</button>
-          <button type="button" class="ptab adv-only" data-ptab="ai" role="tab" aria-selected="false" aria-controls="tab-ai" data-i18n="ptab_ai">🧠 פרופיל AI</button>
+          <button type="button" class="ptab" data-ptab="profile" role="tab" aria-selected="false" aria-controls="tab-profile" data-i18n="ptab_details">⚡ פרטים ותוסף</button>
+          <button type="button" class="ptab" data-ptab="analytics" role="tab" aria-selected="false" aria-controls="tab-analytics" data-i18n="ptab_analytics">📊 סטטיסטיקת קו"ח</button>
+          <button type="button" class="ptab" data-ptab="ai" role="tab" aria-selected="false" aria-controls="tab-ai" data-i18n="ptab_ai">🧠 פרופיל AI</button>
         </div>
       </div>
+
+      <!-- CONTROL CENTER SUB-TAB: LIVE CARD BUILDER, PINNED FILTERS & SEARCH PRESETS -->
+      <section id="tab-customize" class="profile-panel" role="tabpanel">
+        <div class="box cc-section-card">
+          <div class="cc-section-head">
+            <div>
+              <h2 style="margin:0 0 4px">🧩 בונה כרטיסיות חי (דגם משרה)</h2>
+              <p style="margin:0;font-size:13px;color:var(--muted)">בחר בדיוק אילו רכיבים יופיעו בכל כרטיס משרה בלוח — כל שינוי משתקף מיד בכרטיסיית הדגם ובכל המשרות.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn sec sm" id="cardPresetMinBtn">🪶 מינימלי</button>
+              <button type="button" class="btn sec sm" id="cardPresetBalBtn">⚖️ מאוזן</button>
+              <button type="button" class="btn sec sm" id="cardPresetFullBtn">🔬 מפורט מלא</button>
+            </div>
+          </div>
+          <div class="card-builder-grid">
+            <div id="cardTogglesList" class="card-toggles-list"></div>
+            <div class="card-preview-sticky">
+              <div class="preview-badge-lbl">👁️ תצוגה מקדימה חיה</div>
+              <div id="sampleCardPreview"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="box cc-section-card">
+          <h3 style="margin:0 0 6px">📌 מסננים קבועים בסרגל החיפוש הראשי</h3>
+          <p style="margin:0 0 12px;font-size:13px;color:var(--muted)">המסננים שתסמן יוצגו תמיד למעלה; השאר תמיד זמינים בתוך כפתור "🎛️ סינונים".</p>
+          <div id="pinFiltersChecklist" class="pin-filters-grid"></div>
+        </div>
+
+        <div class="box cc-section-card">
+          <div class="cc-section-head">
+            <div>
+              <h3 style="margin:0 0 4px">⭐ חיפושים שמורים וברירת מחדל</h3>
+              <p style="margin:0;font-size:13px;color:var(--muted)">שמור שילובי חיפוש (למשל "סטודנט סייבר מרכז", "ג'וניור מהבית") ובחר איזה חיפוש ייטען כברירת מחדל.</p>
+            </div>
+            <button type="button" class="btn btn-save sm" id="ccSavePresetBtn">➕ שמור את הסינון הנוכחי</button>
+          </div>
+          <div id="ccPresetsManager" class="cc-hidden-list"></div>
+        </div>
+      </section>
 
       <!-- CONTROL CENTER SUB-TAB: MOOD & ATMOSPHERE STUDIO -->
       <section id="tab-mood" class="profile-panel" role="tabpanel">
@@ -354,17 +425,26 @@
         </div>
       </section>
 
-    <!-- PROFILE SUB-TAB: APPLICATION CRM KANBAN -->
+    <!-- PROFILE SUB-TAB: GRAPHICAL CRM TRACKER (GRAPH / TABLE / KANBAN) -->
     <section id="tab-crm" class="profile-panel active" role="tabpanel">
       <div class="box" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
         <div>
           <h2 style="margin:0 0 4px" data-i18n="crm_title">📋 המעקב שלי</h2>
-          <p style="margin:0;font-size:13.5px;color:var(--muted)" data-i18n="crm_desc">כל המשרות ששמרת או הגשת אליהן — כולל תזכורת מעקב אחרי 7 ימים.</p>
+          <p style="margin:0;font-size:13px;color:var(--muted)" data-i18n="crm_desc">התפלגות ויזואלית, משפך המרה וטבלה מסודרת של כל המשרות שלך.</p>
         </div>
-        <button id="exportCsvBtn" class="btn sec" data-i18n="export_csv">⬇️ ייצוא ל-CSV</button>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <div class="crm-view-switch" role="group" aria-label="תצוגת מעקב">
+            <button type="button" class="crm-vbtn active" data-crm-view="graphic">📊 גרף</button>
+            <button type="button" class="crm-vbtn" data-crm-view="table">📋 טבלה</button>
+            <button type="button" class="crm-vbtn" data-crm-view="kanban">🗂️ קנבן</button>
+          </div>
+          <button id="exportCsvBtn" class="btn sec sm" data-i18n="export_csv">⬇️ CSV</button>
+        </div>
       </div>
       <div id="crmAlertsBox"></div>
-      <div id="kanbanBoard" class="kanban-wrap"></div>
+      <div id="crmGraphicWrap" class="crm-view-pane active"></div>
+      <div id="crmTableWrap" class="crm-view-pane"></div>
+      <div id="kanbanBoard" class="kanban-wrap crm-view-pane"></div>
     </section>
 
     <!-- PROFILE SUB-TAB: CV CONVERSION STATS (ADVANCED) -->
@@ -496,7 +576,7 @@
       </div>
 
       <div id="extProfileCard" class="box">
-        <h2 style="margin-top:0">🎓 פרופיל מורחב לשאלות סינון אוטומטיות (Copilot v10.0.1)</h2>
+        <h2 style="margin-top:0">🎓 פרופיל מורחב לשאלות סינון אוטומטיות (Copilot v10.1)</h2>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px">
           <input id="pDegree" placeholder="תואר ותחום (B.Sc. Computer Science)" aria-label="תואר" />
           <input id="pGpa" type="number" step="0.1" min="0" max="100" placeholder="ממוצע ציונים (GPA, אופציונלי)" aria-label="ממוצע ציונים" />
@@ -538,8 +618,9 @@
       </div>
 
       <div id="copilotSettingsCard" class="box">
-        <h2 style="margin-top:0">🛡️ בורר אוטומציה, אנטי-בוט והתראות (Copilot v10.0.1)</h2>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:10px">
+        <h2 style="margin-top:0">🛡️ בורר אוטומציה, אנטי-בוט והתראות (Copilot v10.1)</h2>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:10px">
+          <label class="step-item" style="cursor:pointer"><input id="dialObserver" type="radio" name="automationDial" value="observer" /><div><b>מצב 0 — תצפית (Observer)</b><div style="font-size:11.5px;color:var(--muted)">כפתור ממוזער לשמירה וזיהוי כפילויות ללא מילוי אוטומטי.</div></div></label>
           <label class="step-item" style="cursor:pointer"><input id="dialCopilot" type="radio" name="automationDial" value="copilot" checked /><div><b>מצב 1 — Copilot (ברירת מחדל)</b><div style="font-size:11.5px;color:var(--muted)">מילוי מלא + קו"ח, אישור Submit ידני (0% סיכון).</div></div></label>
           <label class="step-item" style="cursor:pointer"><input id="dialBatch" type="radio" name="automationDial" value="batch" /><div><b>מצב 2 — Batch Runner</b><div style="font-size:11.5px;color:var(--muted)">סבב מהיר משרה-אחר-משרה עם "הבא בתור".</div></div></label>
           <label class="step-item" style="cursor:pointer"><input id="dialSafeAuto" type="radio" name="automationDial" value="safe_auto" /><div><b>מצב 3 — Safe Auto (Direct ATS)</b><div style="font-size:11.5px;color:var(--muted)">רק Comeet/Greenhouse/Lever/Ashby • כבוי ב-LinkedIn.</div></div></label>
@@ -565,7 +646,7 @@
   <div class="modal auth-modal-card">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
       <div style="display:flex;align-items:center;gap:10px">
-        <div class="logo-mark sm-logo" aria-hidden="true">🎯</div>
+        <div class="logo-mark sm-logo mascot-mark" aria-hidden="true"><img src="assets/logo_mascot.png" alt="Job Radar" /></div>
         <h3 id="authModalTitle" style="margin:0;font-size:18px">Job Radar</h3>
       </div>
       <button type="button" class="btn sec sm icon-circle" onclick="closeModal('authModal')" aria-label="סגור">✕</button>

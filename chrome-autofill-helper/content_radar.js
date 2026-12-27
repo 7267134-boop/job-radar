@@ -1,4 +1,4 @@
-// Job Radar Copilot Pro v10.0 — Strict Origin-Verified Bi-Directional Bridge (Zero PII Leak)
+// Job Radar Copilot Pro v10.1 — Strict Origin-Verified Bi-Directional Bridge (Zero PII Leak)
 (() => {
   const ALLOWED_ORIGIN_RE = /^(https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.(workers|pages)\.dev|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/i;
   if (!ALLOWED_ORIGIN_RE.test(window.location.origin)) return;
@@ -11,8 +11,8 @@
   function announceReady() {
     postToPage({
       type: "JOB_RADAR_EXT_READY",
-      version: "10.0.1",
-      caps: ["autofill", "qa_bank", "cv_attach", "alerts", "batch", "crm_sync", "clipper", "antibot_v10"]
+      version: "10.1.0",
+      caps: ["autofill", "qa_bank_34", "cv_attach", "alerts", "batch", "observer", "crm_sync", "clipper", "mood_sync", "preset_sync", "antibot_v10"]
     });
   }
   announceReady();
@@ -60,6 +60,7 @@
         settings: msg.settings && typeof msg.settings === "object" ? msg.settings : null,
         applied_jobs: Array.isArray(msg.applied_jobs) ? msg.applied_jobs.slice(0, 1000) : null,
         hide_rules: Array.isArray(msg.hide_rules) ? msg.hide_rules.slice(0, 300) : null,
+        search_presets: Array.isArray(msg.search_presets) ? msg.search_presets.slice(0, 40) : null,
         auth_token: typeof msg.auth_token === "string" ? msg.auth_token.slice(0, 2048) : null,
         api_base: typeof msg.api_base === "string" ? msg.api_base.slice(0, 240) : null,
         active_job: msg.active_job && typeof msg.active_job === "object" ? msg.active_job : null
@@ -67,9 +68,11 @@
 
       chrome.runtime.sendMessage(payload, (resp) => {
         const qaCount = resp?.qa_count ?? (payload.qa_bank ? payload.qa_bank.length : 0);
+        const hideCount = resp?.hide_count ?? (payload.hide_rules ? payload.hide_rules.length : 0);
+        const syncedAt = resp?.synced_at ?? Date.now();
         // Emit canonical JOB_RADAR_SYNC_OK plus legacy JOB_RADAR_EXT_ACK
-        postToPage({ type: "JOB_RADAR_SYNC_OK", version: "10.0.1", qa_count: qaCount, synced_at: Date.now() });
-        postToPage({ type: "JOB_RADAR_EXT_ACK", version: "10.0.1", qa_count: qaCount });
+        postToPage({ type: "JOB_RADAR_SYNC_OK", version: "10.1.0", qa_count: qaCount, hide_count: hideCount, synced_at: syncedAt });
+        postToPage({ type: "JOB_RADAR_EXT_ACK", version: "10.1.0", qa_count: qaCount, hide_count: hideCount });
       });
       return;
     }

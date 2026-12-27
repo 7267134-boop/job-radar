@@ -2,7 +2,7 @@
 (function () {
   const {
     TRACKS, CRM_STAGES, scoreJob, generateOutreach,
-    computeFunnelAnalytics, matchesHideRules, computeJobDismissFingerprint, parseJobDismissFingerprint, matchesJobFingerprint, analyzeJobQuality, daysSince, computeDistanceKm, detectJobScope, getSalaryBenchmark,
+    computeFunnelAnalytics, matchesHideRules, computeJobDismissFingerprint, parseJobDismissFingerprint, matchesJobFingerprint, analyzeJobQuality, daysSince, computeDistanceKm, detectJobScope, getSalaryBenchmark, IL_CITY_COORDS,
     PROMPT_SINGLE_CV, PROMPT_MULTI_CV
   } = window.JobRadarEngine;
 
@@ -40,18 +40,85 @@
   }
   window.toast = toast;
 
-  // Theme Toggle (v9.6: Light-first modern default, optional dark mode)
+  // Theme Toggle (Light-first default, optional dark mode + smooth OU hub orb)
   const themeBtn = document.getElementById("themeBtn");
   const applyTheme = (mode) => {
     document.documentElement.setAttribute("data-theme", mode);
-    if (themeBtn) themeBtn.textContent = mode === "dark" ? "☀️" : "🌙";
+    const orb = document.getElementById("themeIcon");
+    if (orb) orb.textContent = mode === "dark" ? "☀️" : "🌙";
+    else if (themeBtn) themeBtn.textContent = mode === "dark" ? "☀️" : "🌙";
     localStorage.setItem("jr_theme", mode);
+    if (typeof window.__jrAutoSyncExt === "function") window.__jrAutoSyncExt(true);
   };
   applyTheme(localStorage.getItem("jr_theme") || "light");
   if (themeBtn) {
     themeBtn.onclick = () => {
       const curr = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
       applyTheme(curr);
+    };
+  }
+
+  // ===== Job Radar v14.0 State (Unified View, Card Builder, Multi-Select, Presets, Logos) =====
+  let COMPANY_LOGOS = {};
+  let SELECTED_LEVELS = new Set();
+  let SELECTED_WORK_MODES = new Set();
+  let SELECTED_REGIONS = new Set();
+  let LOC_INCLUDE_REMOTE = true;
+  let USER_COORDS = null;
+  try { USER_COORDS = JSON.parse(localStorage.getItem("jr_user_coords") || "null"); } catch {}
+  let CRM_VIEW_MODE = localStorage.getItem("jr_crm_view") || "graphic";
+
+  const CARD_PRESETS = {
+    minimal: { showImage: true, showMatchScore: true, showMetaPills: true, showOverview: false, showMustReqs: false, showTechTags: false, showProfileFit: false, showCvBadge: false, showSourceBar: false, showBtnApply: true, showBtnSave: true, showBtnDismiss: true, showBtnDirect: true },
+    balanced: { showImage: true, showMatchScore: true, showMetaPills: true, showOverview: true, showMustReqs: true, showTechTags: true, showProfileFit: false, showCvBadge: false, showSourceBar: true, showBtnApply: true, showBtnSave: true, showBtnDismiss: true, showBtnDirect: true },
+    full: { showImage: true, showMatchScore: true, showMetaPills: true, showOverview: true, showMustReqs: true, showTechTags: true, showProfileFit: true, showCvBadge: true, showSourceBar: true, showBtnApply: true, showBtnSave: true, showBtnDismiss: true, showBtnDirect: true }
+  };
+  let CARD_CONFIG = { ...CARD_PRESETS.balanced };
+  try {
+    const savedCfg = JSON.parse(localStorage.getItem("jr_card_config_v14") || "null");
+    if (savedCfg && typeof savedCfg === "object") CARD_CONFIG = { ...CARD_PRESETS.balanced, ...savedCfg };
+  } catch {}
+  let PINNED_FILTERS = ["tracks", "levels", "work_mode"];
+  try {
+    const sp = JSON.parse(localStorage.getItem("jr_pinned_filters_v14") || "null");
+    if (Array.isArray(sp)) PINNED_FILTERS = sp;
+  } catch {}
+  let SEARCH_PRESETS = [];
+  try { SEARCH_PRESETS = JSON.parse(localStorage.getItem("jr_search_presets_v14") || "[]") || []; } catch {}
+  let DEFAULT_PRESET_ID = localStorage.getItem("jr_default_preset_v14") || "";
+  let ACTIVE_PRESET_ID = "";
+
+  function slugifyCompany(name) {
+    return String(name || "").toLowerCase().replace(/[^a-z0-9\u0590-\u05ff]+/g, "-").replace(/^-+|-+$/g, "");
+  }
+  function isConfidentialCompany(name) {
+    return /חסוי|confidential|stealth|חברת השמה|אנונימ/i.test(String(name || ""));
+  }
+  function resolveCompanyBrand(job) {
+    const rawName = String(job?.company || "").trim();
+    if (!rawName || isConfidentialCompany(rawName)) {
+      return { isMascot: true, logo: "assets/logo_mascot.png", banner: "", color: "#0f766e", name: rawName || "מעסיק חסוי" };
+    }
+    const slug = slugifyCompany(rawName);
+    let rec = COMPANY_LOGOS[slug];
+    if (!rec) {
+      const low = rawName.toLowerCase();
+      for (const [k, v] of Object.entries(COMPANY_LOGOS)) {
+        if (k && (slug.includes(k) || k.includes(slug) || (v.name && v.name.toLowerCase() === low))) { rec = v; break; }
+      }
+    }
+    if (rec?.logo_url === "mascot") {
+      return { isMascot: true, logo: "assets/logo_mascot.png", banner: "", color: rec.brand_color || "#0f766e", name: rawName };
+    }
+    const logoUrl = (rec?.logo_url && /^https:\/\//i.test(rec.logo_url))
+      ? rec.logo_url
+      : (rec?.domain ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(rec.domain)}&sz=128` : "assets/logo_mascot.png");
+    return {
+      isMascot: logoUrl === "assets/logo_mascot.png",
+      logo: logoUrl,
+      banner: (rec?.banner_url && /^https:\/\//i.test(rec.banner_url)) ? rec.banner_url : "",
+      color: rec?.brand_color || "#0f766e",
+      name: rawName
     };
   }
 
@@ -147,7 +214,7 @@
   }
 
   function setProfileSubTab(subtab) {
-    const target = ["mood", "hidden", "crm", "cvs", "profile", "analytics", "ai"].includes(subtab) ? subtab : "mood";
+    const target = ["mood", "customize", "hidden", "crm", "cvs", "profile", "analytics", "ai"].includes(subtab) ? subtab : "mood";
     document.querySelectorAll(".ptab").forEach((b) => {
       const act = b.dataset.ptab === target;
       b.classList.toggle("active", act);
@@ -158,6 +225,8 @@
     });
     if (target === "hidden" && typeof renderControlCenterHidden === "function") renderControlCenterHidden();
     if (target === "mood" && typeof renderMoodStudio === "function") renderMoodStudio();
+    if (target === "customize" && typeof renderCustomizeTab === "function") renderCustomizeTab();
+    if (target === "crm" && typeof renderCrmViews === "function") renderCrmViews();
     if (typeof updateControlCenterKpis === "function") updateControlCenterKpis();
   }
 
@@ -169,7 +238,7 @@
   };
 
   window.openProfileView = (subtab = "crm") => {
-    const targetTab = (GUEST_MODE && !["mood", "hidden"].includes(subtab)) ? "mood" : subtab;
+    const targetTab = (GUEST_MODE && !["mood", "hidden", "customize", "profile"].includes(subtab)) ? "mood" : subtab;
     document.getElementById("view-jobs")?.classList.remove("active");
     document.getElementById("view-profile")?.classList.add("active");
     document.getElementById("profileBtn")?.classList.add("active");
@@ -209,23 +278,29 @@
 
   function getCategoryVisual(domain, job) {
     const mapped = mapDomainToAssetKey(domain, job);
-    const moodId = (typeof CURRENT_MOOD === "string" && window.MOOD_ASSETS && window.MOOD_ASSETS[CURRENT_MOOD]) ? CURRENT_MOOD : "calm";
-    const pack = window.MOOD_ASSETS?.[moodId];
+    const seed = job ? `${job.id || ""}|${job.company || ""}|${job.title || ""}` : mapped.key;
+    const h = hashStr32(seed);
+    const baseMoods = ["calm", "fun", "art", "work", "people"];
+    if (CURRENT_MOOD === "company") {
+      const brand = resolveCompanyBrand(job);
+      return { img: brand.logo, banner: brand.banner, brandColor: brand.color, isCompanyMode: true, isMascot: brand.isMascot, label: mapped.label, group: mapped.group, assetKey: mapped.key };
+    }
+    const effectiveMood = CURRENT_MOOD === "mix"
+      ? baseMoods[h % baseMoods.length]
+      : ((window.MOOD_ASSETS && window.MOOD_ASSETS[CURRENT_MOOD]) ? CURRENT_MOOD : "calm");
+    const pack = window.MOOD_ASSETS?.[effectiveMood];
     if (pack && pack.domains) {
       const primaryPool = pack.domains[mapped.key] || pack.domains.dev || [];
       const careerPool = pack.domains.career || [];
       const pool = primaryPool.length ? primaryPool : careerPool;
       if (pool.length) {
-        const seed = job ? `${job.id || ""}|${job.company || ""}|${job.title || ""}` : mapped.key;
-        const h = hashStr32(seed);
-        // 15% of general cards blend in the mood's lifestyle/career atmosphere scenes for extra variety
         const useCareer = careerPool.length && (h % 7 === 0) && mapped.key === "dev";
         const srcArr = useCareer ? careerPool : pool;
         const img = srcArr[h % srcArr.length];
-        return { img, label: mapped.label, group: mapped.group, assetKey: mapped.key };
+        return { img, label: mapped.label, group: mapped.group, assetKey: mapped.key, isCompanyMode: false };
       }
     }
-    return { img: `assets/moods/${moodId}/hero.webp`, label: mapped.label, group: mapped.group };
+    return { img: `assets/moods/${effectiveMood}/hero.webp`, label: mapped.label, group: mapped.group, isCompanyMode: false };
   }
 
   function isGlobalIsraelJob(job) {
@@ -296,33 +371,17 @@
     const d = `${job.domain || ""} ${job.title || ""}`.toLowerCase();
     if (group === "global_il") return isGlobalIsraelJob(job);
     if (group === "cyber") return /cyber|soc|pentest|appsec|security|malware|grc|iam|סייבר|אבטחת מידע/.test(d);
-    if (group === "dev") return /software|swe|backend|frontend|fullstack|embedded|mobile|algorithm|ai|ml|data|developer|engineer|פיתוח|תוכנה/.test(d) && !/qa|helpdesk|soc/.test(d);
+    if (group === "dev") return /software|swe|backend|frontend|fullstack|embedded|mobile|developer|engineer|פיתוח|תוכנה/.test(d) && !/qa|helpdesk|soc/.test(d);
+    if (group === "data") return /data|bi |analyst|algorithm|ai\b|ml\b|machine learning|nlp|sql|דאטה|בינה/.test(d);
     if (group === "qa") return /qa|sdet|automation|test|בדיקות|אוטומציה/.test(d);
     if (group === "it") return /it|helpdesk|help desk|noc|system|network|devops|cloud|טכנאי|תמיכה|רשתות/.test(d);
     return true;
   }
 
-  window.setUiMode = (mode, silent = false) => {
-    UI_MODE = mode === "advanced" ? "advanced" : "simple";
-    document.body.classList.toggle("mode-simple", UI_MODE === "simple");
-    document.body.classList.toggle("mode-advanced", UI_MODE === "advanced");
-    localStorage.setItem("jr_ui_mode", UI_MODE);
-    document.querySelectorAll(".mode-btn").forEach((btn) => {
-      const isAct = btn.dataset.mode === UI_MODE;
-      btn.classList.toggle("active", isAct);
-      btn.setAttribute("aria-pressed", String(isAct));
-    });
-    // If user is on an advanced-only profile subtab and switches to simple, return cleanly to CRM
-    if (UI_MODE === "simple") {
-      const activePtab = document.querySelector(".ptab.active");
-      if (activePtab && activePtab.classList.contains("adv-only")) {
-        setProfileSubTab("crm");
-      }
-    }
-    if (typeof renderJobs === "function" && JOBS.length) renderJobs();
-    if (!silent) {
-      toast(UI_MODE === "simple" ? "✨ עברת למצב פשוט (ממשק נקי עם 4 מסננים)" : "🎛️ עברת למצב מתקדם (כל 15 המסננים + נתב 30 קו\"ח מלא)");
-    }
+  window.setUiMode = (_mode, _silent = false) => {
+    UI_MODE = "unified";
+    document.body.classList.add("v14-unified");
+    document.body.classList.remove("mode-simple", "mode-advanced");
   };
   document.getElementById("modeSimpleBtn")?.addEventListener("click", () => window.setUiMode("simple"));
   document.getElementById("modeAdvancedBtn")?.addEventListener("click", () => window.setUiMode("advanced"));
@@ -726,7 +785,7 @@
     renderCandidateInsights();
     renderJobs();
     renderCvs();
-    renderKanban();
+    renderCrmViews();
     renderAnalytics();
     if (typeof renderControlCenterHidden === "function") renderControlCenterHidden();
     if (typeof updateControlCenterKpis === "function") updateControlCenterKpis();
@@ -769,6 +828,7 @@
     }
     toast("↩️ המודעה / חוק הסינון שוחזר ללוח המשרות");
     renderAll();
+    if (typeof window.__jrAutoSyncExt === "function") window.__jrAutoSyncExt(true);
   };
 
   window.resetAllFilters = () => {
@@ -792,7 +852,17 @@
     if (document.getElementById("tSearchFullText")) document.getElementById("tSearchFullText").checked = true;
     if (document.getElementById("tNoGpaGate")) document.getElementById("tNoGpaGate").checked = false;
     SIMPLE_TRACK_GROUP = "";
+    SELECTED_LEVELS.clear();
+    SELECTED_WORK_MODES.clear();
+    SELECTED_REGIONS.clear();
+    LOC_INCLUDE_REMOTE = true;
+    ACTIVE_PRESET_ID = "";
+    const incRem = document.getElementById("locIncludeRemote");
+    if (incRem) incRem.checked = true;
     document.querySelectorAll("#simpleTrackChips .track-chip").forEach((c) => c.classList.toggle("active", (c.dataset.trackGroup || "") === ""));
+    if (typeof syncMultiPillUI === "function") syncMultiPillUI();
+    if (typeof updateLocTriggerUI === "function") updateLocTriggerUI();
+    if (typeof renderSearchPresetsUI === "function") renderSearchPresetsUI();
     renderJobs();
   };
   document.getElementById("resetFiltersBtn").onclick = window.resetAllFilters;
@@ -901,32 +971,60 @@
       }
       if (globalIlOnly && !isGlobalIsraelJob(j)) return false;
       if (noGpaGate && /\[gpa|gpa\s*\d|ממוצע\s*\d{2}|סמסטר/i.test(`${j.summary_he || ""} ${j.title || ""}`)) return false;
-      if (UI_MODE === "simple" && SIMPLE_TRACK_GROUP && !matchesSimpleTrackGroup(j, SIMPLE_TRACK_GROUP)) return false;
+      if (SIMPLE_TRACK_GROUP && !matchesSimpleTrackGroup(j, SIMPLE_TRACK_GROUP)) return false;
       if (dom && j.domain !== dom) return false;
-      if (lvl && !(j.level || "").includes(lvl)) return false;
+      if (SELECTED_LEVELS.size > 0) {
+        const hay = `${j.level || ""} ${j.title || ""} ${j.requirements_must || ""} ${j.summary_he || ""}`.toLowerCase();
+        const yrs = Number(j.min_years_exp ?? 0);
+        const matchAny = [...SELECTED_LEVELS].some((lk) => {
+          if (lk === "student") return /student|סטודנט/.test(hay);
+          if (lk === "intern") return /intern|internship|מתמחה|התמחות/.test(hay);
+          if (lk === "entry") return yrs === 0 || /entry|new grad|graduate|ללא ניסיון|ללא נסיון/.test(hay);
+          if (lk === "junior01") return yrs <= 1 || /junior|ג'וניור|גוניור/.test(hay);
+          if (lk === "junior12") return yrs >= 1 && yrs <= 2;
+          return true;
+        });
+        if (!matchAny) return false;
+      } else if (lvl && !(j.level || "").includes(lvl)) return false;
       if (src && !(j.sources || []).includes(src)) return false;
-      if (workModeFilter) {
+      if (SELECTED_WORK_MODES.size > 0) {
+        const wm = `${j.work_mode || ""} ${j.location || ""}`.toLowerCase();
+        const okWm = [...SELECTED_WORK_MODES].some((w) =>
+          (w === "remote" && /remote|מרחוק|מהבית/.test(wm)) ||
+          (w === "hybrid" && /hybrid|היברידי/.test(wm)) ||
+          (w === "onsite" && (/on[- ]?site|משרד/.test(wm) || !/remote|hybrid|מרחוק|היברידי/.test(wm)))
+        );
+        if (!okWm) return false;
+      } else if (workModeFilter) {
         const wm = (j.work_mode || "").toLowerCase();
         if (!wm.includes(workModeFilter)) return false;
       }
-      if (locFilter) {
+      const LOC_MAP = {
+        center: ["tel aviv", "תל אביב", "ramat gan", "רמת גן", "givatayim", "גבעתיים", "petah tikva", "פתח תקווה", "bnei brak", "holon", "bat yam", "center", "מרכז", "givat shmuel"],
+        shfela: ["lod", getUserCity(), "rehovot", "רחובות", "rishon", "ראשון", "nes ziona", "נס ציונה", "airport city", "איירפורט סיטי", "modiin", "מודיעין", "yavne", "יבנה", "ramla", "רמלה", "shfela", "שפלה", "shoham", "שוהם"],
+        sharon: ["herzliya", "הרצליה", "raanana", "ra'anana", "רעננה", "kfar saba", "כפר סבא", "netanya", "נתניה", "hod hasharon", "הוד השרון", "ramat hasharon", "sharon", "שרון"],
+        jerusalem: ["jerusalem", "ירושלים", "beit shemesh", "mevaseret"],
+        north: ["haifa", "חיפה", "yokneam", "יקנעם", "karmiel", "כרמיאל", "caesarea", "קיסריה", "north", "צפון", "migdal haemek", "nesher", "akko", "nahariya", "tiberias", "afula"],
+        south: ["beer sheva", "be'er sheva", "באר שבע", "ashdod", "אשדוד", "ashkelon", "אשקלון", "kiryat gat", "south", "דרום", "eilat"],
+        remote: ["remote", "מרחוק", "מהבית"]
+      };
+      if (SELECTED_REGIONS.size > 0) {
         const locTxt = `${j.location || ""} ${j.work_mode || ""}`.toLowerCase();
-        const LOC_MAP = {
-          center: ["tel aviv", "תל אביב", "ramat gan", "רמת גן", "givatayim", "גבעתיים", "petah tikva", "פתח תקווה", "bnei brak", "holon", "bat yam", "center", "מרכז"],
-          shfela: ["lod", getUserCity(), "rehovot", "רחובות", "rishon", "ראשון", "nes ziona", "נס ציונה", "airport city", "איירפורט סיטי", "modiin", "מודיעין", "yavne", "יבנה", "ramla", "רמלה", "shfela", "שפלה"],
-          sharon: ["herzliya", "הרצליה", "raanana", "ra'anana", "רעננה", "kfar saba", "כפר סבא", "netanya", "נתניה", "hod hasharon", "הוד השרון", "sharon", "שרון"],
-          jerusalem: ["jerusalem", "ירושלים"],
-          north: ["haifa", "חיפה", "yokneam", "יקנעם", "karmiel", "כרמיאל", "caesarea", "קיסריה", "north", "צפון", "migdal haemek"],
-          south: ["beer sheva", "be'er sheva", "באר שבע", "ashdod", "אשדוד", "ashkelon", "אשקלון", "south", "דרום"],
-          remote: ["remote", "מרחוק", "מהבית"]
-        };
+        if (![...SELECTED_REGIONS].some((rk) => (LOC_MAP[rk] || [rk]).some((k) => locTxt.includes(k)))) return false;
+      } else if (locFilter) {
+        const locTxt = `${j.location || ""} ${j.work_mode || ""}`.toLowerCase();
         const keys = LOC_MAP[locFilter] || [locFilter];
         if (!keys.some((k) => locTxt.includes(k))) return false;
       }
+      const distOrigin = USER_COORDS || radiusCity;
       if (radiusKm > 0) {
         const isRem = /remote|מרחוק|מהבית/i.test(`${j.location || ""} ${j.work_mode || ""}`);
-        const dKm = computeDistanceKm(radiusCity, j.location);
-        if (!isRem && (dKm === null || dKm > radiusKm)) return false;
+        if (isRem && LOC_INCLUDE_REMOTE) {
+          // keep remote jobs when toggle is enabled
+        } else {
+          const dKm = computeDistanceKm(distOrigin, j.location);
+          if (dKm === null || dKm > radiusKm) return false;
+        }
       }
       if (scopeFilter) {
         const sc = detectJobScope(j);
@@ -944,7 +1042,12 @@
       return true;
     });
 
+    const activeBadgeCnt = (dom ? 1 : 0) + (minScore > 0 ? 1 : 0) + (maxAgeDays > 0 ? 1 : 0) + (langFilter ? 1 : 0) + (scopeFilter ? 1 : 0) + (src ? 1 : 0) + (compFilter ? 1 : 0) + SELECTED_LEVELS.size + SELECTED_WORK_MODES.size + SELECTED_REGIONS.size + (directOnly ? 1 : 0) + (hideAgency ? 1 : 0) + (hideGhosts ? 1 : 0) + (noGpaGate ? 1 : 0) + (globalIlOnly ? 1 : 0);
+    const fcb = document.getElementById("activeFilterCountBadge");
+    if (fcb) { fcb.textContent = String(activeBadgeCnt); fcb.style.display = activeBadgeCnt > 0 ? "inline-flex" : "none"; }
+    const distOrigSort = USER_COORDS || radiusCity;
     if (sortBy === "score") filtered.sort((a, b) => b._m.score - a._m.score);
+    else if (sortBy === "distance") filtered.sort((a, b) => (computeDistanceKm(distOrigSort, a.location) ?? 9999) - (computeDistanceKm(distOrigSort, b.location) ?? 9999));
     else if (sortBy === "quality") filtered.sort((a, b) => b._m.quality.qualityScore - a._m.quality.qualityScore || b._m.score - a._m.score);
     else filtered.sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || ""));
 
@@ -960,6 +1063,105 @@
       return;
     }
 
+    const hideMatchScore = CV_DISABLED || GUEST_MODE;
+    grid.innerHTML = FILTERED_JOBS.map((j, idx) => buildJobCardHtml(j, idx, distOrigSort, hideMatchScore, false)).join("");
+    return;
+  }
+
+  function buildJobCardHtml(j, idx, distOrigin, hideMatchScore, isSample = false) {
+    const cfg = CARD_CONFIG || CARD_PRESETS.balanced;
+    const m = j._m || { score: 86, matchedSkills: ["Python", "SQL"], gapHits: ["Docker"], cvCandidates: [], bestCv: null, missingCrossCv: {} };
+    const vis = getCategoryVisual(j.domain, j);
+    const overrideCvId = CARD_CV_OVERRIDE[j.id];
+    const activeCand = !CV_DISABLED && ((overrideCvId && m.cvCandidates?.find((c) => c.cv.id === overrideCvId)) || m.cvCandidates?.[0] || null);
+    const activeCv = activeCand ? activeCand.cv : (CV_DISABLED ? null : m.bestCv);
+    const v97 = buildV97IntelBadges(j, activeCv);
+    const dKm = computeDistanceKm(distOrigin || getUserCity(), j.location);
+    const scoreCls = m.score >= 80 ? "hi" : (m.score >= 60 ? "mid" : "");
+    const scoreBadgeHtml = cfg.showMatchScore
+      ? (hideMatchScore
+          ? `<span class="simple-score-pill">${esc(T("cv_mode_off_badge"))}</span>`
+          : `<span class="simple-score-pill ${scoreCls}">✨ <bdi dir="ltr">${m.score}%</bdi> ${esc(T("match_label"))}</span>`)
+      : "";
+    const overviewBullets = splitBullets(j.role_overview).slice(0, 2);
+    const overviewHtml = cfg.showOverview
+      ? (overviewBullets.length
+          ? `<div class="card-overview-box"><div class="card-overview-title">${esc(T("card_overview_label"))}</div><ul class="card-overview-list">${overviewBullets.map((r) => `<li><bdi dir="auto">${esc(trimPreview(r, 125))}</bdi></li>`).join("")}</ul></div>`
+          : (j.summary_he ? `<div class="card-overview-box"><div class="card-overview-title">${esc(T("card_overview_label"))}</div><p class="simple-card-summary"><bdi dir="auto">${esc(j.summary_he)}</bdi></p></div>` : ""))
+      : "";
+    const mustBullets = splitBullets(j.requirements_must).slice(0, 4);
+    const techChips = String(j.required_skills || "").split(/[,;|]+/).map((s) => s.trim()).filter(Boolean).slice(0, 6);
+    const critSpecs = extractCriticalSpecs(j);
+    const reqsPreviewHtml = ((cfg.showMustReqs && mustBullets.length) || (cfg.showTechTags && techChips.length))
+      ? `<div class="card-reqs-preview">
+          ${cfg.showMustReqs && mustBullets.length ? `<div class="card-reqs-title">${esc(T("card_must_label"))}</div><ul class="card-reqs-list">${mustBullets.map((r) => `<li><bdi dir="auto">${esc(trimPreview(r, 118))}</bdi></li>`).join("")}</ul>` : ""}
+          ${cfg.showTechTags && techChips.length ? `<div class="card-tech-row"><span class="card-tech-lbl">${esc(T("card_tech_label"))}</span><div class="tags">${techChips.map((sk) => `<span class="tag kw"><bdi dir="ltr">${esc(sk)}</bdi></span>`).join("")}</div></div>` : ""}
+        </div>`
+      : "";
+    let coverHtml = "";
+    if (cfg.showImage) {
+      if (vis.isCompanyMode) {
+        const bgGrad = `linear-gradient(135deg, ${vis.brandColor || "#0f766e"} 0%, #0f172a 100%)`;
+        coverHtml = `
+          <div class="company-card-banner" style="background:${esc(bgGrad)}">
+            ${vis.banner ? `<img class="company-banner-bg" src="${esc(vis.banner)}" alt="" loading="lazy" onerror="this.remove()" />` : ""}
+            <div class="company-logo-tile">
+              <img src="${esc(vis.img)}" alt="${esc(j.company || "Job Radar")}" loading="lazy" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" />
+            </div>
+            <div class="company-banner-name"><bdi dir="auto">${esc(j.company || "מעסיק חסוי")}</bdi></div>
+            ${scoreBadgeHtml ? `<div style="position:absolute;top:10px;inset-inline-start:10px;z-index:3">${scoreBadgeHtml}</div>` : ""}
+            <button type="button" class="simple-star-btn ${j.starred ? "starred" : ""}" style="position:absolute;top:10px;inset-inline-end:10px;z-index:3" aria-label="סמן כמועדף" onclick="${isSample ? "event.stopPropagation()" : `event.stopPropagation();quickPatchJob('${esc(j.id)}',{starred:${!j.starred}})`}">${j.starred ? "★" : "☆"}</button>
+          </div>`;
+      } else {
+        coverHtml = `
+          <div class="simple-card-cover">
+            <img src="${esc(vis.img)}" alt="${esc(D(j.domain) || vis.label)}" loading="lazy" />
+            <div class="simple-cover-scrim">
+              ${scoreBadgeHtml}
+              <button type="button" class="simple-star-btn ${j.starred ? "starred" : ""}" title="${isEn() ? "Favorite" : "שמור למועדפים"}" aria-label="${isEn() ? "Favorite" : "סמן כמועדף"}" onclick="${isSample ? "event.stopPropagation()" : `event.stopPropagation();quickPatchJob('${esc(j.id)}',{starred:${!j.starred}})`}">${j.starred ? "★" : "☆"}</button>
+            </div>
+            <span class="simple-cover-cat">${v97.isGlobal ? "🌍 " : ""}${esc(D(j.domain) || vis.label)}${v97.isFresh ? " • 🔥 <24h" : ""}</span>
+          </div>`;
+      }
+    }
+    const cvBadgeHtml = (cfg.showCvBadge && activeCv) ? `<div class="simple-cv-pill"><span>📄 ${isEn() ? "Best CV:" : 'קו"ח מומלץ:'}</span><bdi class="mono" dir="ltr">${esc(activeCv.filename)}</bdi></div>` : "";
+    const actionsHtml = (cfg.showBtnApply || cfg.showBtnSave || cfg.showBtnDismiss || cfg.showBtnDirect)
+      ? `<div class="simple-card-foot card-actions-v13" onclick="event.stopPropagation()">
+          ${cfg.showBtnApply ? `<button type="button" class="btn green" ${isSample ? "" : `onclick="openApply('${esc(j.id)}')"`}>⚡ ${esc(T("open_details"))}</button>` : ""}
+          ${cfg.showBtnSave ? `<button type="button" class="btn btn-bookmark sm${j.stage === "saved" ? " saved" : ""}" ${isSample ? "" : `onclick="quickPatchJob('${esc(j.id)}',{stage:'${j.stage === "saved" ? "new" : "saved"}'})"`}>${j.stage === "saved" ? "✓ נשמר" : "🔖 שמור"}</button>` : ""}
+          ${cfg.showBtnDismiss ? `<button type="button" class="btn btn-dismiss sm" title="אל תציג מודעה זו יותר" ${isSample ? "" : `onclick="dismissJobForever('${esc(j.id)}')"`}>🚫 אל תציג</button>` : ""}
+          ${cfg.showBtnDirect ? `<a class="btn btn-cancel sm" href="${esc(/^https?:\/\//i.test(String(j.url || "")) ? j.url : "#")}" target="_blank" rel="noopener noreferrer" title="${esc(T("direct_apply"))}">↗</a>` : ""}
+        </div>`
+      : "";
+    return `
+      <article class="job-card simple-card ${j.applied ? "applied" : ""}" data-job-idx="${idx}" ${isSample ? "" : `onclick="openApply('${esc(j.id)}')"`}>
+        ${coverHtml}
+        <div class="simple-card-body">
+          <div class="simple-card-head">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+              <h3 style="margin:0"><bdi dir="auto">${esc(j.title)}</bdi></h3>
+              ${!cfg.showImage && scoreBadgeHtml ? scoreBadgeHtml : ""}
+            </div>
+            <div class="simple-card-comp"><bdi dir="auto">${esc(j.company)}</bdi> • ${esc(j.location || (isEn() ? "Israel" : "ישראל"))}</div>
+          </div>
+          ${cfg.showMetaPills ? `<div class="tags spec-tags">
+            ${critSpecs.map((sp) => `<span class="tag ${sp.cls}"><bdi dir="auto">${esc(sp.txt)}</bdi></span>`).join("")}
+            ${dKm !== null ? `<span class="tag dist-tag">📍 ~${dKm} ${isEn() ? "km" : 'ק"מ'}</span>` : ""}
+            ${j.work_mode ? `<span class="tag cv">🏠 ${esc(j.work_mode)}</span>` : ""}
+          </div>` : ""}
+          ${overviewHtml}
+          ${reqsPreviewHtml}
+          ${cfg.showProfileFit ? buildCardFitHtml(j, m, CV_DISABLED ? null : activeCv, hideMatchScore) : ""}
+          ${cvBadgeHtml}
+          ${cfg.showSourceBar ? buildSourceAttributionHtml(j, true) : ""}
+          ${actionsHtml}
+        </div>
+      </article>`;
+  }
+
+  function _unusedLegacyCardRenderer() {
+    const grid = null;
+    if (!grid) return;
     if (UI_MODE === "simple") {
       grid.innerHTML = FILTERED_JOBS.map((j, idx) => {
         const m = j._m;
@@ -1272,6 +1474,7 @@
     }
 
     renderAll();
+    if (typeof window.__jrAutoSyncExt === "function") window.__jrAutoSyncExt(true);
     toast(`🚫 המודעה הוסתרה לצמיתות מכל המקורות ונשמרה במרכז הבקרה`, "ok", {
       label: "בטל",
       onClick: async () => {
@@ -2182,7 +2385,8 @@
       USER.profile = profile;
     }
     try { localStorage.setItem("jr_v10_profile_cache", JSON.stringify(profile)); } catch {}
-    toast("💾 הפרופיל המורחב והגדרות התוסף נשמרו!");
+    if (typeof window.__jrAutoSyncExt === "function") window.__jrAutoSyncExt(true);
+    toast("💾 הפרופיל המורחב והגדרות התוסף נשמרו ומסונכרנים!");
   };
   document.getElementById("syncExtBtn").onclick = () => {
     const profile = getProfileFromForm();
@@ -2193,13 +2397,23 @@
       type: "JOB_RADAR_SYNC_ALL",
       profile,
       qa_bank: V10_QA_BANK.length ? V10_QA_BANK : null,
-      settings: getCopilotSettingsFromForm(),
+      settings: {
+        ...getCopilotSettingsFromForm(),
+        userCity: getUserCity(),
+        userCoords: USER_COORDS,
+        alertMaxDistanceKm: parseInt(document.getElementById("fRadiusKm")?.value || "45", 10) || 45,
+        alertWorkModes: [...SELECTED_WORK_MODES],
+        alertLevels: [...SELECTED_LEVELS],
+        uiMood: CURRENT_MOOD,
+        uiTheme: document.documentElement.getAttribute("data-theme") || "light"
+      },
       applied_jobs: appliedJobs,
       hide_rules: HIDE_RULES,
+      search_presets: SEARCH_PRESETS,
       auth_token: TOKEN,
       api_base: API_BASE
     });
-    toast("⚡ פקודת סנכרון מלאה (v10.0.1) נשלחה לתוסף הכרום");
+    toast("⚡ פקודת סנכרון מלאה (v10.1.0) נשלחה לתוסף הכרום");
   };
 
   const batchBtn = document.getElementById("startBatchBtn");
@@ -2524,26 +2738,22 @@
     document.documentElement.dataset.mood = validId;
     const meta = catalog[validId];
 
-    // Header quick button
     const qe = document.getElementById("moodQuickEmoji");
     const ql = document.getElementById("moodQuickLabel");
     if (qe && meta) qe.textContent = meta.emoji;
     if (ql && meta) ql.textContent = isEn() ? meta.name_en : meta.name_he;
 
-    // Hero banner
     const heroImg = document.getElementById("moodHeroImg");
     const heroBadge = document.getElementById("moodHeroBadge");
     const heroSub = document.getElementById("moodHeroSub");
     const assets = window.MOOD_ASSETS?.[validId];
-    if (heroImg && assets?.hero) heroImg.src = assets.hero;
+    const fallbackHero = validId === "mix"
+      ? `assets/moods/${["calm","fun","art","work","people"][Math.floor(Date.now() / 60000) % 5]}/hero.webp`
+      : (validId === "company" ? "assets/moods/work/hero.webp" : `assets/moods/${validId}/hero.webp`);
+    if (heroImg) heroImg.src = assets?.hero || fallbackHero;
     if (heroBadge && meta) heroBadge.textContent = isEn() ? meta.hero_badge_en : meta.hero_badge_he;
     if (heroSub && meta) heroSub.textContent = isEn() ? meta.tagline_en : meta.tagline_he;
-    const heroTitle = document.getElementById("moodHeroTitle");
-    if (heroTitle) heroTitle.textContent = isEn() ? "Job search in the exact atmosphere that fits you" : "חיפוש עבודה באווירה שמתאימה בדיוק לך";
-    const studioBtn = document.getElementById("openMoodStudioBtn");
-    if (studioBtn) studioBtn.textContent = isEn() ? "🎨 Open Mood Studio" : "🎨 פתח סטודיו אווירה";
 
-    // Control Center active pill
     const ccE = document.getElementById("ccMoodEmoji");
     const ccN = document.getElementById("ccMoodName");
     if (ccE && meta) ccE.textContent = meta.emoji;
@@ -2551,6 +2761,7 @@
 
     renderMoodPopoversAndChips();
     renderMoodStudio();
+    if (typeof renderCustomizeTab === "function") renderCustomizeTab();
 
     if (persist) {
       try { localStorage.setItem("jr_mood", validId); } catch {}
@@ -2559,6 +2770,7 @@
         api("/api/auth/profile", { method: "PUT", body: JSON.stringify(USER.profile) }).catch(() => {});
       }
       if (JOBS.length) renderJobs();
+      if (typeof window.__jrAutoSyncExt === "function") window.__jrAutoSyncExt(true);
     }
   }
   window.applyMood = applyMood;
@@ -2591,20 +2803,34 @@
     const grid = document.getElementById("moodStudioGrid");
     const catalog = window.MOOD_CATALOG || {};
     const assetsMap = window.MOOD_ASSETS || {};
+    const baseMoodIds = ["calm", "fun", "art", "work", "people"];
     if (grid) {
       grid.innerHTML = Object.values(catalog).map((m) => {
         const isAct = m.id === CURRENT_MOOD;
-        const heroSrc = assetsMap[m.id]?.hero || `assets/moods/${m.id}/hero.webp`;
+        let thumbHtml = "";
+        let countLabel = isEn() ? "100 images" : "100 תמונות";
+        if (m.id === "mix") {
+          countLabel = isEn() ? "500 mixed" : "500 משולבות";
+          const quad = ["calm", "fun", "art", "people"].map((id) => assetsMap[id]?.hero || `assets/moods/${id}/hero.webp`);
+          thumbHtml = `<div class="mood-studio-collage">${quad.map((s) => `<img src="${esc(s)}" alt="" loading="lazy" />`).join("")}</div>`;
+        } else if (m.id === "company") {
+          const logoCount = Object.keys(COMPANY_LOGOS || {}).length || 140;
+          countLabel = isEn() ? `${logoCount}+ logos` : `${logoCount}+ חברות`;
+          thumbHtml = `<div class="mood-studio-company-thumb"><img src="assets/logo_mascot.png" alt="${esc(isEn() ? m.name_en : m.name_he)}" loading="lazy" /><div class="mini-brands"><span>WIZ</span><span>CKP</span><span>MND</span><span>NVDA</span></div></div>`;
+        } else {
+          const heroSrc = assetsMap[m.id]?.hero || `assets/moods/${m.id}/hero.webp`;
+          thumbHtml = `<img src="${esc(heroSrc)}" alt="${esc(isEn() ? m.name_en : m.name_he)}" loading="lazy" />`;
+        }
         return `
           <div class="mood-studio-card${isAct ? " active" : ""}" role="button" tabindex="0" aria-pressed="${isAct}" onclick="applyMood('${m.id}', true)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();applyMood('${m.id}',true);}">
             <div class="mood-studio-thumb">
-              <img src="${esc(heroSrc)}" alt="${esc(isEn() ? m.name_en : m.name_he)}" loading="lazy" />
+              ${thumbHtml}
               ${isAct ? `<span class="mood-studio-active-badge">${isEn() ? "✓ Active Mood" : "✓ אווירה פעילה"}</span>` : ""}
             </div>
             <div class="mood-studio-body">
               <div class="mood-studio-title">
                 <span>${m.emoji} ${esc(isEn() ? m.name_en : m.name_he)}</span>
-                <span class="pill" style="font-size:11px">${isEn() ? "100 images" : "100 תמונות"}</span>
+                <span class="pill" style="font-size:11px">${countLabel}</span>
               </div>
               <p class="mood-studio-desc">${esc(isEn() ? m.tagline_en : m.tagline_he)}</p>
               <div class="mood-studio-foot">
@@ -2617,24 +2843,58 @@
     }
 
     const gal = document.getElementById("moodPreviewGallery");
-    const pack = assetsMap[CURRENT_MOOD];
-    if (gal && pack && pack.domains) {
+    if (gal) {
       const domLabels = {
         dev: "פיתוח תוכנה", cyber: "סייבר SOC", it: "IT ורשתות", qa: "QA ואוטומציה",
         web: "Fullstack", cloud: "DevOps וענן", embedded: "Embedded", data: "Data & AI",
         grc: "GRC & IAM", product: "הייטק ותל אביב", career: "אווירת קריירה"
       };
-      const items = [];
-      for (const [dk, arr] of Object.entries(pack.domains)) {
-        if (!Array.isArray(arr) || !arr.length) continue;
-        const pick = arr[(MOOD_PREVIEW_SEED + dk.length) % arr.length];
-        items.push({ src: pick, lbl: domLabels[dk] || dk });
+      if (CURRENT_MOOD === "company") {
+        const entries = Object.entries(COMPANY_LOGOS || {}).slice(0, 11);
+        gal.innerHTML = entries.map(([slug, info]) => {
+          const nm = (info && info.company_name) || slug;
+          const col = (info && info.brand_color) || "#0d9488";
+          const dom = (info && info.official_domain) || "";
+          const logoUrl = (info && info.logo_url && info.logo_url !== "mascot") ? info.logo_url : (dom ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(dom)}&sz=128` : "assets/logo_mascot.png");
+          return `<div class="mood-gal-item company-gal-tile" style="background:linear-gradient(135deg,${esc(col)}22,${esc(col)}55)">
+            <img src="${esc(logoUrl)}" alt="${esc(nm)}" loading="lazy" onerror="this.onerror=null;this.src='assets/logo_mascot.png';" />
+            <span class="mood-gal-lbl">${esc(nm)}</span>
+          </div>`;
+        }).join("") + `<div class="mood-gal-item company-gal-tile" style="background:linear-gradient(135deg,#0d948822,#f59e0b33)">
+          <img src="assets/logo_mascot.png" alt="חברה חסויה" loading="lazy" />
+          <span class="mood-gal-lbl">${isEn() ? "Confidential (Mascot)" : "חברה חסויה (סמל)"}</span>
+        </div>`;
+      } else if (CURRENT_MOOD === "mix") {
+        const items = [];
+        const domKeys = Object.keys(domLabels);
+        domKeys.forEach((dk, idx) => {
+          const moodPick = baseMoodIds[(idx + MOOD_PREVIEW_SEED) % baseMoodIds.length];
+          const arr = assetsMap[moodPick]?.domains?.[dk];
+          if (Array.isArray(arr) && arr.length) {
+            items.push({ src: arr[(MOOD_PREVIEW_SEED + idx) % arr.length], lbl: `${domLabels[dk]} · ${catalog[moodPick]?.emoji || ""}` });
+          }
+        });
+        gal.innerHTML = items.map((it) => `
+          <div class="mood-gal-item">
+            <img src="${esc(it.src)}" alt="${esc(it.lbl)}" loading="lazy" />
+            <span class="mood-gal-lbl">${esc(it.lbl)}</span>
+          </div>`).join("");
+      } else {
+        const pack = assetsMap[CURRENT_MOOD];
+        if (pack && pack.domains) {
+          const items = [];
+          for (const [dk, arr] of Object.entries(pack.domains)) {
+            if (!Array.isArray(arr) || !arr.length) continue;
+            const pick = arr[(MOOD_PREVIEW_SEED + dk.length) % arr.length];
+            items.push({ src: pick, lbl: domLabels[dk] || dk });
+          }
+          gal.innerHTML = items.map((it) => `
+            <div class="mood-gal-item">
+              <img src="${esc(it.src)}" alt="${esc(it.lbl)}" loading="lazy" />
+              <span class="mood-gal-lbl">${esc(it.lbl)}</span>
+            </div>`).join("");
+        }
       }
-      gal.innerHTML = items.map((it) => `
-        <div class="mood-gal-item">
-          <img src="${esc(it.src)}" alt="${esc(it.lbl)}" loading="lazy" />
-          <span class="mood-gal-lbl">${esc(it.lbl)}</span>
-        </div>`).join("");
     }
   }
 
@@ -2788,6 +3048,7 @@
     if (inp) inp.value = "";
     toast(isEn() ? "🚫 Hide rule added" : "🚫 חוק החסימה נוסף בהצלחה");
     renderAll();
+    if (typeof window.__jrAutoSyncExt === "function") window.__jrAutoSyncExt(true);
   });
   document.getElementById("newRuleValueInput")?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); document.getElementById("addHideRuleBtn")?.click(); }
@@ -2808,10 +3069,479 @@
     }
     toast("↩️ כל המודעות המוסתרות וחוקי החסימה שוחזרו");
     renderAll();
+    if (typeof window.__jrAutoSyncExt === "function") window.__jrAutoSyncExt(true);
   });
 
-  // Boot initial mood immediately on load
+  // ===== v14.0 Graphical CRM (Zero-Jitter 360° Ring + Funnel + Sortable Table + Kanban) =====
+  function renderCrmViews() {
+    document.querySelectorAll(".crm-vbtn").forEach((b) => b.classList.toggle("active", b.dataset.crmView === CRM_VIEW_MODE));
+    document.getElementById("crmGraphicWrap")?.classList.toggle("active", CRM_VIEW_MODE === "graphic");
+    document.getElementById("crmTableWrap")?.classList.toggle("active", CRM_VIEW_MODE === "table");
+    document.getElementById("kanbanBoard")?.classList.toggle("active", CRM_VIEW_MODE === "kanban");
+    renderKanban();
+    const scored = getScoredJobs();
+    const analytics = computeFunnelAnalytics(scored, CVS);
+    renderCrmGraphic(scored, analytics);
+    renderCrmTable(scored);
+  }
+  document.querySelectorAll(".crm-vbtn").forEach((b) => {
+    b.addEventListener("click", () => {
+      CRM_VIEW_MODE = b.dataset.crmView || "graphic";
+      try { localStorage.setItem("jr_crm_view", CRM_VIEW_MODE); } catch {}
+      renderCrmViews();
+    });
+  });
+
+  function renderCrmGraphic(scored, analytics) {
+    const host = document.getElementById("crmGraphicWrap");
+    if (!host) return;
+    const f = analytics.funnel;
+    const ringStages = [
+      { id: "saved", label: "שמורות", color: "#3b82f6", cnt: f.saved },
+      { id: "applied", label: "הוגשו", color: "#f59e0b", cnt: Math.max(0, f.applied - f.screen - f.interview - f.offer - f.rejected - f.ghosted) },
+      { id: "screen", label: "שיחה טלפונית", color: "#8b5cf6", cnt: f.screen },
+      { id: "interview", label: "ראיון טכני", color: "#06b6d4", cnt: f.interview },
+      { id: "offer", label: "הצעה 🎉", color: "#10b981", cnt: f.offer },
+      { id: "rejected", label: "דחייה", color: "#ef4444", cnt: f.rejected },
+      { id: "ghosted", label: "Ghosted", color: "#94a3b8", cnt: f.ghosted }
+    ];
+    const total = ringStages.reduce((s, x) => s + x.cnt, 0);
+    const R = 82, C = 2 * Math.PI * R;
+    let offset = 0;
+    const arcs = total > 0 ? ringStages.filter((x) => x.cnt > 0).map((s) => {
+      const len = (s.cnt / total) * C;
+      const svgSeg = `<circle class="crm-ring-seg" cx="110" cy="110" r="${R}" fill="none" stroke="${s.color}" stroke-width="22" stroke-linecap="butt" stroke-dasharray="${Math.max(1, len - 2)} ${C}" stroke-dashoffset="${-offset}" transform="rotate(-90 110 110)" data-lbl="${esc(s.label)}" data-cnt="${s.cnt}" />`;
+      offset += len;
+      return svgSeg;
+    }).join("") : "";
+
+    const baseApp = Math.max(1, f.applied);
+    const funnelRows = [
+      { label: "🔖 שמורות למעקב", val: f.saved, pct: total ? Math.round((f.saved / total) * 100) : 0, grad: "linear-gradient(90deg,#3b82f6,#60a5fa)" },
+      { label: "🚀 הוגשו", val: f.applied, pct: f.applied ? 100 : 0, grad: "linear-gradient(90deg,#f59e0b,#fbbf24)" },
+      { label: "📞 שיחה טלפונית", val: f.screen, pct: Math.round((f.screen / baseApp) * 100), grad: "linear-gradient(90deg,#8b5cf6,#a78bfa)" },
+      { label: "💻 ראיון טכני", val: f.interview, pct: Math.round((f.interview / baseApp) * 100), grad: "linear-gradient(90deg,#06b6d4,#22d3ee)" },
+      { label: "🎉 הצעה", val: f.offer, pct: Math.round((f.offer / baseApp) * 100), grad: "linear-gradient(90deg,#059669,#34d399)" }
+    ];
+
+    host.innerHTML = `
+      <div class="crm-graphic-grid">
+        <div class="crm-ring-card">
+          <h3 style="margin:0 0 12px;text-align:center">🎯 התפלגות שלבי המעקב</h3>
+          <div class="crm-ring-wrap">
+            <svg class="crm-ring-svg" viewBox="0 0 220 220" role="img" aria-label="גרף התפלגות מעקב הגשות">
+              <circle cx="110" cy="110" r="${R}" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="22"></circle>
+              ${arcs}
+            </svg>
+            <div class="crm-ring-center">
+              <b id="crmRingVal">${total}</b>
+              <span id="crmRingLbl">סה"כ במעקב</span>
+            </div>
+          </div>
+          <div class="crm-legend-grid">
+            ${ringStages.map((s) => `<span class="crm-legend-chip"><i class="crm-legend-dot" style="background:${s.color}"></i>${esc(s.label)} (${s.cnt})</span>`).join("")}
+          </div>
+        </div>
+        <div class="crm-funnel-card">
+          <h3 style="margin:0 0 14px">📈 משפך המרה חי (מההגשה עד ההצעה)</h3>
+          ${funnelRows.map((r) => `
+            <div class="crm-funnel-row">
+              <div class="crm-funnel-head"><span>${esc(r.label)}</span><span>${r.val} (${r.pct}%)</span></div>
+              <div class="crm-funnel-track"><div class="crm-funnel-fill" style="width:${Math.min(100, Math.max(r.val ? 4 : 0, r.pct))}%;background:${r.grad}"></div></div>
+            </div>`).join("")}
+          ${total === 0 ? `<div class="cc-empty-state" style="margin-top:14px;padding:16px">שמור משרה או סמן שהגשת — והגרף יתמלא מיד בצבעים חיים!</div>` : ""}
+        </div>
+      </div>`;
+
+    host.querySelectorAll(".crm-ring-seg").forEach((seg) => {
+      seg.addEventListener("mouseenter", () => {
+        const v = document.getElementById("crmRingVal"), l = document.getElementById("crmRingLbl");
+        if (v) v.textContent = seg.dataset.cnt || "0";
+        if (l) l.textContent = seg.dataset.lbl || "";
+        host.querySelectorAll(".crm-ring-seg").forEach((o) => { o.style.opacity = o === seg ? "1" : "0.45"; });
+      });
+    });
+    const svg = host.querySelector(".crm-ring-svg");
+    if (svg) svg.addEventListener("mouseleave", () => {
+      const v = document.getElementById("crmRingVal"), l = document.getElementById("crmRingLbl");
+      if (v) v.textContent = String(total);
+      if (l) l.textContent = 'סה"כ במעקב';
+      host.querySelectorAll(".crm-ring-seg").forEach((o) => { o.style.opacity = "1"; });
+    });
+  }
+
+  function renderCrmTable(scored) {
+    const host = document.getElementById("crmTableWrap");
+    if (!host) return;
+    const rows = scored.filter((j) => !j.hidden && (j.stage || (j.applied ? "applied" : "new")) !== "new");
+    if (!rows.length) {
+      host.innerHTML = `<div class="box cc-empty-state">אין עדיין משרות במעקב. לחץ "🔖 שמור" או "הגשתי" על משרה כדי שתופיע כאן.</div>`;
+      return;
+    }
+    host.innerHTML = `<div class="box table-wrap"><table class="data-table">
+      <thead><tr><th>משרה</th><th>חברה</th><th>התאמה</th><th>שלב</th><th>תאריך הגשה</th><th>Follow-Up</th><th>פעולות</th></tr></thead>
+      <tbody>${rows.map((j) => {
+        const st = j.stage || (j.applied ? "applied" : "new");
+        return `<tr>
+          <td><b><bdi dir="auto">${esc(j.title)}</bdi></b></td>
+          <td><bdi dir="auto">${esc(j.company)}</bdi></td>
+          <td><bdi dir="ltr">${j._m.score}%</bdi></td>
+          <td><select style="padding:4px 6px;font-size:11.5px" onchange="quickPatchJob('${esc(j.id)}',{stage:this.value})">${CRM_STAGES.map((opt) => `<option value="${opt.id}" ${opt.id === st ? "selected" : ""}>${esc(opt.label)}</option>`).join("")}</select></td>
+          <td>${esc((j.applied_at || "").slice(0, 10) || "—")}</td>
+          <td>${esc(j.follow_up_due_at || "—")}</td>
+          <td style="white-space:nowrap"><button class="btn sec sm" onclick="openApply('${esc(j.id)}','intel')">📝</button> <a class="btn sec sm" href="${esc(/^https?:\/\//i.test(j.url || "") ? j.url : "#")}" target="_blank" rel="noopener noreferrer">↗</a></td>
+        </tr>`;
+      }).join("")}</tbody></table></div>`;
+  }
+
+  // ===== v14.0 Card Builder, Pinned Filters, Saved Search Presets, Location Popover & Company Logos =====
+  const CARD_TOGGLE_DEFS = [
+    ["showImage", "🖼️ תמונת כרטיס / לוגו חברה"],
+    ["showMatchScore", "✨ ציון התאמה (%)"],
+    ["showMetaPills", "📍 מרחק, ניסיון, אופן עבודה"],
+    ["showOverview", "🎯 מה כוללת המשרה"],
+    ["showMustReqs", "✅ דרישות חובה"],
+    ["showTechTags", "🛠️ תגיות טכנולוגיות"],
+    ["showProfileFit", "🧠 פירוט התאמה לפרופיל"],
+    ["showCvBadge", '📄 קו"ח מומלץ'],
+    ["showSourceBar", "🔗 קישור מקור ומפרסם"],
+    ["showBtnApply", "⚡ כפתור הגשה ופרטים"],
+    ["showBtnSave", "🔖 כפתור שמור"],
+    ["showBtnDismiss", "🚫 כפתור אל תציג"],
+    ["showBtnDirect", "↗ כפתור קישור ישיר"]
+  ];
+  const PIN_DEFS = [
+    ["tracks", "🎯 עיגולי תחומים מהירים"],
+    ["levels", "🎓 עיגולי רמות (סטודנט/מתמחה/ג'וניור)"],
+    ["work_mode", "🏠 עיגולי אופן עבודה (מרחוק/היברידי/משרד)"]
+  ];
+  const LEVEL_DEFS = [
+    ["student", "🎓 סטודנט"],
+    ["intern", "🌱 מתמחה / Intern"],
+    ["entry", "🚀 ללא ניסיון (0)"],
+    ["junior01", "⚡ ג'וניור (0–1)"],
+    ["junior12", "💼 ג'וניור+ (1–2)"]
+  ];
+  const WORK_DEFS = [
+    ["remote", "🏠 מרחוק"],
+    ["hybrid", "🔀 היברידי"],
+    ["onsite", "🏢 משרד"]
+  ];
+  const REGION_DEFS = [
+    ["center", "מרכז ות\"א"],
+    ["shfela", "שפלה ולוד"],
+    ["sharon", "שרון והרצליה"],
+    ["jerusalem", "ירושלים"],
+    ["north", "צפון וחיפה"],
+    ["south", "דרום וב\"ש"],
+    ["remote", "מרחוק"]
+  ];
+
+  function renderMultiPillSet(hostId, defs, setObj, onToggle) {
+    const el = document.getElementById(hostId);
+    if (!el) return;
+    el.innerHTML = defs.map(([k, lbl]) => `<button type="button" class="multi-pill${setObj.has(k) ? " active" : ""}" data-k="${k}">${esc(lbl)}</button>`).join("");
+    el.querySelectorAll(".multi-pill").forEach((b) => {
+      b.onclick = () => {
+        const k = b.dataset.k;
+        if (setObj.has(k)) setObj.delete(k); else setObj.add(k);
+        syncMultiPillUI();
+        onToggle();
+      };
+    });
+  }
+  function syncMultiPillUI() {
+    renderMultiPillSet("fLevelChips", LEVEL_DEFS, SELECTED_LEVELS, renderJobs);
+    renderMultiPillSet("pinnedLevelChips", LEVEL_DEFS, SELECTED_LEVELS, renderJobs);
+    renderMultiPillSet("fWorkChips", WORK_DEFS, SELECTED_WORK_MODES, renderJobs);
+    renderMultiPillSet("pinnedWorkChips", WORK_DEFS, SELECTED_WORK_MODES, renderJobs);
+    renderMultiPillSet("fRegionChips", REGION_DEFS, SELECTED_REGIONS, renderJobs);
+    const tc = document.getElementById("simpleTrackChips");
+    if (tc) tc.style.display = PINNED_FILTERS.includes("tracks") ? "flex" : "none";
+    document.querySelectorAll("#pinnedQuickRow .pinned-group").forEach((g) => {
+      g.style.display = PINNED_FILTERS.includes(g.dataset.pin) ? "flex" : "none";
+    });
+  }
+
+  function renderCustomizeTab() {
+    const list = document.getElementById("cardTogglesList");
+    if (list) {
+      list.innerHTML = CARD_TOGGLE_DEFS.map(([k, lbl]) => `
+        <label class="builder-toggle"><span>${esc(lbl)}</span><input type="checkbox" data-ck="${k}" ${CARD_CONFIG[k] ? "checked" : ""} /></label>`).join("");
+      list.querySelectorAll("input[data-ck]").forEach((inp) => {
+        inp.onchange = () => {
+          CARD_CONFIG[inp.dataset.ck] = inp.checked;
+          try { localStorage.setItem("jr_card_config_v14", JSON.stringify(CARD_CONFIG)); } catch {}
+          renderSampleCardPreview();
+          if (JOBS.length) renderJobs();
+        };
+      });
+    }
+    const pinHost = document.getElementById("pinFiltersChecklist");
+    if (pinHost) {
+      pinHost.innerHTML = PIN_DEFS.map(([k, lbl]) => `
+        <label class="builder-toggle"><span>${esc(lbl)}</span><input type="checkbox" data-pk="${k}" ${PINNED_FILTERS.includes(k) ? "checked" : ""} /></label>`).join("");
+      pinHost.querySelectorAll("input[data-pk]").forEach((inp) => {
+        inp.onchange = () => {
+          const pk = inp.dataset.pk;
+          if (inp.checked && !PINNED_FILTERS.includes(pk)) PINNED_FILTERS.push(pk);
+          if (!inp.checked) PINNED_FILTERS = PINNED_FILTERS.filter((x) => x !== pk);
+          try { localStorage.setItem("jr_pinned_filters_v14", JSON.stringify(PINNED_FILTERS)); } catch {}
+          syncMultiPillUI();
+        };
+      });
+    }
+    renderSampleCardPreview();
+    renderSearchPresetsUI();
+  }
+
+  function renderSampleCardPreview() {
+    const host = document.getElementById("sampleCardPreview");
+    if (!host) return;
+    const sample = JOBS[0] || {
+      id: "sample_v14", title: "Junior Backend / Cyber Developer", company: "Check Point",
+      location: "Tel Aviv", work_mode: "Hybrid", domain: "Cyber SOC / Blue Team",
+      level: "Student / Junior", freshness: "חדש: 24 שעות", min_years_exp: 0,
+      required_skills: "Python, SQL, Linux, Docker, Git",
+      role_overview: "פיתוח שירותי אבטחה וניתוח אירועים בזמן אמת | עבודה עם צוות הנדסה ותשתיות ענן",
+      requirements_must: "ללא ניסיון / סטודנט (עד שנה יתרון) | סטודנט למדמ\"ח, יתרת 3 סמסטרים | שליטה ב-Python ו-Linux",
+      url: "https://jobs.checkpoint.com", primary_source: "Check Point", access_tier: 1, sources: ["Direct ATS"]
+    };
+    host.innerHTML = buildJobCardHtml({ ...sample, _m: sample._m || { score: 89, matchedSkills: ["Python", "Linux"], gapHits: ["Docker"], cvCandidates: [], bestCv: null, missingCrossCv: {} } }, 0, USER_COORDS || getUserCity(), false, true);
+  }
+
+  function captureCurrentPreset(name) {
+    return {
+      id: "pre_" + Date.now(),
+      name: String(name || "חיפוש שמור").trim().slice(0, 40),
+      q: document.getElementById("fSearch")?.value || "",
+      track: SIMPLE_TRACK_GROUP,
+      levels: [...SELECTED_LEVELS],
+      works: [...SELECTED_WORK_MODES],
+      regions: [...SELECTED_REGIONS],
+      city: getUserCity(),
+      radiusKm: parseInt(document.getElementById("fRadiusKm")?.value || "0", 10),
+      incRemote: LOC_INCLUDE_REMOTE,
+      domain: document.getElementById("fDomain")?.value || "",
+      minScore: document.getElementById("fMinScore")?.value || "0",
+      maxAge: document.getElementById("fMaxAge")?.value || "0",
+      sort: document.getElementById("fSort")?.value || "recent"
+    };
+  }
+  function applyPreset(pre) {
+    if (!pre) return;
+    ACTIVE_PRESET_ID = pre.id;
+    const set = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.value = String(v); };
+    set("fSearch", pre.q || "");
+    SIMPLE_TRACK_GROUP = pre.track || "";
+    document.querySelectorAll("#simpleTrackChips .track-chip").forEach((c) => c.classList.toggle("active", (c.dataset.trackGroup || "") === SIMPLE_TRACK_GROUP));
+    SELECTED_LEVELS = new Set(pre.levels || []);
+    SELECTED_WORK_MODES = new Set(pre.works || []);
+    SELECTED_REGIONS = new Set(pre.regions || []);
+    LOC_INCLUDE_REMOTE = pre.incRemote !== false;
+    const ir = document.getElementById("locIncludeRemote"); if (ir) ir.checked = LOC_INCLUDE_REMOTE;
+    if (pre.city) setUserCity(pre.city, true);
+    set("fRadiusKm", pre.radiusKm || 0);
+    set("fDomain", pre.domain || "");
+    set("fMinScore", pre.minScore || "0");
+    set("fMaxAge", pre.maxAge || "0");
+    set("fSort", pre.sort || "recent");
+    syncMultiPillUI();
+    updateLocTriggerUI();
+    renderSearchPresetsUI();
+    renderJobs();
+  }
+  function renderSearchPresetsUI() {
+    const bar = document.getElementById("searchPresetsList");
+    if (bar) {
+      bar.innerHTML = SEARCH_PRESETS.length
+        ? SEARCH_PRESETS.map((p) => `<button type="button" class="preset-pill${p.id === ACTIVE_PRESET_ID ? " active" : ""}" data-pre="${esc(p.id)}">${p.id === DEFAULT_PRESET_ID ? "⭐ " : ""}${esc(p.name)}</button>`).join("")
+        : `<span style="font-size:12px;color:var(--muted)">שמור שילובי סינון (למשל "סטודנט סייבר מרכז") למעבר בלחיצה</span>`;
+      bar.querySelectorAll(".preset-pill").forEach((b) => {
+        b.onclick = () => { const p = SEARCH_PRESETS.find((x) => x.id === b.dataset.pre); if (p) applyPreset(p); };
+      });
+    }
+    const mgr = document.getElementById("ccPresetsManager");
+    if (mgr) {
+      mgr.innerHTML = SEARCH_PRESETS.length
+        ? SEARCH_PRESETS.map((p) => `<div class="cc-hidden-item">
+            <div class="cc-hidden-item-main"><div class="cc-hidden-item-title">${p.id === DEFAULT_PRESET_ID ? "⭐ " : ""}${esc(p.name)}</div>
+            <div class="cc-hidden-item-meta">${esc(p.city || "ישראל")} • רדיוס ${p.radiusKm ? p.radiusKm + ' ק"מ' : "הכל"} • ${(p.levels || []).join(", ") || "כל הרמות"}</div></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="btn sec sm" data-pre-act="apply" data-id="${esc(p.id)}">הפעל</button>
+              <button type="button" class="btn sec sm" data-pre-act="def" data-id="${esc(p.id)}">${p.id === DEFAULT_PRESET_ID ? "✓ ברירת מחדל" : "☆ כברירת מחדל"}</button>
+              <button type="button" class="btn btn-dismiss sm" data-pre-act="del" data-id="${esc(p.id)}">🗑</button>
+            </div></div>`).join("")
+        : `<div class="cc-empty-state">עדיין לא שמרת חיפושים מותאמים אישית.</div>`;
+      mgr.querySelectorAll("button[data-pre-act]").forEach((b) => {
+        b.onclick = () => {
+          const id = b.dataset.id, act = b.dataset.preAct;
+          if (act === "apply") { applyPreset(SEARCH_PRESETS.find((x) => x.id === id)); window.openJobsView(); }
+          if (act === "def") { DEFAULT_PRESET_ID = DEFAULT_PRESET_ID === id ? "" : id; try { localStorage.setItem("jr_default_preset_v14", DEFAULT_PRESET_ID); } catch {} renderSearchPresetsUI(); toast("⭐ ברירת המחדל עודכנה"); }
+          if (act === "del") { SEARCH_PRESETS = SEARCH_PRESETS.filter((x) => x.id !== id); if (DEFAULT_PRESET_ID === id) DEFAULT_PRESET_ID = ""; try { localStorage.setItem("jr_search_presets_v14", JSON.stringify(SEARCH_PRESETS)); localStorage.setItem("jr_default_preset_v14", DEFAULT_PRESET_ID); } catch {} renderSearchPresetsUI(); }
+        };
+      });
+    }
+  }
+  function savePresetInteractive() {
+    const name = prompt("שם לחיפוש השמור (למשל: סייבר סטודנט מרכז):", SIMPLE_TRACK_GROUP ? `חיפוש ${SIMPLE_TRACK_GROUP}` : "החיפוש שלי");
+    if (!name || !name.trim()) return;
+    const pre = captureCurrentPreset(name.trim());
+    SEARCH_PRESETS.unshift(pre);
+    SEARCH_PRESETS = SEARCH_PRESETS.slice(0, 12);
+    ACTIVE_PRESET_ID = pre.id;
+    try { localStorage.setItem("jr_search_presets_v14", JSON.stringify(SEARCH_PRESETS)); } catch {}
+    renderSearchPresetsUI();
+    toast(`✅ החיפוש "${pre.name}" נשמר!`);
+    if (typeof window.__jrAutoSyncExt === "function") window.__jrAutoSyncExt(true);
+  }
+
+  function updateLocTriggerUI() {
+    const txt = document.getElementById("locTriggerText");
+    const btn = document.getElementById("locTriggerBtn");
+    const km = parseInt(document.getElementById("fRadiusKm")?.value || "0", 10);
+    const city = getUserCity();
+    if (txt) txt.textContent = km > 0 ? `📍 ${city} • עד ${km} ק"מ` : `📍 ${city} • הכל`;
+    if (btn) btn.classList.toggle("has-radius", km > 0);
+    document.querySelectorAll("#locRadiusChips .multi-pill").forEach((c) => c.classList.toggle("active", Number(c.dataset.km) === km));
+  }
+  function renderLocCityList(filter = "") {
+    const host = document.getElementById("locCityList");
+    if (!host || !Array.isArray(IL_CITY_COORDS)) return;
+    const q = filter.trim().toLowerCase();
+    const cur = getUserCity();
+    const matches = IL_CITY_COORDS.filter((c) => !q || c.label.toLowerCase().includes(q) || (c.aliases || []).some((a) => a.toLowerCase().includes(q)));
+    host.innerHTML = matches.map((c) => `<button type="button" class="loc-city-item${c.label === cur ? " active" : ""}" data-city="${esc(c.label)}">${esc(c.label)}</button>`).join("");
+    host.querySelectorAll(".loc-city-item").forEach((b) => {
+      b.onclick = () => {
+        USER_COORDS = null;
+        try { localStorage.removeItem("jr_user_coords"); } catch {}
+        setUserCity(b.dataset.city, false);
+        updateLocTriggerUI();
+        renderLocCityList(document.getElementById("locCitySearch")?.value || "");
+        if (typeof window.__jrAutoSyncExt === "function") window.__jrAutoSyncExt(true);
+      };
+    });
+  }
+
+  // Silent Auto-Sync helper to Chrome Extension Copilot Pro v10.1
+  window.__jrAutoSyncExt = (silent = true) => {
+    try {
+      const profile = typeof getProfileFromForm === "function" ? getProfileFromForm() : (USER?.profile || {});
+      const settings = typeof getCopilotSettingsFromForm === "function" ? getCopilotSettingsFromForm() : {};
+      postToExtension({
+        type: "JOB_RADAR_SYNC_ALL",
+        profile,
+        qa_bank: (typeof V10_QA_BANK !== "undefined" && V10_QA_BANK.length) ? V10_QA_BANK : null,
+        settings: {
+          ...settings,
+          userCity: getUserCity(),
+          userCoords: USER_COORDS,
+          alertMaxDistanceKm: parseInt(document.getElementById("fRadiusKm")?.value || "45", 10) || 45,
+          alertWorkModes: [...SELECTED_WORK_MODES],
+          alertLevels: [...SELECTED_LEVELS],
+          uiMood: CURRENT_MOOD,
+          uiTheme: document.documentElement.getAttribute("data-theme") || "light"
+        },
+        applied_jobs: Array.isArray(JOBS) ? JOBS.filter((j) => j.applied).map((j) => ({ job_id: j.id, url: j.url, title: j.title, company: j.company, applied_at: (j.applied_at || "").slice(0, 10), sent_cv: j.sent_cv_filename || "" })) : [],
+        hide_rules: HIDE_RULES,
+        search_presets: SEARCH_PRESETS,
+        auth_token: TOKEN,
+        api_base: API_BASE,
+        silent
+      });
+    } catch {}
+  };
+
+  // Load static 140+ Israeli company logos JSON + live Sheet overrides
+  (async function loadCompanyLogos() {
+    try {
+      const r = await fetch("company_logos.json");
+      if (r.ok) COMPANY_LOGOS = { ...COMPANY_LOGOS, ...(await r.json()) };
+    } catch {}
+    try {
+      const r2 = await fetch(API_BASE.replace(/\/+$/, "") + "/api/company-logos");
+      if (r2.ok) {
+        const j2 = await r2.json();
+        if (j2 && j2.logos) COMPANY_LOGOS = { ...COMPANY_LOGOS, ...j2.logos };
+      }
+    } catch {}
+    if (CURRENT_MOOD === "company" && JOBS.length) renderJobs();
+  })();
+
+  // Wire v14 controls
+  document.getElementById("customizeSearchBtn")?.addEventListener("click", () => window.openProfileView("customize"));
+  document.getElementById("savePresetQuickBtn")?.addEventListener("click", savePresetInteractive);
+  document.getElementById("ccSavePresetBtn")?.addEventListener("click", savePresetInteractive);
+  document.getElementById("cardPresetMinBtn")?.addEventListener("click", () => { CARD_CONFIG = { ...CARD_PRESETS.minimal }; try { localStorage.setItem("jr_card_config_v14", JSON.stringify(CARD_CONFIG)); } catch {} renderCustomizeTab(); renderJobs(); });
+  document.getElementById("cardPresetBalBtn")?.addEventListener("click", () => { CARD_CONFIG = { ...CARD_PRESETS.balanced }; try { localStorage.setItem("jr_card_config_v14", JSON.stringify(CARD_CONFIG)); } catch {} renderCustomizeTab(); renderJobs(); });
+  document.getElementById("cardPresetFullBtn")?.addEventListener("click", () => { CARD_CONFIG = { ...CARD_PRESETS.full }; try { localStorage.setItem("jr_card_config_v14", JSON.stringify(CARD_CONFIG)); } catch {} renderCustomizeTab(); renderJobs(); });
+
+  const drwBtn = document.getElementById("toggleFiltersDrawerBtn"), drw = document.getElementById("allFiltersDrawer");
+  if (drwBtn && drw) {
+    drwBtn.onclick = () => {
+      const open = drw.style.display === "block";
+      drw.style.display = open ? "none" : "block";
+      drwBtn.setAttribute("aria-expanded", String(!open));
+    };
+  }
+  const locBtn = document.getElementById("locTriggerBtn"), locPop = document.getElementById("locPopover");
+  if (locBtn && locPop) {
+    locBtn.onclick = (e) => {
+      e.stopPropagation();
+      const open = locPop.style.display === "block";
+      locPop.style.display = open ? "none" : "block";
+      locBtn.setAttribute("aria-expanded", String(!open));
+      if (!open) renderLocCityList(document.getElementById("locCitySearch")?.value || "");
+    };
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#locPickerWrap")) { locPop.style.display = "none"; locBtn.setAttribute("aria-expanded", "false"); }
+    });
+  }
+  document.getElementById("locCitySearch")?.addEventListener("input", (e) => renderLocCityList(e.target.value));
+  document.querySelectorAll("#locRadiusChips .multi-pill").forEach((c) => {
+    c.onclick = () => {
+      const rk = document.getElementById("fRadiusKm");
+      if (rk) rk.value = c.dataset.km || "0";
+      updateLocTriggerUI();
+      renderJobs();
+      if (typeof window.__jrAutoSyncExt === "function") window.__jrAutoSyncExt(true);
+    };
+  });
+  document.getElementById("locIncludeRemote")?.addEventListener("change", (e) => {
+    LOC_INCLUDE_REMOTE = Boolean(e.target.checked);
+    renderJobs();
+  });
+  document.getElementById("locGpsAutoBtn")?.addEventListener("click", () => {
+    if (!navigator.geolocation) { toast("הדפדפן לא תומך ב-GPS — בחר עיר מהרשימה", "err"); return; }
+    toast("📡 מאתר את המיקום שלך...");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        USER_COORDS = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+        try { localStorage.setItem("jr_user_coords", JSON.stringify(USER_COORDS)); } catch {}
+        const nearest = window.findNearestIsraelCity ? window.findNearestIsraelCity(pos.coords.latitude, pos.coords.longitude) : "תל אביב";
+        setUserCity(nearest, false);
+        updateLocTriggerUI();
+        renderLocCityList();
+        toast(`📍 זוהה מיקום מדויק ליד ${nearest}!`);
+        if (typeof window.__jrAutoSyncExt === "function") window.__jrAutoSyncExt(true);
+      },
+      () => toast("לא ניתנה הרשאת GPS — בחר עיר בקלות מהרשימה", "err"),
+      { timeout: 5000 }
+    );
+  });
+
+  // Boot initial v14 state + apply default saved preset if set
+  window.setUiMode("unified", true);
+  syncMultiPillUI();
+  updateLocTriggerUI();
+  renderSearchPresetsUI();
+  renderCustomizeTab();
   applyMood(CURRENT_MOOD, false);
+  if (DEFAULT_PRESET_ID) {
+    const dp = SEARCH_PRESETS.find((x) => x.id === DEFAULT_PRESET_ID);
+    if (dp) setTimeout(() => applyPreset(dp), 250);
+  }
 
 })();
 

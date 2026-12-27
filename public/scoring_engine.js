@@ -825,6 +825,36 @@
     { key: "kiryat_gat", label: "קריית גת", lat: 31.6100, lon: 34.7642, aliases: ["kiryat gat", "קריית גת"] },
     { key: "beer_sheva", label: "באר שבע", lat: 31.2530, lon: 34.7915, aliases: ["beer sheva", "be'er sheva", "beersheba", "באר שבע", "omer", "עומר"] },
     { key: "sderot", label: "שדרות", lat: 31.5250, lon: 34.5969, aliases: ["sderot", "שדרות"] },
+    { key: "givat_shmuel", label: "גבעת שמואל", lat: 32.0782, lon: 34.8473, aliases: ["givat shmuel", "גבעת שמואל"] },
+    { key: "gedera", label: "גדרה", lat: 31.8147, lon: 34.7796, aliases: ["gedera", "גדרה"] },
+    { key: "gan_yavne", label: "גן יבנה", lat: 31.7876, lon: 34.7068, aliases: ["gan yavne", "גן יבנה"] },
+    { key: "mazkeret_batya", label: "מזכרת בתיה", lat: 31.8536, lon: 34.8464, aliases: ["mazkeret batya", "מזכרת בתיה"] },
+    { key: "kfar_yona", label: "כפר יונה", lat: 32.3171, lon: 34.9355, aliases: ["kfar yona", "כפר יונה"] },
+    { key: "pardes_hanna", label: "פרדס חנה-כרכור", lat: 32.4730, lon: 34.9700, aliases: ["pardes hanna", "karkur", "פרדס חנה", "כרכור"] },
+    { key: "zichron_yaakov", label: "זכרון יעקב", lat: 32.5707, lon: 34.9517, aliases: ["zichron yaakov", "zikhron", "זכרון יעקב"] },
+    { key: "binyamina", label: "בנימינה", lat: 32.5210, lon: 34.9467, aliases: ["binyamina", "בנימינה"] },
+    { key: "nesher", label: "נשר", lat: 32.7667, lon: 35.0333, aliases: ["nesher", "נשר"] },
+    { key: "tirat_carmel", label: "טירת כרמל", lat: 32.7600, lon: 34.9719, aliases: ["tirat carmel", "טירת כרמל"] },
+    { key: "kiryat_ata", label: "קריית אתא", lat: 32.8055, lon: 35.1030, aliases: ["kiryat ata", "קריית אתא"] },
+    { key: "kiryat_bialik", label: "קריית ביאליק", lat: 32.8333, lon: 35.0833, aliases: ["kiryat bialik", "קריית ביאליק"] },
+    { key: "kiryat_motzkin", label: "קריית מוצקין", lat: 32.8372, lon: 35.0772, aliases: ["kiryat motzkin", "קריית מוצקין"] },
+    { key: "akko", label: "עכו", lat: 32.9278, lon: 35.0818, aliases: ["akko", "acre", "עכו"] },
+    { key: "nahariya", label: "נהריה", lat: 33.0059, lon: 35.0940, aliases: ["nahariya", "נהריה"] },
+    { key: "afula", label: "עפולה", lat: 32.6078, lon: 35.2897, aliases: ["afula", "עפולה"] },
+    { key: "tiberias", label: "טבריה", lat: 32.7922, lon: 35.5312, aliases: ["tiberias", "טבריה"] },
+    { key: "nazareth", label: "נצרת", lat: 32.6996, lon: 35.3035, aliases: ["nazareth", "נצרת", "nof hagalil", "נוף הגליל"] },
+    { key: "kiryat_shmona", label: "קריית שמונה", lat: 33.2073, lon: 35.5697, aliases: ["kiryat shmona", "קריית שמונה"] },
+    { key: "mevaseret", label: "מבשרת ציון", lat: 31.8017, lon: 35.1506, aliases: ["mevaseret", "מבשרת ציון"] },
+    { key: "maale_adumim", label: "מעלה אדומים", lat: 31.7767, lon: 35.2977, aliases: ["maale adumim", "מעלה אדומים"] },
+    { key: "meitar", label: "מיתר", lat: 31.3264, lon: 34.9383, aliases: ["meitar", "מיתר"] },
+    { key: "lehavim", label: "להבים", lat: 31.3711, lon: 34.8158, aliases: ["lehavim", "להבים"] },
+    { key: "arad", label: "ערד", lat: 31.2588, lon: 35.2128, aliases: ["arad", "ערד"] },
+    { key: "dimona", label: "דימונה", lat: 31.0700, lon: 35.0333, aliases: ["dimona", "דימונה"] },
+    { key: "netivot", label: "נתיבות", lat: 31.4220, lon: 34.5956, aliases: ["netivot", "נתיבות"] },
+    { key: "ofakim", label: "אופקים", lat: 31.3141, lon: 34.6203, aliases: ["ofakim", "אופקים"] },
+    { key: "eilat", label: "אילת", lat: 29.5577, lon: 34.9519, aliases: ["eilat", "אילת"] },
+    { key: "ariel", label: "אריאל", lat: 32.1045, lon: 35.1745, aliases: ["ariel", "אריאל"] },
+    { key: "even_yehuda", label: "אבן יהודה", lat: 32.2695, lon: 34.8878, aliases: ["even yehuda", "אבן יהודה"] },
   ];
 
   function resolveCityCoords(text) {
@@ -836,8 +866,13 @@
     return null;
   }
 
-  function computeDistanceKm(baseCityKey, locationText) {
-    const base = IL_CITY_COORDS.find((c) => c.key === baseCityKey) || resolveCityCoords(baseCityKey);
+  function computeDistanceKm(baseInput, locationText) {
+    let base = null;
+    if (baseInput && typeof baseInput === "object" && Number.isFinite(baseInput.lat) && Number.isFinite(baseInput.lon)) {
+      base = baseInput;
+    } else {
+      base = IL_CITY_COORDS.find((c) => c.key === baseInput || c.label === baseInput) || resolveCityCoords(baseInput);
+    }
     const target = resolveCityCoords(locationText);
     if (!base || !target) return null;
     const toRad = (d) => (d * Math.PI) / 180;
@@ -1009,10 +1044,18 @@ const V98_ISRAEL_COORDS = {
   "חולון": [32.0158, 34.7874], "אשדוד": [31.8044, 34.6553], "אילת": [29.5577, 34.9519]
 };
 function findNearestIsraelCity(lat, lon) {
+  const list = (typeof window !== "undefined" && window.JobRadarEngine && Array.isArray(window.JobRadarEngine.IL_CITY_COORDS))
+    ? window.JobRadarEngine.IL_CITY_COORDS
+    : [];
+  const toRad = (d) => (d * Math.PI) / 180;
+  const hav = (la1, lo1, la2, lo2) => {
+    const a = Math.sin(toRad(la2 - la1) / 2) ** 2 + Math.cos(toRad(la1)) * Math.cos(toRad(la2)) * Math.sin(toRad(lo2 - lo1) / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  };
   let best = "תל אביב", bestD = 1e9;
-  for (const [city, [clat, clon]] of Object.entries(V98_ISRAEL_COORDS)) {
-    const d = Math.hypot(lat - clat, lon - clon);
-    if (d < bestD) { bestD = d; best = city; }
+  for (const c of list) {
+    const d = hav(lat, lon, c.lat, c.lon);
+    if (d < bestD) { bestD = d; best = c.label; }
   }
   return best;
 }
