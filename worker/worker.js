@@ -245,6 +245,114 @@ function detectAgencyFlag(job) {
   return 0;
 }
 
+// 5-Tier Publisher Trust & Zero-Login Directness Ranker
+// Tier 1 (100): Direct Company ATS (No Login!) | Tier 2 (80): Enterprise ATS / Gov
+// Tier 3 (65): Open Public Boards (No Login)   | Tier 4 (40): Login-Walled Boards | Tier 5 (20): Agencies
+const TIER1_DIRECT_NO_LOGIN = [
+  "greenhouse.io", "lever.co", "ashbyhq.com", "comeet.com", "comeet.co",
+  "smartrecruiters.com", "workable.com", "bamboohr.com", "breezy.hr",
+  "recruitee.com", "pinpointhq.com", "rippling.com", "personio.de",
+  "personio.com", "teamtailor.com", "jazzhr.com",
+  "jobs.careers.microsoft.com", "amazon.jobs",
+  "careers.elbitsystems.com", "careers.rafael.co.il", "jobs.iai.co.il",
+  "careers.eladsoft.com", "careers.matrix.co.il"
+];
+const TIER2_ENTERPRISE_GOV = [
+  "myworkdayjobs.com", "successfactors.eu", "successfactors.com",
+  "icims.com", "taleo.net", "jobvite.com", "jobs.gov.il", "gov.il", "digijob"
+];
+const TIER3_OPEN_BOARDS = [
+  "secrettelaviv.com", "drushim.co.il", "hire-me.co.il", "goozali.com",
+  "secrethunter.io", "startupnationcentral.org", "jobmaster.co.il",
+  "techjobs.co.il", "jobinfo.co.il", "student.co.il", "welcometothejungle.com",
+  "remotive.com", "arbeitnow.com", "himalayas.app", "jobicy.com", "korotchaim.com"
+];
+const TIER4_LOGIN_BOARDS = [
+  "linkedin.com", "glassdoor.com", "indeed.com", "wellfound.com", "alljobs.co.il"
+];
+const TIER5_AGENCIES = [
+  "gotfriends.co.il", "sqlink.com", "ethosia.co.il", "nisha.co.il",
+  "dialog.co.il", "seev.co.il", "cps.co.il", "experis.co.il",
+  "manpower.co.il", "ors.co.il", "sahbak.co.il"
+];
+
+function hostMatches(host, list) {
+  return list.some((d) => host === d || host.endsWith("." + d));
+}
+
+function inferPublisherName(url, fallbackSource = "") {
+  try {
+    const host = new URL(String(url || "")).hostname.toLowerCase().replace(/^www\./, "");
+    if (host.includes("greenhouse.io")) return "Greenhouse";
+    if (host.includes("ashbyhq.com")) return "Ashby";
+    if (host.includes("lever.co")) return "Lever";
+    if (host.includes("comeet.com") || host.includes("comeet.co")) return "Comeet";
+    if (host.includes("smartrecruiters.com")) return "SmartRecruiters";
+    if (host.includes("workable.com")) return "Workable";
+    if (host.includes("myworkdayjobs.com")) return "Workday";
+    if (host.includes("secrettelaviv.com")) return "Secret Tel Aviv";
+    if (host.includes("drushim.co.il")) return "Drushim IL";
+    if (host.includes("hire-me.co.il")) return "Hire-Me";
+    if (host.includes("goozali.com")) return "Goozali";
+    if (host.includes("secrethunter.io")) return "SecretHunter";
+    if (host.includes("jobmaster.co.il")) return "JobMaster";
+    if (host.includes("alljobs.co.il")) return "AllJobs";
+    if (host.includes("linkedin.com")) return "LinkedIn";
+    if (host.includes("remotive.com")) return "Remotive";
+    if (host.includes("gotfriends.co.il")) return "GotFriends";
+    if (host.includes("sqlink.com")) return "SQLink";
+    if (host.includes("sahbak.co.il")) return "Sahbak";
+    if (fallbackSource) return fallbackSource;
+    return host;
+  } catch {
+    return fallbackSource || "Direct";
+  }
+}
+
+function rankPublisherUrl(url, sourceName = "", company = "", summaryHe = "") {
+  const s = String(url || "").trim();
+  const label = sourceName || inferPublisherName(s);
+  try {
+    const u = new URL(s);
+    const host = u.hostname.toLowerCase();
+    const path = u.pathname.toLowerCase();
+    if (hostMatches(host, TIER5_AGENCIES) || detectAgencyFlag({ company, summary_he: summaryHe })) {
+      return { tier: 5, score: 20, no_login: false, source: label };
+    }
+    if (hostMatches(host, TIER1_DIRECT_NO_LOGIN) ||
+        ((host === "www.google.com" || host === "google.com") && path.startsWith("/about/careers/")) ||
+        path.includes("/careers/co/") || u.searchParams.has("positionuid") || u.searchParams.has("gh_jid")) {
+      return { tier: 1, score: 100, no_login: true, source: label };
+    }
+    if (hostMatches(host, TIER2_ENTERPRISE_GOV)) {
+      return { tier: 2, score: 80, no_login: false, source: label };
+    }
+    if (hostMatches(host, TIER3_OPEN_BOARDS)) {
+      return { tier: 3, score: 65, no_login: true, source: label };
+    }
+    if (hostMatches(host, TIER4_LOGIN_BOARDS)) {
+      return { tier: 4, score: 40, no_login: false, source: label };
+    }
+    // Company own domain career page (no third-party board)
+    if (path.includes("/career") || path.includes("/job") || host.startsWith("careers.") || host.startsWith("jobs.")) {
+      return { tier: 1, score: 92, no_login: true, source: label };
+    }
+    return { tier: 3, score: 55, no_login: true, source: label };
+  } catch {
+    return { tier: 4, score: 30, no_login: false, source: label };
+  }
+}
+
+function pickBestPublisher(sourceUrlsMap, company = "", summaryHe = "") {
+  let best = null;
+  for (const [src, u] of Object.entries(sourceUrlsMap || {})) {
+    if (!u || !/^https?:\/\//i.test(u)) continue;
+    const r = rankPublisherUrl(u, src, company, summaryHe);
+    if (!best || r.score > best.score) best = { ...r, url: u };
+  }
+  return best;
+}
+
 function normalizeIsoDate(raw) {
   const s = String(raw || "").trim();
   if (!s) return "";
@@ -334,23 +442,27 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
   for (const raw of jobsList) {
     const title = (raw.title || "").trim();
     const company = (raw.company || "").trim();
-    const url = (raw.url || "").trim();
+    const url = (raw.url || raw.job_url || "").trim();
     if (!title || !company || !url || !/^https?:\/\//i.test(url)) continue;
 
     const cKey = await computeCanonicalKey(raw);
     const cUrl = normalizeUrl(url);
-    const srcName = (raw.source || defaultSource).trim();
+    const srcName = (raw.source || inferPublisherName(url, defaultSource)).trim();
     const reqSkills = (raw.required_skills || "").trim();
     const niceSkills = (raw.nice_to_have_skills || "").trim();
     const minYears = parseMinYears(raw.min_years_exp);
     const summaryHe = (raw.summary_he || "").trim();
-    const directAts = isDirectAtsUrl(url) ? 1 : 0;
     const agencyFlag = detectAgencyFlag({ company, title, summary_he: summaryHe, url });
     const simhash = computeSimpleSimhash(`${company} ${title} ${reqSkills}`);
     const normDate = normalizeIsoDate(raw.published_date);
+    const domainVal = (raw.domain || raw.category || raw.cluster || "Software Student / General SWE").trim();
+    const levelVal = (raw.level || raw.experience_level || "Student / Junior").trim();
+
+    const incomingRank = rankPublisherUrl(url, srcName, company, summaryHe);
+    const directAts = incomingRank.tier <= 2 ? 1 : (isDirectAtsUrl(url) ? 1 : 0);
 
     const existing = await env.DB.prepare(
-      "SELECT id, url, sources_json, published_date, freshness, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, updated_at FROM jobs WHERE canonical_key = ? OR canonical_url = ? ORDER BY updated_at DESC LIMIT 1"
+      "SELECT id, url, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, updated_at FROM jobs WHERE canonical_key = ? OR canonical_url = ? ORDER BY updated_at DESC LIMIT 1"
     ).bind(cKey, cUrl).first();
 
     if (existing) {
@@ -358,9 +470,19 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
       if (!Array.isArray(sources)) sources = [];
       if (!sources.includes(srcName)) sources.push(srcName);
 
-      const bestUrl = (!isDirectAtsUrl(existing.url) && directAts === 1) ? url : existing.url;
-      const bestDirect = (existing.is_direct_ats || directAts) ? 1 : 0;
-      const bestAgency = agencyFlag; // recompute cleanly so fixed heuristics can clear old false positives
+      const sourceUrls = safeJsonParse(existing.source_urls_json, {});
+      if (existing.url && !Object.values(sourceUrls).includes(existing.url)) {
+        const oldSrc = existing.primary_source || sources[0] || inferPublisherName(existing.url);
+        sourceUrls[oldSrc] = existing.url;
+      }
+      sourceUrls[srcName] = url;
+
+      const bestPub = pickBestPublisher(sourceUrls, company, summaryHe || existing.summary_he || "");
+      const bestUrl = bestPub ? bestPub.url : existing.url;
+      const bestPrimarySource = bestPub ? bestPub.source : (existing.primary_source || srcName);
+      const bestTier = bestPub ? bestPub.tier : (existing.access_tier || incomingRank.tier);
+      const bestDirect = (bestTier <= 2 || existing.is_direct_ats || directAts) ? 1 : 0;
+      const bestAgency = (bestTier === 5 || agencyFlag) ? 1 : 0;
       const prevNormDate = normalizeIsoDate(existing.published_date);
       const bestDate = (normDate && (!prevNormDate || normDate > prevNormDate)) ? normDate : (prevNormDate || existing.published_date);
       const bestFreshness = raw.freshness || existing.freshness;
@@ -377,27 +499,401 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
       }
 
       await env.DB.prepare(
-        "UPDATE jobs SET url = ?, sources_json = ?, published_date = ?, freshness = ?, repost_count = ?, simhash = ?, is_direct_ats = ?, agency_flag = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, summary_he = ?, updated_at = ? WHERE id = ?"
-      ).bind(bestUrl, JSON.stringify(sources), bestDate, bestFreshness, repostCount, simhash, bestDirect, bestAgency, bestReq, bestNice, bestMinYrs, bestSummary, now, existing.id).run();
+        "UPDATE jobs SET url = ?, sources_json = ?, source_urls_json = ?, primary_source = ?, access_tier = ?, published_date = ?, freshness = ?, repost_count = ?, simhash = ?, is_direct_ats = ?, agency_flag = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, summary_he = ?, updated_at = ? WHERE id = ?"
+      ).bind(bestUrl, JSON.stringify(sources), JSON.stringify(sourceUrls), bestPrimarySource, bestTier, bestDate, bestFreshness, repostCount, simhash, bestDirect, bestAgency, bestReq, bestNice, bestMinYrs, bestSummary, now, existing.id).run();
       merged++;
     } else {
       const id = crypto.randomUUID();
+      const sourceUrls = { [srcName]: url };
       await env.DB.prepare(
-        `INSERT INTO jobs (id, canonical_key, canonical_url, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, simhash, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, sources_json, priority, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO jobs (id, canonical_key, canonical_url, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, simhash, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, sources_json, source_urls_json, primary_source, access_tier, priority, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).bind(
         id, cKey, cUrl, title, company, url,
-        raw.location || "Israel", raw.work_mode || "Hybrid", raw.level || "Student / Junior",
-        raw.scope || "Flexible", raw.domain || raw.cluster || "Software Student / General SWE",
+        raw.location || "Israel", raw.work_mode || "Hybrid", levelVal,
+        raw.scope || "Flexible", domainVal,
         raw.freshness || "עדכני: 3-7 ימים", normDate || now.slice(0, 10),
         raw.first_seen_at || now, simhash, directAts, agencyFlag,
         reqSkills, niceSkills, minYears, summaryHe,
-        JSON.stringify([srcName]), raw.priority || "בינונית", now, now
+        JSON.stringify([srcName]), JSON.stringify(sourceUrls), srcName, incomingRank.tier,
+        raw.priority || "בינונית", now, now
       ).run();
       inserted++;
     }
   }
   return { fetched: jobsList.length, inserted, merged };
+}
+
+// ============================================================================
+// DIRECT ATS & PUBLIC RSS HARVESTER (v9.10 — 0 AI Quota, Zero-Login Direct Links)
+// ============================================================================
+const DIRECT_HARVEST_BATCHES = [
+  // Batch 0: Greenhouse Cyber & Cloud Infra (10 verified live IL boards)
+  [
+    { type: "greenhouse", slug: "catonetworks", name: "Cato Networks" },
+    { type: "greenhouse", slug: "wizinc", name: "Wiz" },
+    { type: "greenhouse", slug: "axonius", name: "Axonius" },
+    { type: "greenhouse", slug: "transmitsecurity", name: "Transmit Security" },
+    { type: "greenhouse", slug: "apiiro", name: "Apiiro" },
+    { type: "greenhouse", slug: "torq", name: "Torq" },
+    { type: "greenhouse", slug: "saltsecurity", name: "Salt Security" },
+    { type: "greenhouse", slug: "bigid", name: "BigID" },
+    { type: "greenhouse", slug: "sweetsecurity", name: "Sweet Security" },
+    { type: "greenhouse", slug: "orcasecurity", name: "Orca Security" },
+  ],
+  // Batch 1: Greenhouse SaaS, FinTech & Growth (10 verified live IL boards)
+  [
+    { type: "greenhouse", slug: "payoneer", name: "Payoneer" },
+    { type: "greenhouse", slug: "via", name: "Via" },
+    { type: "greenhouse", slug: "riskified", name: "Riskified" },
+    { type: "greenhouse", slug: "jfrog", name: "JFrog" },
+    { type: "greenhouse", slug: "appsflyer", name: "AppsFlyer" },
+    { type: "greenhouse", slug: "similarweb", name: "Similarweb" },
+    { type: "greenhouse", slug: "wolt", name: "Wolt" },
+    { type: "greenhouse", slug: "gongio", name: "Gong" },
+    { type: "greenhouse", slug: "fireblocks", name: "Fireblocks" },
+    { type: "greenhouse", slug: "taboola", name: "Taboola" },
+  ],
+  // Batch 2: Greenhouse + Ashby (14 verified live IL boards)
+  [
+    { type: "greenhouse", slug: "forter", name: "Forter" },
+    { type: "greenhouse", slug: "yotpo", name: "Yotpo" },
+    { type: "greenhouse", slug: "elastic", name: "Elastic" },
+    { type: "greenhouse", slug: "datadog", name: "Datadog" },
+    { type: "greenhouse", slug: "legitsecurity", name: "Legit Security" },
+    { type: "greenhouse", slug: "optimove", name: "Optimove" },
+    { type: "greenhouse", slug: "island", name: "Island" },
+    { type: "greenhouse", slug: "lightrun", name: "Lightrun" },
+    { type: "ashby", slug: "lemonade", name: "Lemonade" },
+    { type: "ashby", slug: "honeybook", name: "HoneyBook" },
+    { type: "ashby", slug: "glow", name: "Glow" },
+    { type: "ashby", slug: "finout", name: "Finout" },
+    { type: "ashby", slug: "unit", name: "Unit" },
+    { type: "ashby", slug: "redis", name: "Redis" },
+  ],
+  // Batch 3: Lever + SmartRecruiters + Official Open RSS/JSON Feeds (5 verified live sources)
+  [
+    { type: "lever", slug: "walkme", name: "WalkMe" },
+    { type: "lever", slug: "cloudinary", name: "Cloudinary" },
+    { type: "smartrecruiters", slug: "Wix2", name: "Wix" },
+    { type: "rss_secrettelaviv", url: "https://jobs.secrettelaviv.com/wpjobboard/xml/rss/?filter=active&hide_filled%5B0%5D=1", name: "Secret Tel Aviv" },
+    { type: "remotive", url: "https://remotive.com/api/remote-jobs?limit=60", name: "Remotive" },
+  ],
+];
+
+const HARVEST_SKILLS_LIST = [
+  "Python", "Java", "JavaScript", "TypeScript", "C++", "C#", "Go", "Rust", "SQL", "NoSQL", "Bash",
+  "React", "Angular", "Vue", "Node.js", "Spring Boot", "Django", "FastAPI", ".NET", "GraphQL", "REST APIs",
+  "Linux", "Docker", "Kubernetes", "AWS", "GCP", "Azure", "Terraform", "CI/CD", "Git", "Jenkins", "GitHub Actions",
+  "Playwright", "Selenium", "Cypress", "Pytest", "Jira", "QA", "Automation",
+  "SIEM", "SOC", "Splunk", "Networking", "TCP/IP", "Firewall", "AppSec", "Pentest", "Malware Analysis", "Cybersecurity",
+  "Active Directory", "Microsoft 365", "Google Workspace", "Help Desk", "Troubleshooting", "IT Support",
+  "Machine Learning", "PyTorch", "TensorFlow", "LLM", "Data Analysis", "Pandas", "Spark", "Snowflake", "Kafka", "Redis", "PostgreSQL", "MongoDB", "Android", "iOS", "Swift", "Kotlin", "Flutter", "Embedded", "RTOS"
+];
+
+function stripHtmlBasic(html) {
+  return String(html || "")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isIsraelLoc(loc) {
+  return /\b(israel|tel aviv|tlv|herzliya|haifa|jerusalem|ramat gan|petah tikva|ra'?anana|beer ?sheva|rehovot|yokneam|hod hasharon|netanya|kfar saba|lod|rishon|modi'?in|caesarea|nes ziona|holon|bnei brak|givatayim|airport city|matam|il\b|ישראל|תל אביב|רמת גן|הרצליה|חיפה|ירושלים|פתח תקווה|באר שבע|רחובות|רעננה|לוד|חולון)\b/i.test(String(loc || ""));
+}
+
+function normalizeIsraelLoc(rawLoc, fallback = "Tel Aviv") {
+  const s = String(rawLoc || "");
+  if (/tel aviv|tlv|תל אביב/i.test(s)) return "Tel Aviv";
+  if (/ramat gan|רמת גן/i.test(s)) return "Ramat Gan";
+  if (/herzliya|הרצליה/i.test(s)) return "Herzliya";
+  if (/petah tikva|פתח תקווה/i.test(s)) return "Petah Tikva";
+  if (/haifa|matam|yokneam|חיפה|יקנעם/i.test(s)) return "Haifa";
+  if (/jerusalem|ירושלים/i.test(s)) return "Jerusalem";
+  if (/beer ?sheva|באר שבע/i.test(s)) return "Beer Sheva";
+  if (/rehovot|nes ziona|רחובות|נס ציונה/i.test(s)) return "Rehovot / Nes Ziona";
+  if (/ra'?anana|kfar saba|hod hasharon|רעננה|כפר סבא/i.test(s)) return "Ra'anana";
+  if (/lod|airport city|לוד/i.test(s)) return "Lod / Airport City";
+  if (/rishon|ראשון לציון/i.test(s)) return "Rishon LeZion";
+  if (/remote/i.test(s)) return "Remote Israel";
+  return fallback;
+}
+
+function classifyOfficialDomain(title, body = "") {
+  const t = String(title || "").toLowerCase();
+  const full = `${t} ${String(body || "").slice(0, 600).toLowerCase()}`;
+  if (/\b(soc|blue team|siem|security operations|incident response|security analyst|cyber analyst)\b/.test(t)) return "Cyber SOC / Blue Team";
+  if (/\b(pentest|penetration|appsec|application security|red team|offensive)\b/.test(t)) return "Pentest & AppSec";
+  if (/\b(malware|threat research|security research|vulnerability|reverse engineer)\b/.test(t)) return "Security Research / Malware";
+  if (/\b(grc|iam|identity|compliance|infosec|information security|cybersecurity|security)\b/.test(t)) return "GRC & IAM";
+  if (/\b(sdet|qa automation|automation engineer|test automation|playwright|selenium)\b/.test(t)) return "QA Automation & SDET";
+  if (/\b(qa|quality assurance|manual qa|test engineer|tester)\b/.test(t)) return "QA Manual";
+  if (/\b(help ?desk|it support|technical support|support engineer|tier 1|noc|it technician|it junior|it specialist)\b/.test(t)) return "IT & Helpdesk / NOC";
+  if (/\b(sysadmin|system admin|network engineer|networking|infrastructure engineer)\b/.test(t)) return "System Admin & Networking";
+  if (/\b(devops|sre|cloud engineer|kubernetes|platform engineer|ai ops|mlops)\b/.test(t)) return "DevOps & Cloud";
+  if (/\b(embedded|firmware|rtos|fpga|vlsi|asic|chip|c\+\+|low[- ]level|verification|hardware)\b/.test(t)) return "Embedded / C / C++ / Low-Level";
+  if (/\b(algorithm|machine learning|ml engineer|ai engineer|deep learning|data scientist|nlp|computer vision)\b/.test(t)) return "Algorithms & AI/ML";
+  if (/\b(data analyst|data engineer|bi |business intelligence|analytics|fraud analyst|risk analyst)\b/.test(t)) return "Data & BI";
+  if (/\b(android|ios|mobile|flutter|react native)\b/.test(t)) return "Mobile (Android/iOS)";
+  if (/\b(frontend|front[- ]end|react|angular|vue|ui engineer)\b/.test(t)) return "Frontend";
+  if (/\b(backend|back[- ]end|server|java |golang|node\.?js|\.net|php|python developer)\b/.test(t)) return "Backend";
+  if (/\b(full[- ]?stack)\b/.test(t)) return "Fullstack";
+  if (/\b(rpa|scripting)\b/.test(t)) return "Automation & Scripting / RPA";
+  if (/\b(product|tech ops|solutions engineer|implementation|enablement)\b/.test(t)) return "Product / Tech Ops";
+  if (/\b(security|cyber)\b/.test(full)) return "Cyber SOC / Blue Team";
+  return "Software Student / General SWE";
+}
+
+function extractTechSkills(text) {
+  const s = String(text || "");
+  const found = [];
+  for (const sk of HARVEST_SKILLS_LIST) {
+    const escSk = sk.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`(^|[^a-zA-Z0-9+#])${escSk}($|[^a-zA-Z0-9+#])`, "i");
+    if (re.test(s)) found.push(sk);
+    if (found.length >= 10) break;
+  }
+  return found;
+}
+
+function evaluateDirectJob(raw, allowGlobalRemote = false) {
+  const title = String(raw.title || "").trim();
+  const company = String(raw.company || "").trim();
+  const url = String(raw.url || "").trim();
+  const body = stripHtmlBasic(raw.body || "");
+  if (!title || !company || !url) return null;
+
+  // 1. Reject Senior / Management / Non-Tech Noise in Title
+  if (/\b(senior|sr\.?|staff|principal|lead|team lead|tech lead|director|vp|vice president|head of|chief|cto|ciso|manager|architect|partner|president|counsel|attorney|lawyer|accountant|payroll|recruiter|talent acquisition|hrbp|human resources|account executive|sales development|sdr|bdr|sales rep|sales manager|customer success manager|marketing manager|office manager|executive assistant|bookkeeper|controller|payroll)\b/i.test(title)) {
+    return null;
+  }
+  // Reject talent pool / general application ghosts
+  if (/\b(talent pool|general application|future opportunit|don't see your role|מאגר מועמדים)\b/i.test(title)) {
+    return null;
+  }
+
+  // 2. Require either tech-relevant title OR explicit student/intern/junior signal
+  const hasJuniorSignal = /\b(student|intern|internship|junior|jr\.?|entry[- ]?level|graduate|new grad|associate|tier 1|help ?desk|noc|soc|סטודנט|ג'וניור|ללא ניסיון)\b/i.test(title);
+  const hasTechRole = /\b(software|developer|engineer|qa|sdet|test|cyber|security|soc|appsec|pentest|malware|it |help ?desk|support|noc|devops|cloud|sre|data|analyst|ai|ml|algorithm|backend|frontend|fullstack|full stack|mobile|android|ios|embedded|firmware|network|system|automation|python|java|react|node|researcher|tech ops|solutions|enablement|fraud)\b/i.test(title);
+  if (!hasJuniorSignal && !hasTechRole) return null;
+
+  // 3. Location check (Israel required unless allowGlobalRemote)
+  const locRaw = String(raw.location || "");
+  if (!allowGlobalRemote && !isIsraelLoc(locRaw)) return null;
+  if (allowGlobalRemote && !/(worldwide|anywhere|emea|europe|israel|global)/i.test(locRaw)) return null;
+
+  // 4. Body experience-years gate (Anti Fake-Junior Trap)
+  let minYears = 0;
+  if (body.length > 40) {
+    const highYoe = body.match(/\b([3-9]|1\d)\s*(\+|plus|\s*-\s*\d+)?\s*(years?|yrs?)\s+(of\s+)?(experience|hands[- ]on|proven|relevant|professional|industry|working)/i)
+      || body.match(/at least\s+([3-9]|1\d)\s+(years?|yrs?)/i)
+      || body.match(/minimum\s+(of\s+)?([3-9]|1\d)\s+(years?|yrs?)/i)
+      || body.match(/ניסיון\s+(של\s+)?([3-9]|1\d)\+?\s*שנ/i);
+    if (highYoe && !/\b(student|intern|internship|סטודנט)\b/i.test(title)) return null;
+
+    if (/\b2\s*(\+|plus)?\s*(years?|yrs?)\s+(of\s+)?(experience|proven|hands[- ]on)/i.test(body)) minYears = 2;
+    else if (/\b1\s*(\+|plus|\s*-\s*2)?\s*(years?|yrs?)\s+(of\s+)?(experience|proven|hands[- ]on)/i.test(body)) minYears = 1;
+  }
+
+  const isStudent = /\b(student|intern|internship|סטודנט)\b/i.test(`${title} ${body.slice(0, 400)}`);
+  const level = isStudent ? "Student" : (minYears === 0 ? "Entry-Level" : "Junior");
+  const fullText = `${title} ${locRaw} ${body.slice(0, 1200)}`;
+  const workMode = /\b(remote|work from home|מהבית)\b/i.test(fullText) && !/\b(on[- ]?site|hybrid)\b/i.test(locRaw)
+    ? "Remote"
+    : (/\b(hybrid|היברידי)\b/i.test(fullText) ? "Hybrid" : "On-site");
+  const scope = isStudent ? "חלקית / סטודנט" : (/\b(shifts|24\/7|משמרות)\b/i.test(fullText) ? "משמרות" : "משרה מלאה");
+  const domain = classifyOfficialDomain(title, body);
+  const skills = extractTechSkills(`${title} ${body.slice(0, 3000)}`);
+  const pubDate = normalizeIsoDate(raw.published_date) || new Date().toISOString().slice(0, 10);
+  const ageDays = Math.max(0, Math.floor((Date.now() - Date.parse(pubDate)) / 86400000));
+  if (ageDays > 45) return null;
+
+  const freshness = ageDays <= 1 ? "חדש: 24 שעות" : (ageDays <= 7 ? "טרי: 2-7 ימים" : (ageDays <= 14 ? "סביר: 8-14 ימים" : "ישן: 15+ ימים"));
+  const priority = (minYears === 0 && ageDays <= 7) ? "גבוהה" : (minYears >= 2 || ageDays > 21 ? "נמוכה" : "בינונית");
+  const normLoc = allowGlobalRemote ? "Remote Israel" : normalizeIsraelLoc(locRaw, "Tel Aviv");
+  const snippet = body ? body.slice(0, 220).trim() + (body.length > 220 ? "..." : "") : `${title} at ${company} (${normLoc})`;
+
+  return {
+    canonical_key: raw.canonical_key || "",
+    title,
+    company,
+    url,
+    location: normLoc,
+    work_mode: workMode,
+    level,
+    scope,
+    domain,
+    freshness,
+    published_date: pubDate,
+    required_skills: skills.slice(0, 7).join(", "),
+    nice_to_have_skills: skills.slice(7, 12).join(", "),
+    min_years_exp: minYears,
+    source: raw.source,
+    summary_he: snippet,
+    priority,
+  };
+}
+
+async function fetchJsonSafe(url, timeoutMs = 8000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(url, { headers: { "User-Agent": "JobRadar-DirectHarvester/9.10" }, redirect: "follow", signal: ctrl.signal });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchTextSafe(url, timeoutMs = 8000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(url, { headers: { "User-Agent": "JobRadar-DirectHarvester/9.10" }, redirect: "follow", signal: ctrl.signal });
+    if (!r.ok) return "";
+    return await r.text();
+  } catch {
+    return "";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function harvestSingleSource(src) {
+  const out = [];
+  if (src.type === "greenhouse") {
+    const data = await fetchJsonSafe(`https://boards-api.greenhouse.io/v1/boards/${src.slug}/jobs?content=true`);
+    for (const j of (data?.jobs || [])) {
+      const ev = evaluateDirectJob({
+        canonical_key: `gh_${src.slug}_${j.id}`,
+        title: j.title,
+        company: src.name,
+        url: j.absolute_url,
+        location: j.location?.name || "",
+        body: j.content || "",
+        published_date: j.updated_at || j.first_published || "",
+        source: "Greenhouse",
+      });
+      if (ev) out.push(ev);
+    }
+  } else if (src.type === "ashby") {
+    const data = await fetchJsonSafe(`https://api.ashbyhq.com/posting-api/job-board/${src.slug}`);
+    for (const j of (data?.jobs || [])) {
+      const loc = [j.location, j.address?.postalAddress?.addressLocality, j.address?.postalAddress?.addressCountry].filter(Boolean).join(", ");
+      const ev = evaluateDirectJob({
+        canonical_key: `ashby_${src.slug}_${j.id}`,
+        title: j.title,
+        company: src.name,
+        url: j.jobUrl || j.applyUrl,
+        location: loc,
+        body: j.descriptionPlain || j.descriptionHtml || "",
+        published_date: j.publishedAt || "",
+        source: "Ashby",
+      });
+      if (ev) out.push(ev);
+    }
+  } else if (src.type === "lever") {
+    const list = await fetchJsonSafe(`https://api.lever.co/v0/postings/${src.slug}?mode=json`);
+    for (const j of (Array.isArray(list) ? list : [])) {
+      const loc = [j.categories?.location, ...(j.categories?.allLocations || [])].filter(Boolean).join(", ");
+      const body = [j.descriptionPlain || "", ...(j.lists || []).map((l) => `${l.text}: ${l.content}`)].join(" ");
+      const ev = evaluateDirectJob({
+        canonical_key: `lever_${src.slug}_${j.id}`,
+        title: j.text,
+        company: src.name,
+        url: j.hostedUrl || j.applyUrl,
+        location: loc,
+        body,
+        published_date: j.createdAt ? new Date(j.createdAt).toISOString() : "",
+        source: "Lever",
+      });
+      if (ev) out.push(ev);
+    }
+  } else if (src.type === "smartrecruiters") {
+    const data = await fetchJsonSafe(`https://api.smartrecruiters.com/v1/companies/${src.slug}/postings?country=il&limit=100`);
+    for (const j of (data?.content || [])) {
+      const loc = [j.location?.city, j.location?.country || "Israel"].filter(Boolean).join(", ");
+      const ev = evaluateDirectJob({
+        canonical_key: `sr_${src.slug}_${j.id}`,
+        title: j.name,
+        company: src.name,
+        url: `https://jobs.smartrecruiters.com/${src.slug}/${j.id}`,
+        location: loc,
+        body: `${j.department?.label || ""} ${j.experienceLevel?.label || ""} ${j.typeOfEmployment?.label || ""}`,
+        published_date: j.releasedDate || "",
+        source: "SmartRecruiters",
+      });
+      if (ev) out.push(ev);
+    }
+  } else if (src.type === "rss_secrettelaviv") {
+    const xml = await fetchTextSafe(src.url);
+    const items = xml.match(/<item>[\s\S]*?<\/item>/gi) || [];
+    for (const it of items) {
+      const getTag = (t) => {
+        const m = it.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)<\\/${t}>`, "i"));
+        return m ? stripHtmlBasic(m[1]) : "";
+      };
+      const title = getTag("title");
+      const link = getTag("link");
+      const desc = getTag("description");
+      const pubDate = getTag("pubDate");
+      const comp = getTag("company_name") || "Tel Aviv Tech";
+      const city = getTag("company_city") || "Tel Aviv, Israel";
+      const ev = evaluateDirectJob({
+        canonical_key: "",
+        title,
+        company: comp,
+        url: link,
+        location: `${city}, Israel`,
+        body: desc,
+        published_date: pubDate,
+        source: "Secret Tel Aviv",
+      });
+      if (ev) out.push(ev);
+    }
+  } else if (src.type === "remotive") {
+    const data = await fetchJsonSafe(src.url);
+    for (const j of (data?.jobs || [])) {
+      const ev = evaluateDirectJob({
+        canonical_key: `remotive_${j.id}`,
+        title: j.title,
+        company: j.company_name,
+        url: j.url,
+        location: j.candidate_required_location || "Worldwide",
+        body: j.description || "",
+        published_date: j.publication_date || "",
+        source: "Remotive",
+      }, true);
+      if (ev) out.push(ev);
+    }
+  }
+  return out;
+}
+
+async function harvestDirectSources(env, batchIdx = 0) {
+  const now = new Date().toISOString();
+  const idx = ((parseInt(batchIdx, 10) || 0) % DIRECT_HARVEST_BATCHES.length + DIRECT_HARVEST_BATCHES.length) % DIRECT_HARVEST_BATCHES.length;
+  const sources = DIRECT_HARVEST_BATCHES[idx];
+  try {
+    const results = await Promise.all(sources.map((s) => harvestSingleSource(s).catch(() => [])));
+    const allJobs = results.flat();
+    const stats = allJobs.length ? await upsertJobsBatch(env, allJobs, "Direct ATS Harvester") : { fetched: 0, inserted: 0, merged: 0 };
+    await env.DB.prepare(
+      "INSERT INTO sync_runs (source, fetched, inserted, merged, status, error, ran_at) VALUES (?, ?, ?, ?, 'ok', '', ?)"
+    ).bind(`Direct ATS Batch ${idx}`, stats.fetched, stats.inserted, stats.merged, now).run();
+    return { ok: true, batch: idx, sources_polled: sources.length, ...stats, ran_at: now };
+  } catch (err) {
+    const msg = String(err.message || err);
+    await env.DB.prepare(
+      "INSERT INTO sync_runs (source, fetched, inserted, merged, status, error, ran_at) VALUES (?, 0, 0, 0, 'error', ?, ?)"
+    ).bind(`Direct ATS Batch ${idx}`, msg.slice(0, 300), now).run();
+    return { ok: false, batch: idx, error: msg };
+  }
 }
 
 async function syncFromGeminiSheet(env) {
@@ -534,9 +1030,11 @@ async function syncCompletedProfilesFromBridge(env) {
 
 export default {
   async scheduled(event, env, ctx) {
+    const autoBatch = Math.floor(Date.now() / (15 * 60 * 1000)) % DIRECT_HARVEST_BATCHES.length;
     ctx.waitUntil(Promise.all([
       syncFromGeminiSheet(env),
       syncCompletedProfilesFromBridge(env),
+      harvestDirectSources(env, autoBatch),
       env.DB.prepare("DELETE FROM rate_limits WHERE reset_at < ?").bind(Date.now()).run().catch(() => {}),
     ]));
   },
@@ -679,9 +1177,11 @@ export default {
 
         return json({
           ok: true,
-          version: "9.9.0-monitored-drive-import",
+          version: "9.10.0-direct-harvester-trust-rank",
           observability_enabled: true,
           cron_schedule: "*/15 * * * *",
+          direct_harvester_batches: DIRECT_HARVEST_BATCHES.length,
+          direct_sources_count: DIRECT_HARVEST_BATCHES.reduce((a, b) => a + b.length, 0),
           d1_latency_ms: d1LatencyMs,
           max_cvs: MAX_CVS_PER_USER,
           invite_required: Boolean(env.INVITE_CODE),
@@ -1096,10 +1596,18 @@ export default {
         const enriched = jobs.map((j) => {
           const st = stateMap[j.id] || {};
           const sources = safeJsonParse(j.sources_json, []);
+          const sourceUrls = safeJsonParse(j.source_urls_json, {});
+          const primarySource = j.primary_source || (Array.isArray(sources) && sources[0]) || inferPublisherName(j.url);
+          if (j.url && !Object.keys(sourceUrls).length) sourceUrls[primarySource] = j.url;
+          const pubRank = rankPublisherUrl(j.url, primarySource, j.company, j.summary_he);
           const derivedStage = st.stage && VALID_STAGES.has(st.stage) ? st.stage : (st.applied ? "applied" : "new");
           return {
             ...j,
             sources: Array.isArray(sources) ? sources : [],
+            source_urls: sourceUrls,
+            primary_source: primarySource,
+            access_tier: j.access_tier || pubRank.tier,
+            no_login_direct: pubRank.no_login,
             stage: derivedStage,
             applied: Boolean(st.applied || ["applied", "screen", "interview", "offer", "rejected", "ghosted"].includes(derivedStage)),
             applied_at: st.applied_at || "",
@@ -1251,7 +1759,22 @@ export default {
         return json({ ok: true, ...stats }, 200, request, env);
       }
 
-      // Manual Gemini Sync
+      // Direct ATS & Public RSS On-Demand Harvest (?batch=0|1|2|3)
+      if (path === "/api/sync/direct" && request.method === "POST") {
+        const ingestKey = request.headers.get("X-Ingest-Key") || "";
+        const isAdmin = Boolean(env.INGEST_KEY && timingSafeEqualStr(ingestKey, env.INGEST_KEY));
+        const auth = await getAuthUser(request, env);
+        if (!isAdmin && !auth) return json({ error: "Unauthorized" }, 401, request, env);
+        if (!isAdmin && !(await checkRateLimit(env, "sync:direct:global", 2, 5 * 60 * 1000))) {
+          return json({ error: "סנכרון ישיר בוצע בדקות האחרונות. נסה שוב בעוד מספר דקות." }, 429, request, env);
+        }
+        const bParam = url.searchParams.get("batch");
+        const bIdx = bParam !== null ? parseInt(bParam, 10) : (Math.floor(Date.now() / (15 * 60 * 1000)) % DIRECT_HARVEST_BATCHES.length);
+        const res = await harvestDirectSources(env, bIdx);
+        return json(res, res.ok ? 200 : 500, request, env);
+      }
+
+      // Manual Gemini Sync (+ current Direct ATS batch)
       if (path === "/api/sync/gemini" && request.method === "POST") {
         const ingestKey = request.headers.get("X-Ingest-Key") || "";
         const isAdmin = Boolean(env.INGEST_KEY && timingSafeEqualStr(ingestKey, env.INGEST_KEY));
@@ -1260,9 +1783,20 @@ export default {
         if (!isAdmin && !(await checkRateLimit(env, "sync:gemini:global", 1, 5 * 60 * 1000))) {
           return json({ error: "סנכרון ידני בוצע בדקות האחרונות. נסה שוב בעוד 5 דקות." }, 429, request, env);
         }
-        const [jobsRes, profRes] = await Promise.all([syncFromGeminiSheet(env), syncCompletedProfilesFromBridge(env)]);
-        const res = { ...jobsRes, profiles_synced: profRes.synced || 0 };
-        return json(res, res.ok ? 200 : 500, request, env);
+        const autoBatch = Math.floor(Date.now() / (15 * 60 * 1000)) % DIRECT_HARVEST_BATCHES.length;
+        const [jobsRes, profRes, directRes] = await Promise.all([
+          syncFromGeminiSheet(env),
+          syncCompletedProfilesFromBridge(env),
+          harvestDirectSources(env, autoBatch),
+        ]);
+        const res = {
+          ...jobsRes,
+          inserted: (jobsRes.inserted || 0) + (directRes.inserted || 0),
+          merged: (jobsRes.merged || 0) + (directRes.merged || 0),
+          direct_batch: directRes,
+          profiles_synced: profRes.synced || 0,
+        };
+        return json(res, jobsRes.ok ? 200 : 500, request, env);
       }
 
       return json({ error: "Not found" }, 404, request, env);

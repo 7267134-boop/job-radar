@@ -53,6 +53,9 @@ CREATE TABLE IF NOT EXISTS jobs (
   min_years_exp INTEGER DEFAULT 0,
   summary_he TEXT DEFAULT '',
   sources_json TEXT DEFAULT '[]',
+  source_urls_json TEXT DEFAULT '{}',
+  primary_source TEXT DEFAULT '',
+  access_tier INTEGER DEFAULT 3,
   priority TEXT DEFAULT 'בינונית',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL

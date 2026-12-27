@@ -120,6 +120,13 @@
       drive_import_err: (msg) => `❌ שגיאה ביבוא מ-Drive: ${msg}`,
       cv_disabled_toast: '✅ מצב ללא קו"ח הופעל — ניתן לגלוש ולהגיש למשרות בחופשיות.',
       cv_enabled_toast: '✅ התאמת קורות חיים הופעלה מחדש.',
+      src_direct_nologin: 'גישה ישירה ללא הרשמה',
+      src_official_portal: 'פורטל מעסיק רשמי',
+      src_open_board: 'מקור פתוח (ללא הרשמה)',
+      src_source: 'מקור',
+      src_agency: 'חברת השמה',
+      src_all_publishers: 'כל המקורות והקישורים הישירים למשרה זו:',
+      src_more: (n) => `+${n} מקורות`,
     },
     en: {
       page_title: 'Job Radar v9.9 — Live Hi-Tech Jobs, CRM & Optional CV Vault',
@@ -240,6 +247,13 @@
       drive_import_err: (msg) => `❌ Drive import failed: ${msg}`,
       cv_disabled_toast: '✅ Browse-without-CV mode enabled — all jobs & CRM remain fully active.',
       cv_enabled_toast: '✅ CV matching re-enabled.',
+      src_direct_nologin: 'Direct No-Login',
+      src_official_portal: 'Official Employer Portal',
+      src_open_board: 'Open Board (No Login)',
+      src_source: 'Source',
+      src_agency: 'Placement Agency',
+      src_all_publishers: 'All Publishers & Direct Links for This Role:',
+      src_more: (n) => `+${n} more`,
     },
   };
 

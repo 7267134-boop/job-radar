@@ -85,6 +85,45 @@
     return /samsung|via|taboola|microsoft|google|nvidia|amazon|meta|palo alto|crowdstrike|hibob|at-bay|wiz|check point|cyberark|sentinelone|cato|imperva/i.test(c) || /comeet|greenhouse|lever|ashby|wellfound|hiring\.cafe/i.test(s);
   }
 
+  function guessPublisherTier(url, srcName = "", agencyFlag = false) {
+    if (agencyFlag || /gotfriends|sqlink|ethosia|nisha|dialog|seev|cps|experis|manpower|ors|sahbak/i.test(`${srcName} ${url}`)) return 5;
+    if (/greenhouse\.io|lever\.co|ashbyhq\.com|comeet\.com|comeet\.co|smartrecruiters\.com|workable\.com|bamboohr\.com|breezy\.hr|recruitee\.com|pinpointhq\.com|rippling\.com|jobs\.careers\.microsoft\.com|amazon\.jobs/i.test(String(url || ""))) return 1;
+    if (/myworkdayjobs\.com|successfactors\.|icims\.com|taleo\.net|jobvite\.com|jobs\.gov\.il|\.gov\.il/i.test(String(url || ""))) return 2;
+    if (/secrettelaviv\.com|drushim\.co\.il|hire-me\.co\.il|goozali\.com|secrethunter\.io|startupnationcentral\.org|jobmaster\.co\.il|techjobs\.co\.il|jobinfo\.co\.il|remotive\.com|arbeitnow\.com|himalayas\.app|jobicy\.com/i.test(String(url || ""))) return 3;
+    if (/linkedin\.com|glassdoor\.com|indeed\.com|wellfound\.com|alljobs\.co\.il/i.test(String(url || ""))) return 4;
+    return 3;
+  }
+
+  function getTierLabel(tier, src) {
+    if (tier === 1) return `⚡ ${T("src_direct_nologin")} • ${src} ↗`;
+    if (tier === 2) return `🏢 ${T("src_official_portal")} • ${src} ↗`;
+    if (tier === 3) return `🔗 ${T("src_open_board")} • ${src} ↗`;
+    if (tier === 5) return `🏷️ ${T("src_agency")}: ${src} ↗`;
+    return `🌐 ${T("src_source")}: ${src} ↗`;
+  }
+
+  function buildSourceAttributionHtml(j, compact = false) {
+    const src = j.primary_source || (j.sources && j.sources[0]) || "Source";
+    const tier = Number(j.access_tier || guessPublisherTier(j.url, src, Boolean(j.agency_flag)));
+    const safeUrl = /^https?:\/\//i.test(String(j.url || "")) ? j.url : "#";
+    const extraCount = Math.max(0, Object.keys(j.source_urls || {}).length - 1);
+    const label = getTierLabel(tier, src);
+    const extraHtml = extraCount > 0 ? `<span class="source-extra-badge">${esc(T("src_more", extraCount))}</span>` : "";
+    return `<div class="source-attr-row${compact ? " compact" : ""}"><a class="source-link-pill tier-${tier}" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="${esc(safeUrl)}"><bdi dir="auto">${esc(label)}</bdi></a>${extraHtml}</div>`;
+  }
+
+  function buildModalSourcesHtml(j) {
+    const map = (j.source_urls && Object.keys(j.source_urls).length) ? { ...j.source_urls } : {};
+    const primarySrc = j.primary_source || (j.sources && j.sources[0]) || "Source";
+    if (j.url && !Object.values(map).includes(j.url)) map[primarySrc] = j.url;
+    const entries = Object.entries(map)
+      .filter(([, u]) => /^https?:\/\//i.test(String(u || "")))
+      .map(([src, u]) => ({ src, url: u, tier: guessPublisherTier(u, src, Boolean(j.agency_flag)) }))
+      .sort((a, b) => a.tier - b.tier);
+    if (!entries.length) return "";
+    return `<div class="modal-sources-box"><div class="modal-sources-title">${esc(T("src_all_publishers"))}</div><div class="modal-sources-list">${entries.map((e) => `<a class="source-link-pill tier-${e.tier}" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer"><bdi dir="auto">${esc(getTierLabel(e.tier, e.src))}</bdi></a>`).join("")}</div></div>`;
+  }
+
   function buildV97IntelBadges(j, activeCv) {
     const refDate = j.published_date || j.first_seen_at || j.created_at;
     const ageD = refDate ? Math.max(0, Math.floor((Date.now() - Date.parse(refDate)) / 86400000)) : 0;
@@ -597,8 +636,10 @@
                 <span class="tag sal-tag" title="Salary benchmark">💰 ${esc(salShort)}</span>
               </div>
               ${!CV_DISABLED && activeCv ? `<div class="simple-cv-pill"><span>📄 ${isEn() ? "Best CV:" : 'קו"ח מומלץ:'}</span><bdi class="mono" dir="ltr">${esc(activeCv.filename)}</bdi></div>` : ""}
+              ${buildSourceAttributionHtml(j, true)}
               <div class="simple-card-foot" onclick="event.stopPropagation()">
                 <button type="button" class="btn green" onclick="openApply('${esc(j.id)}')">⚡ ${esc(T("open_details"))}</button>
+                <a class="btn sec sm" href="${esc(/^https?:\/\//i.test(String(j.url || "")) ? j.url : "#")}" target="_blank" rel="noopener noreferrer" title="${esc(T("direct_apply"))}" aria-label="${esc(T("direct_apply"))}">↗</a>
                 <button type="button" class="btn sec sm" onclick="openApply('${esc(j.id)}','intel')">🔍 ${isEn() ? "Salary & Info" : "שכר ופרטים"}</button>
                 <button type="button" class="btn sec sm" title="${esc(T("save_job"))}" aria-label="${esc(T("save_job"))}" onclick="quickPatchJob('${esc(j.id)}',{stage:'${j.stage === "saved" ? "new" : "saved"}'})">${j.stage === "saved" ? "📌" : "🔖"}</button>
                 <button type="button" class="btn sec sm" title="${esc(T("hide_job"))}" aria-label="${esc(T("hide_job"))}" onclick="openHideModal('${esc(j.id)}')">🙈</button>
@@ -744,9 +785,11 @@
             ${(m.matchedSkills.length || gapHtml) ? `<div class="must-nice-row"><span class="mn-label">חובה:</span>${m.matchedSkills.slice(0, 4).map((k) => `<span class="tag kw">✓ <bdi dir="ltr">${esc(k)}</bdi></span>`).join("")}${gapHtml}</div>` : ""}
             ${j.nice_to_have_skills ? `<div class="must-nice-row"><span class="mn-label">יתרון:</span>${String(j.nice_to_have_skills).split(/[,;|]+/).map((s) => s.trim()).filter(Boolean).slice(0, 4).map((n) => `<span class="tag nice-tag"><bdi dir="ltr">${esc(n)}</bdi></span>`).join("")}</div>` : ""}
           </div>` : ""}
+          ${buildSourceAttributionHtml(j, false)}
 
           <div class="card-actions" onclick="event.stopPropagation()">
             <button class="btn green" onclick="openApply('${esc(j.id)}')">⚡ הגשה + מגייס</button>
+            <a class="btn sec btn-icon" href="${esc(/^https?:\/\//i.test(String(j.url || "")) ? j.url : "#")}" target="_blank" rel="noopener noreferrer" title="${esc(T("direct_apply"))}" aria-label="${esc(T("direct_apply"))}">↗</a>
             <button class="btn sec" onclick="quickPatchJob('${esc(j.id)}',{stage:'${j.stage === "saved" ? "new" : "saved"}'})">${j.stage === "saved" ? "📌 שמור" : "שמור"}</button>
             <button class="btn sec btn-icon" title="הסתר עם סיבה" aria-label="הסתר משרה" onclick="openHideModal('${esc(j.id)}')">🙈</button>
           </div>
@@ -1008,7 +1051,8 @@
     document.getElementById("mMatchBox").innerHTML =
       `<b>פירוט ניקוד שקוף:</b> תחום +${b.domainPts}/22 | מיומנויות +${b.skillPts}/34 | רמה +${b.levelPts}/16 | מיקום +${b.locPts}/10 | טריות +${b.freshPts}/10 | כותרת +${b.titlePts}/8 | קנס -${b.penalty}` +
       (j.required_skills ? `<div style="margin-top:4px"><b>📌 חובה:</b> <bdi dir="ltr">${esc(j.required_skills)}</bdi></div>` : "") +
-      (j.nice_to_have_skills ? `<div style="margin-top:2px;color:var(--muted)"><b>✨ יתרון:</b> <bdi dir="ltr">${esc(j.nice_to_have_skills)}</bdi></div>` : "");
+      (j.nice_to_have_skills ? `<div style="margin-top:2px;color:var(--muted)"><b>✨ יתרון:</b> <bdi dir="ltr">${esc(j.nice_to_have_skills)}</bdi></div>` : "") +
+      buildModalSourcesHtml(j);
 
     const renderOutreachPanel = () => {
       const out = generateOutreach(j, selectedCv, p, m);
