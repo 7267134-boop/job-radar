@@ -76,7 +76,7 @@ function doGet(e) {
   const action = params.action || "health";
   try {
     if (action === "health") {
-      return jsonOut_({ ok: true, service: "JobRadar-DriveBridge/9.8.4", ts: new Date().toISOString() });
+      return jsonOut_({ ok: true, service: "JobRadar-DriveBridge/9.9.0", ts: new Date().toISOString() });
     }
 
     if (action === "download_cv") {
@@ -166,6 +166,41 @@ function doPost(e) {
       return jsonOut_({
         ok: true,
         drive_file_id: file.getId(),
+        drive_folder_id: folder.getId(),
+        size_bytes: bytes.length,
+        status: "PENDING",
+      });
+    }
+
+    if (action === "import_cv_from_drive") {
+      const userId = String(body.user_id || "");
+      const cvId = String(body.cv_id || "");
+      const srcFileId = String(body.source_drive_file_id || "").trim();
+      const isDefault = body.is_default ? "1" : "0";
+      if (!userId || !cvId || !srcFileId) return jsonOut_({ ok: false, error: "Missing import_cv_from_drive fields" });
+
+      const srcFile = DriveApp.getFileById(srcFileId);
+      const blob = srcFile.getBlob();
+      const bytes = blob.getBytes();
+      if (!bytes || bytes.length === 0 || bytes.length > 5 * 1024 * 1024) {
+        return jsonOut_({ ok: false, error: "PDF file is empty or exceeds 5MB limit" });
+      }
+      const origName = String(body.filename || srcFile.getName() || "cv.pdf").replace(/[\\/]/g, "_").slice(0, 180);
+      const safeName = origName.toLowerCase().endsWith(".pdf") ? origName : (origName + ".pdf");
+      const folder = getUserFolder_(cfg.vaultName, userId);
+      const copied = folder.createFile(Utilities.newBlob(bytes, "application/pdf", safeName));
+      const now = new Date().toISOString();
+
+      const sh = getQueueSheet_(cfg.sheetId);
+      sh.appendRow([
+        userId, cvId, safeName, copied.getId(), folder.getId(),
+        isDefault, "PENDING", now, "", "", "", ""
+      ]);
+
+      return jsonOut_({
+        ok: true,
+        filename: safeName,
+        drive_file_id: copied.getId(),
         drive_folder_id: folder.getId(),
         size_bytes: bytes.length,
         status: "PENDING",

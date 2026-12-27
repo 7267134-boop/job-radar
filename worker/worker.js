@@ -553,17 +553,145 @@ export default {
 
     try {
       if (path === "/api/health") {
-        const lastSync = await env.DB.prepare("SELECT * FROM sync_runs ORDER BY id DESC LIMIT 5").all();
-        const cnt = await env.DB.prepare("SELECT COUNT(*) as total FROM jobs").first();
+        const deep = url.searchParams.get("deep") === "1";
+        const tD1 = Date.now();
+        const [lastSync, cnt, srcRows] = await Promise.all([
+          env.DB.prepare("SELECT * FROM sync_runs ORDER BY id DESC LIMIT 10").all(),
+          env.DB.prepare("SELECT COUNT(*) as total FROM jobs").first(),
+          env.DB.prepare("SELECT sources_json, COUNT(*) as cnt FROM jobs GROUP BY sources_json ORDER BY cnt DESC").all(),
+        ]);
+        const d1LatencyMs = Date.now() - tD1;
+        const syncRuns = lastSync.results || [];
+        const totalJobs = cnt?.total || 0;
+
+        const srcCounts = {};
+        for (const r of (srcRows.results || [])) {
+          const arr = safeJsonParse(r.sources_json, []);
+          const names = Array.isArray(arr) && arr.length ? arr : ["Unknown"];
+          for (const s of names) srcCounts[s] = (srcCounts[s] || 0) + Number(r.cnt || 0);
+        }
+        const sourceBreakdown = Object.entries(srcCounts)
+          .map(([source, count]) => ({ source, count }))
+          .sort((a, b) => b.count - a.count);
+
+        const warnings = [];
+        const driveBridgeConfigured = Boolean(env.DRIVE_BRIDGE_URL && env.BRIDGE_SECRET);
+        const sheetFeedConfigured = Boolean(env.GEMINI_SHEET_CSV_URL);
+        if (!driveBridgeConfigured) {
+          warnings.push({
+            level: "error",
+            code: "DRIVE_BRIDGE_UNCONFIGURED",
+            message_he: "חיבור Drive Bridge (מייל אישור וכספת PDF) אינו מוגדר.",
+            message_en: "Drive Bridge (welcome emails & PDF vault) is not configured.",
+          });
+        }
+        if (!sheetFeedConfigured) {
+          warnings.push({
+            level: "error",
+            code: "SHEET_FEED_UNCONFIGURED",
+            message_he: "כתובת גיליון המשרות (GEMINI_SHEET_CSV_URL) אינה מוגדרת.",
+            message_en: "Live jobs feed URL (GEMINI_SHEET_CSV_URL) is not configured.",
+          });
+        }
+        const lastSheetRun = syncRuns.find((r) => String(r.source || "").includes("Sheet"));
+        if (!lastSheetRun) {
+          warnings.push({
+            level: "warn",
+            code: "NO_SHEET_SYNC_YET",
+            message_he: "טרם בוצע סנכרון משרות מגיליון ה-Live Feed.",
+            message_en: "No live jobs feed sync has run yet.",
+          });
+        } else if (lastSheetRun.status !== "ok") {
+          warnings.push({
+            level: "error",
+            code: "SHEET_SYNC_ERROR",
+            message_he: `סנכרון גיליון המשרות האחרון נכשל: ${lastSheetRun.error || "שגיאה לא ידועה"}`,
+            message_en: `Latest live jobs sheet sync failed: ${lastSheetRun.error || "Unknown error"}`,
+          });
+        } else if (Date.now() - Date.parse(lastSheetRun.ran_at || 0) > 65 * 60 * 1000) {
+          warnings.push({
+            level: "warn",
+            code: "SHEET_SYNC_STALE",
+            message_he: "הסנכרון האוטומטי (Cron) לא רץ מעל שעה.",
+            message_en: "Automatic Cron sync has not run for over 60 minutes.",
+          });
+        }
+        const lastCvSync = syncRuns.find((r) => String(r.source || "").includes("CV Sync"));
+        if (lastCvSync && lastCvSync.status !== "ok") {
+          warnings.push({
+            level: "warn",
+            code: "CV_SYNC_LAST_ERROR",
+            message_he: `ריצת סנכרון פרופילי CV האחרונה דווחה על שגיאה (${lastCvSync.error || "error"}) — תתעדכן בריצת ה-Cron הבאה.`,
+            message_en: `Last CV profile sync reported an error (${lastCvSync.error || "error"}) — will refresh on the next Cron tick.`,
+          });
+        }
+        if (totalJobs === 0) {
+          warnings.push({
+            level: "warn",
+            code: "ZERO_JOBS",
+            message_he: "אין כרגע משרות ב-D1. הרץ סנכרון או בדוק את הגיליון.",
+            message_en: "No jobs currently stored in D1. Trigger a sync or check the feed sheet.",
+          });
+        } else if (sourceBreakdown.length <= 2) {
+          warnings.push({
+            level: "info",
+            code: "LOW_SOURCE_DIVERSITY",
+            message_he: `כרגע רק ${sourceBreakdown.length} מקורות מזרימים משרות (${sourceBreakdown.map((x) => x.source).join(", ")}). ודא שכל משימות ה-Gemini Scheduled Actions וטריגר ה-Gmail פעילים.`,
+            message_en: `Only ${sourceBreakdown.length} sources currently feed jobs (${sourceBreakdown.map((x) => x.source).join(", ")}). Verify all Gemini Scheduled Actions and Gmail triggers are active.`,
+          });
+        }
+
+        let probes = null;
+        if (deep) {
+          probes = {};
+          if (sheetFeedConfigured) {
+            const tS = Date.now();
+            try {
+              const ctrl = new AbortController();
+              const timer = setTimeout(() => ctrl.abort(), 8000);
+              const sr = await fetch(env.GEMINI_SHEET_CSV_URL, { redirect: "follow", signal: ctrl.signal });
+              clearTimeout(timer);
+              const txt = await sr.text();
+              const rows = Math.max(0, txt.trim().split(/\r?\n/).length - 1);
+              probes.sheet = { ok: sr.ok, status: sr.status, latency_ms: Date.now() - tS, rows };
+              if (!sr.ok) {
+                warnings.push({ level: "error", code: "SHEET_PROBE_FAIL", message_he: `בדיקה חיה לגיליון נכשלה (HTTP ${sr.status}).`, message_en: `Live sheet probe failed (HTTP ${sr.status}).` });
+              }
+            } catch (e) {
+              probes.sheet = { ok: false, latency_ms: Date.now() - tS, error: String(e.message || e) };
+              warnings.push({ level: "error", code: "SHEET_PROBE_FAIL", message_he: "בדיקה חיה לגיליון המשרות נכשלה.", message_en: "Live sheet probe failed." });
+            }
+          }
+          if (driveBridgeConfigured) {
+            const tB = Date.now();
+            try {
+              const br = await callDriveBridgeGet(env, { action: "health" });
+              probes.drive_bridge = { ok: Boolean(br.ok), latency_ms: Date.now() - tB, service: br.service || "", error: br.error || "" };
+              if (!br.ok) {
+                warnings.push({ level: "error", code: "BRIDGE_PROBE_FAIL", message_he: `Drive Bridge החזיר שגיאה: ${br.error || "error"}`, message_en: `Drive Bridge returned error: ${br.error || "error"}` });
+              }
+            } catch (e) {
+              probes.drive_bridge = { ok: false, latency_ms: Date.now() - tB, error: String(e.message || e) };
+              warnings.push({ level: "error", code: "BRIDGE_PROBE_FAIL", message_he: "Drive Bridge אינו מגיב.", message_en: "Drive Bridge is unreachable." });
+            }
+          }
+        }
+
         return json({
           ok: true,
-          version: "9.8.4-welcome-email",
+          version: "9.9.0-monitored-drive-import",
+          observability_enabled: true,
+          cron_schedule: "*/15 * * * *",
+          d1_latency_ms: d1LatencyMs,
           max_cvs: MAX_CVS_PER_USER,
           invite_required: Boolean(env.INVITE_CODE),
-          drive_bridge_configured: Boolean(env.DRIVE_BRIDGE_URL && env.BRIDGE_SECRET),
-          sheet_feed_configured: Boolean(env.GEMINI_SHEET_CSV_URL),
-          total_jobs: cnt?.total || 0,
-          sync_runs: lastSync.results || [],
+          drive_bridge_configured: driveBridgeConfigured,
+          sheet_feed_configured: sheetFeedConfigured,
+          total_jobs: totalJobs,
+          source_breakdown: sourceBreakdown,
+          warnings,
+          probes,
+          sync_runs: syncRuns,
         }, 200, request, env);
       }
 
@@ -750,6 +878,118 @@ export default {
           ok: true,
           stored_in_drive: Boolean(driveFileId),
           cv: { id: cvId, filename, drive_file_id: driveFileId, analysis_status: analysisStatus, track_id: trackId, track_label: trackLabel, keywords, anti_keywords: "", is_default: isDefault, size_bytes: buf.byteLength, uploaded_at: now },
+        }, 200, request, env);
+      }
+
+      if (path === "/api/cvs/import-drive" && request.method === "POST") {
+        const auth = await getAuthUser(request, env);
+        if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
+        const countRow = await env.DB.prepare("SELECT COUNT(*) as c FROM user_cvs WHERE user_id = ?").bind(auth.uid).first();
+        const currCount = countRow?.c || 0;
+        if (currCount >= MAX_CVS_PER_USER) return json({ error: `הגעת למגבלת ${MAX_CVS_PER_USER} קורות חיים למשתמש.` }, 400, request, env);
+
+        const body = await readBoundedJson(request, 16384);
+        const rawUrl = String(body.drive_url || "").trim();
+        let fileId = "";
+        const m1 = rawUrl.match(/\/file\/d\/([a-zA-Z0-9_-]{15,80})/);
+        const m2 = rawUrl.match(/[?&]id=([a-zA-Z0-9_-]{15,80})/);
+        const m3 = rawUrl.match(/^([a-zA-Z0-9_-]{20,80})$/);
+        if (m1) fileId = m1[1];
+        else if (m2) fileId = m2[1];
+        else if (m3) fileId = m3[1];
+        if (!fileId) {
+          return json({ error: "קישור Google Drive לא תקין. הדבק קישור לקובץ PDF ב-Drive (למשל drive.google.com/file/d/...)." }, 400, request, env);
+        }
+
+        const cvId = crypto.randomUUID();
+        const isDefault = currCount === 0 ? 1 : 0;
+        const trackId = String(body.track_id || "general_swe").slice(0, 64);
+        const trackLabel = String(body.track_label || "Software Student / General SWE").slice(0, 100);
+        const keywords = String(body.keywords || "").slice(0, 1000);
+        const now = new Date().toISOString();
+
+        let filename = sanitizeFilename(body.filename || `Drive_CV_${fileId.slice(0, 8)}.pdf`);
+        if (!filename.toLowerCase().endsWith(".pdf")) filename += ".pdf";
+        let driveFileId = "";
+        let sizeBytes = 0;
+        let analysisStatus = "LOCAL_ONLY";
+
+        // 1. Try native Drive-to-Drive import via Apps Script Bridge (supports private shared files too)
+        if (env.DRIVE_BRIDGE_URL && env.BRIDGE_SECRET) {
+          const directBridge = await callDriveBridgePost(env, {
+            action: "import_cv_from_drive",
+            user_id: auth.uid,
+            cv_id: cvId,
+            source_drive_file_id: fileId,
+            filename: body.filename ? filename : "",
+            is_default: isDefault === 1,
+          }).catch(() => ({ ok: false, error: "bridge_error" }));
+          if (directBridge.ok && directBridge.drive_file_id) {
+            driveFileId = directBridge.drive_file_id;
+            if (directBridge.filename) filename = sanitizeFilename(directBridge.filename);
+            sizeBytes = Number(directBridge.size_bytes || 0);
+            analysisStatus = "PENDING";
+          }
+        }
+
+        // 2. Fallback: fetch shared Google Drive PDF directly and upload into Drive Vault via upload_cv
+        if (!driveFileId) {
+          const dlUrl = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`;
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 15000);
+          let resp;
+          try {
+            resp = await fetch(dlUrl, { redirect: "follow", signal: ctrl.signal, headers: { "User-Agent": "JobRadar-CloudflareWorker/9.9.0" } });
+          } finally {
+            clearTimeout(timer);
+          }
+          if (!resp.ok) {
+            return json({ error: `לא ניתן להוריד את הקובץ מ-Google Drive (HTTP ${resp.status}). ודא שהקובץ משותף כ-"כל מי שיש לו קישור יכול לצפות".` }, 400, request, env);
+          }
+          const cd = resp.headers.get("Content-Disposition") || "";
+          const fnStar = cd.match(/filename\*=UTF-8''([^;]+)/i);
+          const fnPlain = cd.match(/filename="([^"]+)"/i);
+          if (!body.filename && (fnStar || fnPlain)) {
+            try { filename = sanitizeFilename(decodeURIComponent((fnStar ? fnStar[1] : fnPlain[1]).trim())); } catch {}
+          }
+          const buf = await resp.arrayBuffer();
+          if (buf.byteLength === 0 || buf.byteLength > MAX_PDF_BYTES) {
+            return json({ error: "קובץ ה-PDF מ-Drive ריק או גדול מ-5MB." }, 400, request, env);
+          }
+          const magic = new TextDecoder().decode(new Uint8Array(buf.slice(0, 5)));
+          if (magic !== "%PDF-") {
+            return json({ error: "הקובץ ב-Google Drive אינו נגיש כ-PDF פתוח. הגדר שיתוף 'כל מי שיש לו קישור → צפייה' ונסה שוב." }, 400, request, env);
+          }
+          sizeBytes = buf.byteLength;
+          const b64 = arrayBufferToBase64(buf);
+          const bridgeRes = await callDriveBridgePost(env, {
+            action: "upload_cv",
+            user_id: auth.uid,
+            cv_id: cvId,
+            filename,
+            base64: b64,
+            is_default: isDefault === 1,
+          });
+          if (bridgeRes.ok && bridgeRes.drive_file_id) {
+            driveFileId = bridgeRes.drive_file_id;
+            analysisStatus = "PENDING";
+          }
+        }
+
+        const ins = await env.DB.prepare(
+          `INSERT INTO user_cvs (id, user_id, filename, drive_file_id, analysis_status, track_id, track_label, keywords, anti_keywords, is_default, size_bytes, uploaded_at)
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?
+           WHERE (SELECT COUNT(*) FROM user_cvs WHERE user_id = ?) < ?`
+        ).bind(cvId, auth.uid, filename, driveFileId, analysisStatus, trackId, trackLabel, keywords, isDefault, sizeBytes, now, auth.uid, MAX_CVS_PER_USER).run();
+        if (!ins.meta || ins.meta.changes === 0) {
+          return json({ error: `הגעת למגבלת ${MAX_CVS_PER_USER} קורות חיים למשתמש.` }, 400, request, env);
+        }
+
+        return json({
+          ok: true,
+          imported_from_drive: true,
+          stored_in_drive: Boolean(driveFileId),
+          cv: { id: cvId, filename, drive_file_id: driveFileId, analysis_status: analysisStatus, track_id: trackId, track_label: trackLabel, keywords, anti_keywords: "", is_default: isDefault, size_bytes: sizeBytes, uploaded_at: now },
         }, 200, request, env);
       }
 

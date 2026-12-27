@@ -55,9 +55,13 @@
     };
   }
 
-  // Modular Dual-Mode Controller (Simple Mode vs Advanced Mode)
+  // Modular Dual-Mode Controller (Simple Mode vs Advanced Mode) + Optional CV Mode
   let UI_MODE = localStorage.getItem("jr_ui_mode") || "simple";
   let SIMPLE_TRACK_GROUP = "";
+  let CV_DISABLED = localStorage.getItem("jr_cv_disabled") === "1";
+  let LAST_HEALTH_DATA = null;
+  const T = (k, ...args) => (window.JobRadarI18n ? window.JobRadarI18n.t(k, ...args) : k);
+  const isEn = () => (window.JobRadarI18n ? window.JobRadarI18n.getLang() === "en" : false);
 
   function getCategoryVisual(domain, job) {
     if (job && (job.is_global_il || /samsung|via|taboola|microsoft|google|nvidia|amazon|meta|palo alto|crowdstrike|hibob|at-bay|wiz|monday|wix|check point/i.test(String(job.company || "")))) {
@@ -239,8 +243,8 @@
     showAppChrome();
     document.getElementById("userBadge").textContent = "🧪 " + USER.name;
     const sb = document.getElementById("syncBadge");
-    sb.textContent = `🟢 מצב דמו פעיל (${JOBS.length} משרות • ${CVS.length} קו"ח)`;
-    sb.className = "pill ok";
+    sb.textContent = isEn() ? `🟢 Demo Mode (${JOBS.length} jobs • ${CVS.length} CVs)` : `🟢 מצב דמו פעיל (${JOBS.length} משרות • ${CVS.length} קו"ח)`;
+    sb.className = "pill pill-btn ok";
     fillProfileForm(USER.profile);
     updateAiStatusBadge();
     populateFilterDropdowns();
@@ -320,14 +324,7 @@
       const res = await api("/api/jobs");
       JOBS = res.jobs || [];
       HIDE_RULES = res.hide_rules || [];
-      const last = (res.sync_runs || [])[0];
-      const sb = document.getElementById("syncBadge");
-      if (last) {
-        sb.textContent = last.status === "ok"
-          ? `🔄 סנכרון אחרון (${last.source}): +${last.inserted} (${(last.ran_at || "").slice(11, 16)} UTC)`
-          : `⚠️ שגיאת סנכרון: ${last.error}`;
-        sb.className = last.status === "ok" ? "pill ok" : "pill warn";
-      }
+      refreshHealthBadge(false).catch(() => {});
     }
     populateFilterDropdowns();
     renderAll();
@@ -342,7 +339,8 @@
   }
 
   function getScoredJobs() {
-    return JOBS.map((j) => ({ ...j, _m: scoreJob(j, USER?.ai_profile, CVS) }));
+    const activeCvs = CV_DISABLED ? [] : CVS;
+    return JOBS.map((j) => ({ ...j, _m: scoreJob(j, CV_DISABLED ? null : USER?.ai_profile, activeCvs) }));
   }
 
   function renderActiveRulesBar() {
@@ -552,11 +550,11 @@
     if (ACTIVE_CARD_IDX >= FILTERED_JOBS.length) ACTIVE_CARD_IDX = Math.max(0, FILTERED_JOBS.length - 1);
 
     const srcCnt = document.getElementById("simpleResultCount");
-    if (srcCnt) srcCnt.textContent = `מציג ${FILTERED_JOBS.length} משרות מותאמות`;
+    if (srcCnt) srcCnt.textContent = T("showing_jobs", FILTERED_JOBS.length);
 
     const grid = document.getElementById("jobsGrid");
     if (!FILTERED_JOBS.length) {
-      grid.innerHTML = `<div class="box" style="grid-column:1/-1;text-align:center">לא נמצאו משרות לפי הסינון הנוכחי.<br/><button class="btn sec sm" style="margin-top:10px" onclick="resetAllFilters()">↺ אפס את כל המסננים</button></div>`;
+      grid.innerHTML = `<div class="box" style="grid-column:1/-1;text-align:center">${isEn() ? "No jobs match the current filters." : "לא נמצאו משרות לפי הסינון הנוכחי."}<br/><button class="btn sec sm" style="margin-top:10px" onclick="resetAllFilters()">${T("reset_filters")}</button></div>`;
       return;
     }
 
@@ -565,42 +563,45 @@
         const m = j._m;
         const vis = getCategoryVisual(j.domain, j);
         const overrideCvId = CARD_CV_OVERRIDE[j.id];
-        const activeCand = (overrideCvId && m.cvCandidates.find((c) => c.cv.id === overrideCvId)) || m.cvCandidates[0] || null;
-        const activeCv = activeCand ? activeCand.cv : m.bestCv;
+        const activeCand = !CV_DISABLED && ((overrideCvId && m.cvCandidates.find((c) => c.cv.id === overrideCvId)) || m.cvCandidates[0] || null);
+        const activeCv = activeCand ? activeCand.cv : (CV_DISABLED ? null : m.bestCv);
         const v97 = buildV97IntelBadges(j, activeCv);
         const dKm = computeDistanceKm(radiusCity, j.location);
         const sc = detectJobScope(j);
         const sal = getSalaryBenchmark(j.domain, j.level);
         const salShort = sal.primary.replace(/\s*\(GotFriends 2027\)/i, "").replace(/ \/ חודש/g, "");
         const scoreCls = m.score >= 80 ? "hi" : (m.score >= 60 ? "mid" : "");
+        const scoreBadgeHtml = CV_DISABLED
+          ? `<span class="simple-score-pill">${esc(T("cv_mode_off_badge"))}</span>`
+          : `<span class="simple-score-pill ${scoreCls}">✨ <bdi dir="ltr">${m.score}%</bdi> ${esc(T("match_label"))}</span>`;
         return `
           <article class="job-card simple-card ${j.applied ? "applied" : ""}" data-job-idx="${idx}" onclick="openApply('${esc(j.id)}')">
             <div class="simple-card-cover">
               <img src="${vis.img}" alt="${esc(vis.label)}" loading="lazy" />
               <div class="simple-cover-scrim">
-                <span class="simple-score-pill ${scoreCls}">✨ <bdi dir="ltr">${m.score}%</bdi> התאמה</span>
-                <button type="button" class="simple-star-btn ${j.starred ? "starred" : ""}" title="שמור למועדפים" aria-label="סמן כמועדף" onclick="event.stopPropagation();quickPatchJob('${esc(j.id)}',{starred:${!j.starred}})">${j.starred ? "★" : "☆"}</button>
+                ${scoreBadgeHtml}
+                <button type="button" class="simple-star-btn ${j.starred ? "starred" : ""}" title="${isEn() ? "Favorite" : "שמור למועדפים"}" aria-label="${isEn() ? "Favorite" : "סמן כמועדף"}" onclick="event.stopPropagation();quickPatchJob('${esc(j.id)}',{starred:${!j.starred}})">${j.starred ? "★" : "☆"}</button>
               </div>
               <span class="simple-cover-cat">${v97.isGlobal ? "🌍 " : ""}${esc(j.domain || vis.label)}${v97.isFresh ? " • 🔥 <24h" : ""}</span>
             </div>
             <div class="simple-card-body">
               <div class="simple-card-head">
                 <h3><bdi dir="auto">${esc(j.title)}</bdi></h3>
-                <div class="simple-card-comp"><bdi dir="auto">${esc(j.company)}</bdi> • ${esc(j.location || "ישראל")}</div>
+                <div class="simple-card-comp"><bdi dir="auto">${esc(j.company)}</bdi> • ${esc(j.location || (isEn() ? "Israel" : "ישראל"))}</div>
               </div>
               ${j.summary_he ? `<p class="simple-card-summary">${esc(j.summary_he)}</p>` : ""}
               <div class="tags">
-                ${dKm !== null ? `<span class="tag dist-tag">📍 ~${dKm} ק"מ</span>` : ""}
+                ${dKm !== null ? `<span class="tag dist-tag">📍 ~${dKm} ${isEn() ? "km" : 'ק"מ'}</span>` : ""}
                 ${j.work_mode ? `<span class="tag cv">🏠 ${esc(j.work_mode)}</span>` : ""}
                 ${sc.id !== "full" ? `<span class="tag scope-tag">⏱️ ${esc(sc.label)}</span>` : ""}
-                <span class="tag sal-tag" title="הערכת שכר שוק 2026–2027">💰 ${esc(salShort)}</span>
+                <span class="tag sal-tag" title="Salary benchmark">💰 ${esc(salShort)}</span>
               </div>
-              ${activeCv ? `<div class="simple-cv-pill"><span>📄 קו"ח מומלץ:</span><bdi class="mono" dir="ltr">${esc(activeCv.filename)}</bdi></div>` : ""}
+              ${!CV_DISABLED && activeCv ? `<div class="simple-cv-pill"><span>📄 ${isEn() ? "Best CV:" : 'קו"ח מומלץ:'}</span><bdi class="mono" dir="ltr">${esc(activeCv.filename)}</bdi></div>` : ""}
               <div class="simple-card-foot" onclick="event.stopPropagation()">
-                <button type="button" class="btn green" onclick="openApply('${esc(j.id)}')">⚡ הגשה מהירה</button>
-                <button type="button" class="btn sec sm" onclick="openApply('${esc(j.id)}','intel')">🔍 שכר ופרטים</button>
-                <button type="button" class="btn sec sm" title="שמור למעקב" aria-label="שמור למעקב" onclick="quickPatchJob('${esc(j.id)}',{stage:'${j.stage === "saved" ? "new" : "saved"}'})">${j.stage === "saved" ? "📌" : "🔖"}</button>
-                <button type="button" class="btn sec sm" title="הסתר משרה" aria-label="הסתר משרה" onclick="openHideModal('${esc(j.id)}')">🙈</button>
+                <button type="button" class="btn green" onclick="openApply('${esc(j.id)}')">⚡ ${esc(T("open_details"))}</button>
+                <button type="button" class="btn sec sm" onclick="openApply('${esc(j.id)}','intel')">🔍 ${isEn() ? "Salary & Info" : "שכר ופרטים"}</button>
+                <button type="button" class="btn sec sm" title="${esc(T("save_job"))}" aria-label="${esc(T("save_job"))}" onclick="quickPatchJob('${esc(j.id)}',{stage:'${j.stage === "saved" ? "new" : "saved"}'})">${j.stage === "saved" ? "📌" : "🔖"}</button>
+                <button type="button" class="btn sec sm" title="${esc(T("hide_job"))}" aria-label="${esc(T("hide_job"))}" onclick="openHideModal('${esc(j.id)}')">🙈</button>
               </div>
             </div>
           </article>`;
@@ -1464,6 +1465,254 @@
   document.getElementById("loginBtn").onclick = () => doAuth("/api/auth/login");
   document.getElementById("registerBtn").onclick = () => doAuth("/api/auth/register");
   document.getElementById("demoModeBtn").onclick = () => initDemoMode();
+
+  // v9.9 Tabbed Auth Switcher (Login vs Register)
+  let AUTH_TAB = "login";
+  function setAuthTab(mode) {
+    AUTH_TAB = mode === "register" ? "register" : "login";
+    const isReg = AUTH_TAB === "register";
+    const tL = document.getElementById("authTabLogin");
+    const tR = document.getElementById("authTabRegister");
+    const nameWrap = document.getElementById("authNameWrap");
+    const loginBtn = document.getElementById("loginBtn");
+    const regBtn = document.getElementById("registerBtn");
+    const sub = document.getElementById("authSubtitle");
+    if (tL) { tL.classList.toggle("active", !isReg); tL.setAttribute("aria-selected", String(!isReg)); }
+    if (tR) { tR.classList.toggle("active", isReg); tR.setAttribute("aria-selected", String(isReg)); }
+    if (nameWrap) nameWrap.style.display = isReg ? "block" : "none";
+    if (loginBtn) loginBtn.style.display = isReg ? "none" : "inline-flex";
+    if (regBtn) regBtn.style.display = isReg ? "inline-flex" : "none";
+    if (sub) {
+      sub.setAttribute("data-i18n", isReg ? "auth_sub_register" : "auth_sub_login");
+      sub.textContent = T(isReg ? "auth_sub_register" : "auth_sub_login");
+    }
+    const msg = document.getElementById("authMsg");
+    if (msg) msg.textContent = "";
+  }
+  document.getElementById("authTabLogin")?.addEventListener("click", () => setAuthTab("login"));
+  document.getElementById("authTabRegister")?.addEventListener("click", () => setAuthTab("register"));
+  document.getElementById("authPass")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") doAuth(AUTH_TAB === "register" ? "/api/auth/register" : "/api/auth/login");
+  });
+
+  // v9.9 Optional CV Mode Toggle + Skip Button
+  function applyCvDisabledUi() {
+    const chk = document.getElementById("cvDisableToggle");
+    const box = document.getElementById("cvVaultBox");
+    if (chk) chk.checked = CV_DISABLED;
+    if (box) box.classList.toggle("cv-vault-muted", CV_DISABLED);
+  }
+  applyCvDisabledUi();
+  document.getElementById("cvDisableToggle")?.addEventListener("change", (e) => {
+    CV_DISABLED = Boolean(e.target.checked);
+    try { localStorage.setItem("jr_cv_disabled", CV_DISABLED ? "1" : "0"); } catch {}
+    applyCvDisabledUi();
+    renderAll();
+    toast(CV_DISABLED ? T("cv_disabled_toast") : T("cv_enabled_toast"));
+  });
+  document.getElementById("cvSkipToJobsBtn")?.addEventListener("click", () => {
+    const jobsTab = document.querySelector('.tab[data-tab="jobs"]');
+    if (jobsTab) jobsTab.click();
+  });
+
+  // v9.9 Direct Google Drive PDF Import
+  document.getElementById("importDriveBtn")?.addEventListener("click", async () => {
+    const urlInp = document.getElementById("driveUrlInput");
+    const nameInp = document.getElementById("driveFileNameInput");
+    const st = document.getElementById("driveImportStatus");
+    const btn = document.getElementById("importDriveBtn");
+    const driveUrl = (urlInp?.value || "").trim();
+    const customName = (nameInp?.value || "").trim();
+    if (!driveUrl) {
+      if (st) st.textContent = isEn() ? "Please paste a Google Drive PDF link or File ID." : "אנא הדבק קישור קובץ PDF מ-Google Drive או מזהה קובץ.";
+      return;
+    }
+    if (CV_DISABLED) {
+      CV_DISABLED = false;
+      try { localStorage.setItem("jr_cv_disabled", "0"); } catch {}
+      applyCvDisabledUi();
+    }
+    if (btn) btn.disabled = true;
+    if (st) st.textContent = T("drive_importing");
+    try {
+      const tGuess = window.JobRadarEngine.guessTrackFromFilename(customName || "Drive_CV.pdf");
+      if (DEMO_MODE) {
+        const fakeName = customName || "GoogleDrive_CV_Demo.pdf";
+        CVS.unshift({
+          id: "drv-" + Date.now(),
+          filename: fakeName.endsWith(".pdf") ? fakeName : fakeName + ".pdf",
+          drive_file_id: "demo_drive_id",
+          analysis_status: "PENDING",
+          track_id: tGuess.id,
+          track_label: tGuess.label,
+          keywords: tGuess.kw.join(", "),
+          anti_keywords: "",
+          is_default: CVS.length === 0 ? 1 : 0,
+          size_bytes: 94208,
+          uploaded_at: new Date().toISOString(),
+        });
+        renderAll();
+        if (st) st.textContent = T("drive_import_ok", fakeName);
+        toast(T("drive_import_ok", fakeName));
+      } else {
+        const res = await api("/api/cvs/import-drive", {
+          method: "POST",
+          body: JSON.stringify({
+            drive_url: driveUrl,
+            filename: customName,
+            track_id: tGuess.id,
+            track_label: tGuess.label,
+            keywords: tGuess.kw.join(", "),
+          }),
+        });
+        await loadCvs();
+        renderAll();
+        const fname = res.cv?.filename || customName || "CV.pdf";
+        if (st) st.textContent = T("drive_import_ok", fname);
+        toast(T("drive_import_ok", fname));
+      }
+      if (urlInp) urlInp.value = "";
+      if (nameInp) nameInp.value = "";
+    } catch (e) {
+      if (st) st.textContent = T("drive_import_err", e.message);
+      toast(T("drive_import_err", e.message), "err");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  // v9.9 Live System Telemetry, Sources & API Warnings Panel
+  function updateSyncBadgeFromHealth(h) {
+    const sb = document.getElementById("syncBadge");
+    if (!sb || !h) return;
+    const warns = (h.warnings || []).filter((w) => w.level === "error" || w.level === "warn");
+    const errs = warns.filter((w) => w.level === "error");
+    if (errs.length) {
+      sb.textContent = isEn() ? `🔴 API Alert (${errs.length})` : `🔴 אזהרת API (${errs.length})`;
+      sb.className = "pill pill-btn bad";
+    } else if (warns.length) {
+      sb.textContent = isEn() ? `🟡 API Notice (${warns.length}) • ${h.total_jobs || 0} jobs` : `🟡 התראה (${warns.length}) • ${h.total_jobs || 0} משרות`;
+      sb.className = "pill pill-btn warn";
+    } else {
+      sb.textContent = isEn() ? `🟢 API Healthy • ${h.total_jobs || 0} jobs` : `🟢 שרת תקין • ${h.total_jobs || 0} משרות`;
+      sb.className = "pill pill-btn ok";
+    }
+  }
+
+  function renderHealthModal(h) {
+    const body = document.getElementById("healthModalBody");
+    if (!body || !h) return;
+    const en = isEn();
+    const warns = h.warnings || [];
+    const sheetProbe = h.probes?.sheet;
+    const bridgeProbe = h.probes?.drive_bridge;
+    const apiCard = `
+      <div class="health-card ok">
+        <span class="health-card-lbl">Worker API</span>
+        <span class="health-card-val">🟢 ${esc(h.version || "9.9.0")}</span>
+        <span class="health-card-meta">D1: ${h.d1_latency_ms ?? "?"}ms • Cron: ${esc(h.cron_schedule || "*/15 * * * *")}</span>
+      </div>`;
+    const sheetOk = sheetProbe ? sheetProbe.ok : h.sheet_feed_configured;
+    const sheetCard = `
+      <div class="health-card ${sheetOk ? "ok" : "bad"}">
+        <span class="health-card-lbl">${en ? "Live Jobs Sheet" : "גיליון משרות חי"}</span>
+        <span class="health-card-val">${sheetOk ? "🟢 OK" : "🔴 Error"} (${h.total_jobs || 0})</span>
+        <span class="health-card-meta">${sheetProbe ? `HTTP ${sheetProbe.status || "?"} • ${sheetProbe.latency_ms}ms • ${sheetProbe.rows ?? 0} rows` : (en ? "Configured" : "מוגדר")}</span>
+      </div>`;
+    const bridgeOk = bridgeProbe ? bridgeProbe.ok : h.drive_bridge_configured;
+    const bridgeCard = `
+      <div class="health-card ${bridgeOk ? "ok" : "bad"}">
+        <span class="health-card-lbl">Drive Bridge & Mail</span>
+        <span class="health-card-val">${bridgeOk ? "🟢 Connected" : "🔴 Error"}</span>
+        <span class="health-card-meta">${bridgeProbe ? `${esc(bridgeProbe.service || bridgeProbe.error || "")} • ${bridgeProbe.latency_ms}ms` : (en ? "Configured" : "מוגדר")}</span>
+      </div>`;
+    const obsCard = `
+      <div class="health-card ok">
+        <span class="health-card-lbl">Observability & Logs</span>
+        <span class="health-card-val">${h.observability_enabled ? "🟢 Enabled" : "🟡 Standard"}</span>
+        <span class="health-card-meta">${en ? "Cloudflare Worker Logs" : "לוגי שרת Cloudflare"}</span>
+      </div>`;
+
+    const warnsHtml = warns.length
+      ? warns.map((w) => `<div class="health-warn-item ${esc(w.level || "info")}"><b>[${esc((w.level || "info").toUpperCase())}]</b> ${esc(en ? (w.message_en || w.message_he) : (w.message_he || w.message_en))}</div>`).join("")
+      : `<div class="health-warn-item">${esc(T("health_no_warnings"))}</div>`;
+
+    const srcHtml = (h.source_breakdown || []).length
+      ? `<div class="tags">${h.source_breakdown.map((s) => `<span class="tag src"><bdi dir="ltr">${esc(s.source)}</bdi>: <b>${s.count}</b></span>`).join("")}</div>`
+      : `<div style="font-size:12.5px;color:var(--muted)">${en ? "No sources yet." : "אין מקורות עדיין."}</div>`;
+
+    const runsRows = (h.sync_runs || []).slice(0, 8).map((r) => `
+      <tr>
+        <td>${esc(r.source)}</td>
+        <td><span class="tag ${r.status === "ok" ? "kw" : "gap"}">${esc(r.status)}</span></td>
+        <td class="mono">${r.fetched || 0} / +${r.inserted || 0} / ~${r.merged || 0}</td>
+        <td class="mono">${esc((r.ran_at || "").replace("T", " ").slice(0, 19))}Z</td>
+        <td style="color:var(--red-text)">${esc(r.error || "—")}</td>
+      </tr>`).join("");
+
+    body.innerHTML = `
+      <div class="health-grid">${apiCard}${sheetCard}${bridgeCard}${obsCard}</div>
+      <div class="health-section">
+        <h4>${esc(T("health_warnings_title"))}</h4>
+        ${warnsHtml}
+      </div>
+      <div class="health-section">
+        <h4>${esc(T("health_sources_title"))}</h4>
+        ${srcHtml}
+      </div>
+      <div class="health-section">
+        <h4>${esc(T("health_syncs_title"))}</h4>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>${en ? "Source" : "מקור"}</th><th>${en ? "Status" : "סטטוס"}</th><th>${en ? "Fetched/+New/Merged" : "נמשכו / חדשות / אוחדו"}</th><th>UTC</th><th>${en ? "Error" : "שגיאה"}</th></tr></thead>
+            <tbody>${runsRows || `<tr><td colspan="5">${en ? "No runs recorded" : "אין ריצות עדיין"}</td></tr>`}</tbody>
+          </table>
+        </div>
+      </div>
+      <div style="font-size:11.5px;color:var(--muted)">${esc(T("health_obs_note"))}</div>`;
+  }
+
+  async function refreshHealthBadge(deep = false) {
+    try {
+      const r = await fetch(`${DEFAULT_API_BASE}/api/health${deep ? "?deep=1" : ""}`);
+      const data = await r.json();
+      LAST_HEALTH_DATA = data;
+      updateSyncBadgeFromHealth(data);
+      return data;
+    } catch (e) {
+      const sb = document.getElementById("syncBadge");
+      if (sb) {
+        sb.textContent = isEn() ? "🔴 API Unreachable" : "🔴 השרת אינו זמין";
+        sb.className = "pill pill-btn bad";
+      }
+      throw e;
+    }
+  }
+
+  window.openHealthModal = async (deep = true) => {
+    const modal = document.getElementById("healthModal");
+    const body = document.getElementById("healthModalBody");
+    if (modal) modal.classList.add("open");
+    if (body) body.innerHTML = `<div class="health-section">${esc(T("health_loading"))}</div>`;
+    try {
+      const data = await refreshHealthBadge(deep);
+      renderHealthModal(data);
+    } catch (e) {
+      if (body) body.innerHTML = `<div class="health-warn-item error"><b>[ERROR]</b> ${esc(e.message || "Network error")}</div>`;
+    }
+  };
+
+  window.onJobRadarLangChange = () => {
+    setAuthTab(AUTH_TAB);
+    if (LAST_HEALTH_DATA) {
+      updateSyncBadgeFromHealth(LAST_HEALTH_DATA);
+      const hm = document.getElementById("healthModal");
+      if (hm && hm.classList.contains("open")) renderHealthModal(LAST_HEALTH_DATA);
+    }
+    if (USER) renderAll();
+  };
+
+  refreshHealthBadge(false).catch(() => {});
 
   const apiInp = document.getElementById("apiBaseInput");
   if (apiInp) apiInp.value = DEFAULT_API_BASE;

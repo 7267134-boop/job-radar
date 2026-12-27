@@ -1195,3 +1195,361 @@ html[data-theme="dark"] .v98-opt-btn.selected { color: #5eead4; background: rgba
   border-color: #0d9488 !important;
   box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.14), 0 8px 22px -10px rgba(13, 148, 136, 0.26) !important;
 }
+
+
+/* ============================================================================
+   Job Radar v9.9 — Crisp Architectural Frames, Clean Onboarding, Drive Import,
+   System Telemetry Modal & Full Bilingual RTL / LTR Support
+   ============================================================================ */
+
+/* 1. Refined, Crisp Frame & Card System (removes bloated 28-32px pill boxes & heavy double borders) */
+:root, [data-theme="light"] {
+  --border: rgba(15, 23, 42, 0.10);
+  --border-hi: rgba(13, 148, 136, 0.45);
+  --shadow: 0 2px 8px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-hover: 0 10px 24px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(13, 148, 136, 0.06);
+}
+[data-theme="dark"] {
+  --border: rgba(148, 185, 198, 0.15);
+  --shadow: 0 4px 14px rgba(0, 0, 0, 0.30);
+  --shadow-hover: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+.box,
+.auth-box,
+.onb-panel,
+.job-card,
+.kanban-col,
+.simple-hero,
+.v98-hero-carousel,
+.modal {
+  border-radius: 16px !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: var(--shadow) !important;
+}
+
+.job-card:hover {
+  transform: translateY(-2px) !important;
+  border-color: var(--border-hi) !important;
+  box-shadow: var(--shadow-hover) !important;
+}
+
+.filters,
+body.mode-simple .filters {
+  border-radius: 14px !important;
+  border: 1px solid var(--border) !important;
+  padding: 12px 14px !important;
+}
+
+input, select, textarea,
+#fSearch,
+.v98-select-trigger,
+.v98-gps-btn,
+.btn,
+.tab {
+  border-radius: 10px !important;
+  border-width: 1px !important;
+}
+
+.v98-select-menu,
+.kanban-card,
+.cv-router-box,
+.bars-box,
+.quality-strip,
+.table-wrap,
+.sankey-box,
+.dropzone {
+  border-radius: 12px !important;
+  border-width: 1px !important;
+}
+
+.simple-cv-pill {
+  border-radius: 10px !important;
+  border-width: 1px !important;
+}
+
+.simple-card-cover {
+  height: 128px !important;
+}
+
+/* 2. Global HE / EN Language Switcher & Clickable Health Pill */
+.lang-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  padding: 3px;
+  border-radius: 10px;
+}
+.lang-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.lang-btn:hover { color: var(--text); }
+.lang-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.pill-btn {
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.18s ease, transform 0.16s ease, background 0.18s ease;
+}
+.pill-btn:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+/* 3. Clean Onboarding & Tabbed Auth Screen */
+.auth-shell {
+  max-width: 1040px;
+  margin: 28px auto;
+  grid-template-columns: 1.2fr 0.85fr;
+  gap: 20px;
+}
+.onb-panel {
+  background: var(--surface);
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.onb-kicker {
+  align-self: flex-start;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(13, 148, 136, 0.12);
+  color: var(--accent-text);
+  border: 1px solid rgba(13, 148, 136, 0.22);
+}
+.onb-title {
+  margin: 0;
+  font-size: 25px;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.onb-desc {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.onb-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+.onb-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+}
+.onb-step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 800;
+  font-size: 13px;
+  display: grid;
+  place-items: center;
+}
+.onb-step strong {
+  display: block;
+  font-size: 13.5px;
+  margin-bottom: 2px;
+}
+.onb-step p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.48;
+}
+.onb-foot {
+  margin-top: auto;
+  padding-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--surface2);
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+.auth-tab {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  padding: 9px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.auth-tab.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+}
+.auth-sub {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0 0 14px;
+  line-height: 1.5;
+}
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  margin: 4px 0;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+/* 4. Optional CV Mode Bar & 2-Way Import Grid (Computer + Google Drive) */
+.cv-optional-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 14px;
+  padding: 16px 18px;
+  background: var(--surface);
+}
+.cv-optional-copy strong { display: block; font-size: 14.5px; margin-bottom: 3px; }
+.cv-optional-copy p { margin: 0; font-size: 12.5px; color: var(--muted); }
+.cv-optional-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+.cv-import-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+.cv-import-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+}
+.cv-vault-muted {
+  opacity: 0.62;
+}
+
+/* 5. System Health, Telemetry & API Warnings Modal */
+.health-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.health-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  gap: 10px;
+}
+.health-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.health-card.ok { border-color: rgba(16, 185, 129, 0.42); }
+.health-card.warn { border-color: rgba(245, 158, 11, 0.48); }
+.health-card.bad { border-color: rgba(239, 68, 68, 0.50); }
+.health-card-lbl { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.health-card-val { font-size: 14px; font-weight: 800; color: var(--text); }
+.health-card-meta { font-size: 11.5px; color: var(--muted); }
+
+.health-section {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.health-section h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.health-warn-item {
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  margin-bottom: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.health-warn-item.error { border-color: rgba(239, 68, 68, 0.45); color: var(--red-text); }
+.health-warn-item.warn { border-color: rgba(245, 158, 11, 0.45); color: var(--amber-text); }
+.health-warn-item.info { border-color: rgba(2, 132, 199, 0.35); color: var(--cyan); }
+.health-warn-item:last-child { margin-bottom: 0; }
+
+/* 6. Complete LTR (English) Directional Polishing */
+html[dir="ltr"] select {
+  padding-left: 14px;
+  padding-right: 34px;
+  background-position: right 12px center;
+}
+html[dir="ltr"] .v98-select-trigger,
+html[dir="ltr"] .v98-opt-btn,
+html[dir="ltr"] table.data-table th,
+html[dir="ltr"] table.data-table td {
+  text-align: left;
+}
+html[dir="ltr"] .simple-cover-cat {
+  right: auto;
+  left: 14px;
+}
+html[dir="ltr"] .rate-bar {
+  margin-right: 0;
+  margin-left: 7px;
+}
+html[dir="ltr"] .v98-opt-btn:hover {
+  transform: translateX(2px);
+}
+
+@media (max-width: 860px) {
+  .auth-shell { grid-template-columns: 1fr; }
+}

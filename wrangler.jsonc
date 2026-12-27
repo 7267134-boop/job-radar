@@ -1,6 +1,9 @@
 {
   "name": "job-radar-web",
   "compatibility_date": "2025-01-01",
+  "observability": {
+    "enabled": true
+  },
   "assets": {
     "directory": "./public"
   }

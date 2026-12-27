@@ -2,6 +2,9 @@ name = "job-radar-api"
 main = "worker.js"
 compatibility_date = "2025-01-01"
 
+[observability]
+enabled = true
+
 [triggers]
 # Pure Gemini Clockwork Pipeline (v9.8.2):
 # :00 Gemini Hourly Web & ATS Scanner -> :10 Gemini 30-CV Profiler -> :20 Cloudflare Sync
