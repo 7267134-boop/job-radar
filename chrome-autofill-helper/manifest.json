@@ -1,22 +1,41 @@
 {
   "manifest_version": 3,
-  "name": "Job Radar Autofill Pro — Security-Hardened",
-  "version": "9.8.3",
-  "description": "מילוי אוטומטי מאובטח ומעוצב ב-Shadow DOM סגור עבור Comeet, Greenhouse, Lever, Ashby, Workday, Secret Tel Aviv, Drushim, SQLink ו-JobMaster — ללא שליחה אוטומטית עיוורת.",
+  "name": "Job Radar Copilot Pro — v10.0.1 Anti-Bot Edition",
+  "version": "10.0.1",
+  "description": "מילוי חכם מלא (טקסט, בחירות, שאלות קבועות וצירוף קו\"ח), התראות משרות בזמן אמת, תור הגשה חצי-אוטומטי וסנכרון CRM מול Job Radar — עם 6 שכבות הגנת Anti-Bot.",
   "permissions": [
     "storage",
-    "activeTab"
+    "activeTab",
+    "alarms",
+    "notifications",
+    "unlimitedStorage"
   ],
+  "host_permissions": [
+    "https://job-radar-api.7267134.workers.dev/*",
+    "https://job-radar-web.7267134.workers.dev/*",
+    "https://*.pages.dev/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none';"
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Job Radar Autofill Pro v9.8"
+    "default_title": "Job Radar Copilot Pro v10.0",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
   },
   "content_scripts": [
     {
       "matches": [
+        "https://job-radar-web.7267134.workers.dev/*",
         "https://*.workers.dev/*",
         "https://*.pages.dev/*",
         "http://localhost:*/*",
@@ -25,32 +44,72 @@
       "js": [
         "content_radar.js"
       ],
+      "all_frames": false,
       "run_at": "document_idle"
     },
     {
       "matches": [
-        "https://*.greenhouse.io/*",
-        "https://jobs.lever.co/*",
         "https://*.comeet.com/*",
         "https://*.comeet.co/*",
+        "https://boards.greenhouse.io/*",
+        "https://job-boards.greenhouse.io/*",
+        "https://*.greenhouse.io/*",
+        "https://jobs.ashbyhq.com/*"
+      ],
+      "js": [
+        "qa_defaults.js",
+        "form_engine.js",
+        "content_ats.js"
+      ],
+      "all_frames": true,
+      "match_about_blank": false,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://jobs.lever.co/*",
+        "https://jobs.eu.lever.co/*",
         "https://*.myworkdayjobs.com/*",
-        "https://jobs.ashbyhq.com/*",
+        "https://*.myworkdaysite.com/*",
         "https://jobs.smartrecruiters.com/*",
         "https://apply.workable.com/*",
-        "https://www.linkedin.com/jobs/*",
+        "https://ats.rippling.com/*",
+        "https://*.bamboohr.com/*",
+        "https://www.amazon.jobs/*",
+        "https://account.amazon.jobs/*",
         "https://www.drushim.co.il/*",
-        "https://www.alljobs.co.il/*",
         "https://www.jobmaster.co.il/*",
+        "https://www.alljobs.co.il/*",
+        "https://jobs.secrettelaviv.com/*",
+        "https://goozali.com/*",
         "https://www.gotfriends.co.il/*",
         "https://www.sqlink.com/*",
         "https://www.sahbak.co.il/*",
-        "https://jobs.secrettelaviv.com/*",
         "https://wellfound.com/*"
       ],
       "js": [
+        "qa_defaults.js",
+        "form_engine.js",
         "content_ats.js"
       ],
+      "all_frames": false,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.linkedin.com/jobs/*"
+      ],
+      "js": [
+        "qa_defaults.js",
+        "content_linkedin.js"
+      ],
+      "all_frames": false,
       "run_at": "document_idle"
     }
-  ]
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
 }

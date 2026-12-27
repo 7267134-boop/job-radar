@@ -2,7 +2,7 @@
 (function () {
   const {
     TRACKS, CRM_STAGES, scoreJob, generateOutreach,
-    computeFunnelAnalytics, matchesHideRules, analyzeJobQuality, daysSince, computeDistanceKm, detectJobScope, getSalaryBenchmark,
+    computeFunnelAnalytics, matchesHideRules, computeJobDismissFingerprint, parseJobDismissFingerprint, matchesJobFingerprint, analyzeJobQuality, daysSince, computeDistanceKm, detectJobScope, getSalaryBenchmark,
     PROMPT_SINGLE_CV, PROMPT_MULTI_CV
   } = window.JobRadarEngine;
 
@@ -147,7 +147,7 @@
   }
 
   function setProfileSubTab(subtab) {
-    const target = ["crm", "cvs", "profile", "analytics", "ai"].includes(subtab) ? subtab : "crm";
+    const target = ["mood", "hidden", "crm", "cvs", "profile", "analytics", "ai"].includes(subtab) ? subtab : "mood";
     document.querySelectorAll(".ptab").forEach((b) => {
       const act = b.dataset.ptab === target;
       b.classList.toggle("active", act);
@@ -156,6 +156,9 @@
     document.querySelectorAll(".profile-panel").forEach((p) => {
       p.classList.toggle("active", p.id === "tab-" + target);
     });
+    if (target === "hidden" && typeof renderControlCenterHidden === "function") renderControlCenterHidden();
+    if (target === "mood" && typeof renderMoodStudio === "function") renderMoodStudio();
+    if (typeof updateControlCenterKpis === "function") updateControlCenterKpis();
   }
 
   window.openJobsView = () => {
@@ -166,30 +169,63 @@
   };
 
   window.openProfileView = (subtab = "crm") => {
-    if (GUEST_MODE && !DEMO_MODE) {
-      const msgKey = subtab === "cvs" ? "auth_prompt_cvs" : (subtab === "profile" ? "auth_prompt_profile" : "auth_prompt_save");
-      window.openAuthModal("login", T(msgKey));
-      return;
-    }
+    const targetTab = (GUEST_MODE && !["mood", "hidden"].includes(subtab)) ? "mood" : subtab;
     document.getElementById("view-jobs")?.classList.remove("active");
     document.getElementById("view-profile")?.classList.add("active");
     document.getElementById("profileBtn")?.classList.add("active");
-    setProfileSubTab(subtab);
+    setProfileSubTab(targetTab);
+    if (typeof renderControlCenterHidden === "function") renderControlCenterHidden();
+    if (typeof renderMoodStudio === "function") renderMoodStudio();
+    if (typeof updateControlCenterKpis === "function") updateControlCenterKpis();
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  function getCategoryVisual(domain, job) {
+  function hashStr32(str) {
+    let h = 2166136261;
+    const s = String(str || "");
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function mapDomainToAssetKey(domain, job) {
+    const d = `${domain || ""} ${job?.title || ""}`.toLowerCase();
+    if (/grc|iam|compliance|audit|governance|malware|reverse|research|threat/.test(d)) return { key: "grc", label: "GRC, זהויות ומחקר אבטחה", group: "cyber" };
+    if (/cyber|soc|pentest|appsec|blue team|red team|security|secops|defense/.test(d)) return { key: "cyber", label: "סייבר ואבטחת מידע", group: "cyber" };
+    if (/qa|sdet|automation|test|בדיקות|אוטומציה/.test(d)) return { key: "qa", label: "QA ואוטומציה", group: "qa" };
+    if (/devops|cloud|sre|kubernetes|aws|azure|gcp|terraform/.test(d)) return { key: "cloud", label: "DevOps וענן", group: "it" };
+    if (/helpdesk|noc|it support|sysadmin|system admin|network|תמיכה|רשתות|סיסטם/.test(d)) return { key: "it", label: "IT, NOC ורשתות", group: "it" };
+    if (/embedded|firmware|rtos|fpga|vlsi|hardware|silicon|c\+\+|low-level|אמבדד/.test(d)) return { key: "embedded", label: "Embedded וחומרה", group: "dev" };
+    if (/data|bi|analytics|algorithm|ai|ml|machine learning|nlp|sql|דאטה/.test(d)) return { key: "data", label: "Data, BI ו-AI", group: "dev" };
+    if (/backend|frontend|fullstack|full-stack|react|node|web/.test(d)) return { key: "web", label: "פיתוח Web ו-Fullstack", group: "dev" };
+    if (/product|tech ops|pmo|solutions|implementation|customer/.test(d)) return { key: "product", label: "מוצר והייטק בישראל", group: "global_il" };
     if (job && (job.is_global_il || /samsung|via|taboola|microsoft|google|nvidia|amazon|meta|palo alto|crowdstrike|hibob|at-bay|wiz|monday|wix|check point/i.test(String(job.company || "")))) {
-      return { img: "assets/cat_global.jpg", label: "חברה גלובלית בישראל", group: "global_il" };
+      return { key: "product", label: "חברה גלובלית בישראל", group: "global_il" };
     }
-    const d = String(domain || "").toLowerCase();
-    if (/cyber|soc|pentest|appsec|security|malware|grc|iam|defense/.test(d)) {
-      return { img: "assets/cat_cyber.jpg", label: "סייבר ואבטחת מידע", group: "cyber" };
+    return { key: "dev", label: "פיתוח תוכנה והנדסה", group: "dev" };
+  }
+
+  function getCategoryVisual(domain, job) {
+    const mapped = mapDomainToAssetKey(domain, job);
+    const moodId = (typeof CURRENT_MOOD === "string" && window.MOOD_ASSETS && window.MOOD_ASSETS[CURRENT_MOOD]) ? CURRENT_MOOD : "calm";
+    const pack = window.MOOD_ASSETS?.[moodId];
+    if (pack && pack.domains) {
+      const primaryPool = pack.domains[mapped.key] || pack.domains.dev || [];
+      const careerPool = pack.domains.career || [];
+      const pool = primaryPool.length ? primaryPool : careerPool;
+      if (pool.length) {
+        const seed = job ? `${job.id || ""}|${job.company || ""}|${job.title || ""}` : mapped.key;
+        const h = hashStr32(seed);
+        // 15% of general cards blend in the mood's lifestyle/career atmosphere scenes for extra variety
+        const useCareer = careerPool.length && (h % 7 === 0) && mapped.key === "dev";
+        const srcArr = useCareer ? careerPool : pool;
+        const img = srcArr[h % srcArr.length];
+        return { img, label: mapped.label, group: mapped.group, assetKey: mapped.key };
+      }
     }
-    if (/qa|sdet|it|helpdesk|noc|system|network|devops|cloud|product|rpa/.test(d)) {
-      return { img: "assets/cat_qa_it.jpg", label: "QA, אוטומציה ו-IT", group: "qa" };
-    }
-    return { img: "assets/cat_dev.jpg", label: "פיתוח תוכנה והנדסה", group: "dev" };
+    return { img: `assets/moods/${moodId}/hero.webp`, label: mapped.label, group: mapped.group };
   }
 
   function isGlobalIsraelJob(job) {
@@ -303,7 +339,17 @@
   let API_BASE = DEFAULT_API_BASE;
   try { localStorage.setItem("jr_api_base", DEFAULT_API_BASE); } catch {}
   let TOKEN = localStorage.getItem("jr_token") || "";
-  let DEMO_MODE = false;
+  let CURRENT_MOOD = localStorage.getItem("jr_mood") || "calm";
+  const GUEST_HIDE_RULES_KEY = "jr_guest_hide_rules_v13";
+  function loadGuestHideRules() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(GUEST_HIDE_RULES_KEY) || "[]");
+      return Array.isArray(raw) ? raw : [];
+    } catch { return []; }
+  }
+  function saveGuestHideRules(rules) {
+    try { localStorage.setItem(GUEST_HIDE_RULES_KEY, JSON.stringify(rules || [])); } catch {}
+  }
   let USER = null, JOBS = [], CVS = [], HIDE_RULES = [];
   let FILTERED_JOBS = [];
   let ACTIVE_CARD_IDX = 0;
@@ -319,16 +365,60 @@
     chk.onchange = () => localStorage.setItem(k, chk.checked ? "1" : "0");
   });
 
-  // Chrome Extension Bridge
+  // Strict Origin-Verified Extension Messaging (Zero "*" wildcards)
+  function postToExtension(payload) {
+    if (window.location.origin && window.location.origin !== "null") {
+      window.postMessage(payload, window.location.origin);
+    }
+  }
+
+  // Chrome Extension Bridge v10.0.1 (Strict Origin Verified)
   window.addEventListener("message", (ev) => {
+    if (ev.source !== window || ev.origin !== window.location.origin) return;
     if (ev.data?.type === "JOB_RADAR_EXT_READY") {
       const b = document.getElementById("extBadge");
-      b.textContent = "🟢 תוסף כרום מחובר";
-      b.className = "pill ok";
+      if (b) {
+        b.textContent = `🟢 תוסף כרום מחובר (v${ev.data.version || "10.0.1"})`;
+        b.className = "pill ok";
+      }
     }
-    if (ev.data?.type === "JOB_RADAR_SYNC_OK") toast("✅ הפרופיל סונכרן בהצלחה לתוסף הכרום!");
+    if (ev.data?.type === "JOB_RADAR_SYNC_OK") {
+      const st = document.getElementById("extSyncStatus");
+      if (st) {
+        st.style.display = "inline-flex";
+        st.className = "pill ok";
+        st.textContent = `✅ סונכרן v${ev.data.version || "10.0.1"} (${ev.data.qa_count || 0} שאלות)`;
+      }
+      toast("✅ הפרופיל, בנק השאלות והגדרות האנטי-בוט סונכרנו לתוסף הכרום!");
+    }
+    if (ev.data?.type === "JOB_RADAR_BATCH_STATUS") {
+      const bar = document.getElementById("jobsBatchBar");
+      const btn = document.getElementById("startBatchBtn");
+      const status = ev.data.status || "";
+      if (bar && btn) {
+        if (status === "RUNNING") {
+          btn.textContent = `🚀 סבב פעיל (${(ev.data.current_index || 0) + 1}/${ev.data.total || 0})`;
+        } else if (status === "COMPLETED") {
+          btn.textContent = "🚀 הפעל סבב הגשה מונחה (Batch)";
+          toast("🎉 סבב ההגשות הושלם בהצלחה!");
+        } else if (status === "CANCELLED") {
+          btn.textContent = "🚀 הפעל סבב הגשה מונחה (Batch)";
+        }
+      }
+    }
+    if (ev.data?.type === "JOB_RADAR_BATCH_STARTED") {
+      toast(ev.data.ok ? `🚀 סבב הגשות הופעל בתוסף (${ev.data.total} משרות)!` : `⚠️ ${ev.data.error || "לא ניתן להפעיל סבב"}`, ev.data.ok ? "ok" : "err");
+    }
+    if (ev.data?.type === "JOB_RADAR_APPLY_UPDATE") {
+      toast(`✅ התקבל עדכון מהתוסף: הוגשה מועמדות ל-${ev.data.company || "משרה"}!`);
+      if (typeof loadJobs === "function") loadJobs().catch(() => {});
+    }
+    if (ev.data?.type === "JOB_RADAR_JOB_CLIPPED") {
+      toast(`📋 נשמרה משרה חדשה מהתוסף: ${ev.data.job?.title || ""}`);
+      if (typeof loadJobs === "function") loadJobs().catch(() => {});
+    }
   });
-  setTimeout(() => window.postMessage({ type: "JOB_RADAR_PING" }, "*"), 400);
+  setTimeout(() => postToExtension({ type: "JOB_RADAR_PING" }), 400);
 
   window.copyPrompt = (id) => {
     navigator.clipboard?.writeText(document.getElementById(id).textContent).catch(() => {});
@@ -341,7 +431,6 @@
   };
 
   async function api(path, opts = {}) {
-    if (DEMO_MODE) return { ok: true };
     const headers = opts.headers || {};
     if (TOKEN) headers["Authorization"] = "Bearer " + TOKEN;
     if (!(opts.body instanceof FormData) && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
@@ -386,7 +475,7 @@
   function showAppChrome() {
     const appSec = document.getElementById("appSection");
     if (appSec) appSec.style.display = "block";
-    const isGuest = GUEST_MODE && !DEMO_MODE;
+    const isGuest = GUEST_MODE;
     const gb = document.getElementById("guestBanner");
     const openAuth = document.getElementById("openAuthBtn");
     const profileBtn = document.getElementById("profileBtn");
@@ -394,21 +483,16 @@
     const topWrap = document.getElementById("heroTopWrap");
     if (gb) gb.style.display = isGuest ? "flex" : "none";
     if (openAuth) openAuth.style.display = isGuest ? "inline-flex" : "none";
-    if (profileBtn) profileBtn.style.display = isGuest ? "none" : "inline-flex";
+    if (profileBtn) profileBtn.style.display = "inline-flex";
     if (logoutBtn) logoutBtn.style.display = isGuest ? "none" : "inline-flex";
     if (topWrap) topWrap.style.display = (isGuest || CV_DISABLED) ? "none" : "flex";
-    if (isGuest) {
-      document.getElementById("view-jobs")?.classList.add("active");
-      document.getElementById("view-profile")?.classList.remove("active");
-    }
   }
 
   async function initGuestMode() {
     GUEST_MODE = true;
-    DEMO_MODE = false;
     USER = null;
     CVS = [];
-    HIDE_RULES = [];
+    HIDE_RULES = loadGuestHideRules();
     showAppChrome();
     try {
       const r = await fetch(`${DEFAULT_API_BASE}/api/jobs/public`);
@@ -423,32 +507,16 @@
     renderAll();
   }
 
-  async function initDemoMode() {
-    GUEST_MODE = false;
-    DEMO_MODE = true;
-    const d = window.JobRadarDemo;
-    USER = JSON.parse(JSON.stringify(d.DEMO_USER));
-    CVS = JSON.parse(JSON.stringify(d.DEMO_CVS));
-    JOBS = window.smartDeduplicateJobs ? window.smartDeduplicateJobs(JSON.parse(JSON.stringify(d.DEMO_JOBS))) : JSON.parse(JSON.stringify(d.DEMO_JOBS));
-    HIDE_RULES = [];
-    showAppChrome();
-    const pl = document.getElementById("profileBtnLabel");
-    if (pl) pl.textContent = USER.name;
-    fillProfileForm(USER.profile);
-    updateAiStatusBadge();
-    populateFilterDropdowns();
-    renderAll();
-    toast(isEn() ? "✨ Sample demo mode activated!" : "✨ מצב הדמו הופעל עם נתונים לדוגמה!");
-  }
-
   async function initApp() {
     GUEST_MODE = false;
-    DEMO_MODE = false;
     showAppChrome();
     const me = await api("/api/auth/me");
     USER = me.user;
     const pl = document.getElementById("profileBtnLabel");
-    if (pl) pl.textContent = USER.name;
+    if (pl) pl.textContent = USER.name ? `${USER.name} · מרכז בקרה` : T("nav_profile");
+    if (USER.profile?.ui_mood && window.MOOD_CATALOG?.[USER.profile.ui_mood]) {
+      applyMood(USER.profile.ui_mood, false);
+    }
     fillProfileForm(USER.profile || {});
     updateAiStatusBadge();
     await Promise.all([loadCvs(), loadJobs()]);
@@ -465,15 +533,46 @@
   }
 
   function fillProfileForm(p) {
-    document.getElementById("pName").value = p.full_name || USER?.name || "";
-    document.getElementById("pEmail").value = p.email || USER?.email || "";
-    document.getElementById("pPhone").value = p.phone || "";
-    document.getElementById("pCity").value = p.city || "Lod, Israel";
-    document.getElementById("pLinkedin").value = p.linkedin || "";
-    document.getElementById("pGithub").value = p.github || "";
-    document.getElementById("pPortfolio").value = p.portfolio || "";
-    document.getElementById("pUni").value = p.university || "The Open University of Israel";
-    document.getElementById("pIntro").value = p.intro_template || USER?.ai_profile?.intro_template || "Hi {company} team, I am a Computer Science student applying for the {title} role.";
+    let cached = {};
+    try { cached = JSON.parse(localStorage.getItem("jr_v10_profile_cache") || "{}") || {}; } catch {}
+    const src = (p && Object.keys(p).length) ? p : cached;
+    document.getElementById("pName").value = src.full_name || USER?.name || "";
+    document.getElementById("pEmail").value = src.email || USER?.email || "";
+    document.getElementById("pPhone").value = src.phone || "";
+    document.getElementById("pCity").value = src.city || "Lod, Israel";
+    document.getElementById("pLinkedin").value = src.linkedin || "";
+    document.getElementById("pGithub").value = src.github || "";
+    document.getElementById("pPortfolio").value = src.portfolio || "";
+    document.getElementById("pUni").value = src.university || "The Open University of Israel";
+    document.getElementById("pIntro").value = src.intro_template || USER?.ai_profile?.intro_template || "Hi {company} team, I am a Computer Science student applying for the {title} role.";
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null && v !== "") el.value = String(v); };
+    setVal("pDegree", src.degree);
+    setVal("pGpa", src.gpa);
+    setVal("pSemestersLeft", src.semesters_left);
+    setVal("pGraduationYear", src.graduation_year);
+    setVal("pWorkAuth", src.work_auth);
+    setVal("pNoticePeriod", src.notice_period);
+    setVal("pSalaryExpect", src.salary_expect);
+    setVal("pAvailability", src.availability);
+    const reloc = document.getElementById("pRelocation");
+    if (reloc && src.relocation_hybrid !== undefined) reloc.checked = Boolean(src.relocation_hybrid);
+    if (src.copilot_settings && typeof src.copilot_settings === "object") {
+      const cs = src.copilot_settings;
+      if (cs.automationDial) {
+        const rad = document.querySelector(`input[name="automationDial"][value="${cs.automationDial}"]`);
+        if (rad) rad.checked = true;
+      }
+      setVal("alertMinScore", cs.alertMinScore);
+      setVal("alertPollInterval", cs.pollIntervalMin);
+      setVal("alertQuietStart", cs.quietStart);
+      setVal("alertQuietEnd", cs.quietEnd);
+      setVal("mode3DailyCap", cs.mode3DailyCap);
+      const ado = document.getElementById("alertDirectOnly");
+      if (ado && cs.alertDirectOnly !== undefined) ado.checked = Boolean(cs.alertDirectOnly);
+    }
+    if (Array.isArray(src.qa_bank) && src.qa_bank.length && typeof window.__setV10QaBank === "function") {
+      window.__setV10QaBank(src.qa_bank);
+    }
   }
 
   function populateFilterDropdowns() {
@@ -507,7 +606,7 @@
   }
 
   async function loadCvs() {
-    if (!DEMO_MODE && !GUEST_MODE) {
+    if (!GUEST_MODE) {
       const res = await api("/api/cvs");
       CVS = res.cvs || [];
     }
@@ -517,7 +616,7 @@
   }
 
   async function loadJobs() {
-    if (!DEMO_MODE && !GUEST_MODE) {
+    if (!GUEST_MODE) {
       const res = await api("/api/jobs");
       const rawJobs = res.jobs || [];
       JOBS = window.smartDeduplicateJobs ? window.smartDeduplicateJobs(rawJobs) : rawJobs;
@@ -535,7 +634,7 @@
   function renderCandidateInsights() {
     const box = document.getElementById("candidateInsightsBox");
     if (!box) return;
-    if (GUEST_MODE && !DEMO_MODE) { box.style.display = "none"; return; }
+    if (GUEST_MODE) { box.style.display = "none"; return; }
     box.style.display = "block";
     const ap = USER?.ai_profile || {};
     const hasAi = Boolean(ap.candidate_summary_he || (ap.core_skills && ap.core_skills.length) || (ap.domain_weights && Object.keys(ap.domain_weights).length));
@@ -610,13 +709,9 @@
       const btn = document.getElementById("reanalyzeCvsBtn");
       if (btn) btn.disabled = true;
       try {
-        if (DEMO_MODE) {
-          toast("✅ במצב דמו נשלחה בקשת רענון מדומה לניתוח מועמד מלא.");
-        } else {
-          const res = await api("/api/cvs/reanalyze", { method: "POST", body: "{}" });
-          toast(res.message_he || "✅ נשלח לניתוח מועמד מלא!");
-          await loadCvs();
-        }
+        const res = await api("/api/cvs/reanalyze", { method: "POST", body: "{}" });
+        toast(res.message_he || "✅ נשלח לניתוח מועמד מלא!");
+        await loadCvs();
       } catch (e) {
         toast(e.message, "err");
       } finally {
@@ -633,6 +728,8 @@
     renderCvs();
     renderKanban();
     renderAnalytics();
+    if (typeof renderControlCenterHidden === "function") renderControlCenterHidden();
+    if (typeof updateControlCenterKpis === "function") updateControlCenterKpis();
   }
 
   function getScoredJobs() {
@@ -651,22 +748,26 @@
   // QA Bug #1 Fix: Deleting a company/agency hide rule also restores jobs hidden by that rule
   window.deleteHideRule = async (id) => {
     const removed = HIDE_RULES.find((r) => r.id === id);
-    if (!DEMO_MODE) await api(`/api/hide-rules/${id}`, { method: "DELETE" });
+    if (!GUEST_MODE) {
+      await api(`/api/hide-rules/${id}`, { method: "DELETE" }).catch(() => {});
+    }
     HIDE_RULES = HIDE_RULES.filter((r) => r.id !== id);
+    if (GUEST_MODE) saveGuestHideRules(HIDE_RULES);
     if (removed) {
       const valLow = (removed.value || "").toLowerCase();
       for (const j of JOBS) {
         if (!j.hidden) continue;
+        const matchFp = removed.rule_type === "job_fingerprint" && matchesJobFingerprint(j, removed.value);
         const matchCompany = removed.rule_type === "company" && (j.company || "").toLowerCase().includes(valLow);
         const matchAgency = removed.rule_type === "agency" && analyzeJobQuality(j).isAgency;
-        if (matchCompany || matchAgency) {
+        if (matchFp || matchCompany || matchAgency) {
           j.hidden = false;
           j.hide_reason = "";
-          if (!DEMO_MODE) await api(`/api/jobs/${j.id}/state`, { method: "POST", body: JSON.stringify({ hidden: false, hide_reason: "" }) }).catch(() => {});
+          if (!GUEST_MODE) await api(`/api/jobs/${j.id}/state`, { method: "POST", body: JSON.stringify({ hidden: false, hide_reason: "" }) }).catch(() => {});
         }
       }
     }
-    toast("✅ חוק הסינון הוסר והמשרות התואמות שוחזרו");
+    toast("↩️ המודעה / חוק הסינון שוחזר ללוח המשרות");
     renderAll();
   };
 
@@ -870,7 +971,7 @@
         const dKm = computeDistanceKm(radiusCity, j.location);
         const sc = detectJobScope(j);
         const scoreCls = m.score >= 80 ? "hi" : (m.score >= 60 ? "mid" : "");
-        const hideMatchScore = CV_DISABLED || (GUEST_MODE && !DEMO_MODE);
+        const hideMatchScore = CV_DISABLED || GUEST_MODE;
         const scoreBadgeHtml = hideMatchScore
           ? `<span class="simple-score-pill">${esc(T("cv_mode_off_badge"))}</span>`
           : `<span class="simple-score-pill ${scoreCls}">✨ <bdi dir="ltr">${m.score}%</bdi> ${esc(T("match_label"))}</span>`;
@@ -912,11 +1013,11 @@
               ${reqsPreviewHtml}
               ${buildCardFitHtml(j, m, CV_DISABLED ? null : activeCv, hideMatchScore)}
               ${buildSourceAttributionHtml(j, true)}
-              <div class="simple-card-foot" onclick="event.stopPropagation()">
+              <div class="simple-card-foot card-actions-v13" onclick="event.stopPropagation()">
                 <button type="button" class="btn green" onclick="openApply('${esc(j.id)}')">⚡ ${esc(T("open_details"))}</button>
-                <a class="btn sec sm" href="${esc(/^https?:\/\//i.test(String(j.url || "")) ? j.url : "#")}" target="_blank" rel="noopener noreferrer" title="${esc(T("direct_apply"))}" aria-label="${esc(T("direct_apply"))}">↗</a>
-                <button type="button" class="btn sec sm" title="${esc(T("save_job"))}" aria-label="${esc(T("save_job"))}" onclick="quickPatchJob('${esc(j.id)}',{stage:'${j.stage === "saved" ? "new" : "saved"}'})">${j.stage === "saved" ? "📌" : "🔖"}</button>
-                <button type="button" class="btn sec sm" title="${esc(T("hide_job"))}" aria-label="${esc(T("hide_job"))}" onclick="openHideModal('${esc(j.id)}')">🙈</button>
+                <button type="button" class="btn btn-bookmark sm${j.stage === "saved" ? " saved" : ""}" title="${j.stage === "saved" ? "בטל שמירה" : esc(T("save_job"))}" aria-label="${esc(T("save_job"))}" onclick="quickPatchJob('${esc(j.id)}',{stage:'${j.stage === "saved" ? "new" : "saved"}'})">${j.stage === "saved" ? "✓ נשמר" : "🔖 שמור"}</button>
+                <button type="button" class="btn btn-dismiss sm" title="אל תציג מודעה זו יותר (מכל מקור)" aria-label="אל תציג מודעה זו יותר" onclick="dismissJobForever('${esc(j.id)}')">🚫 אל תציג</button>
+                <a class="btn btn-cancel sm" href="${esc(/^https?:\/\//i.test(String(j.url || "")) ? j.url : "#")}" target="_blank" rel="noopener noreferrer" title="${esc(T("direct_apply"))}" aria-label="${esc(T("direct_apply"))}">↗</a>
               </div>
             </div>
           </article>`;
@@ -1072,11 +1173,12 @@
           </div>` : ""}
           ${buildSourceAttributionHtml(j, false)}
 
-          <div class="card-actions" onclick="event.stopPropagation()">
+          <div class="card-actions card-actions-v13" onclick="event.stopPropagation()">
             <button class="btn green" onclick="openApply('${esc(j.id)}')">⚡ הגשה + מגייס</button>
-            <a class="btn sec btn-icon" href="${esc(/^https?:\/\//i.test(String(j.url || "")) ? j.url : "#")}" target="_blank" rel="noopener noreferrer" title="${esc(T("direct_apply"))}" aria-label="${esc(T("direct_apply"))}">↗</a>
-            <button class="btn sec" onclick="quickPatchJob('${esc(j.id)}',{stage:'${j.stage === "saved" ? "new" : "saved"}'})">${j.stage === "saved" ? "📌 שמור" : "שמור"}</button>
-            <button class="btn sec btn-icon" title="הסתר עם סיבה" aria-label="הסתר משרה" onclick="openHideModal('${esc(j.id)}')">🙈</button>
+            <button class="btn btn-bookmark sm${j.stage === "saved" ? " saved" : ""}" onclick="quickPatchJob('${esc(j.id)}',{stage:'${j.stage === "saved" ? "new" : "saved"}'})">${j.stage === "saved" ? "✓ נשמר (בטל)" : "🔖 שמור"}</button>
+            <button class="btn btn-dismiss sm" title="אל תציג מודעה זו יותר מכל מקור" onclick="dismissJobForever('${esc(j.id)}')">🚫 אל תציג יותר</button>
+            <button class="btn btn-cancel btn-icon" title="אפשרויות הסתרה נוספות" aria-label="אפשרויות הסתרה" onclick="openHideModal('${esc(j.id)}')">⚙️</button>
+            <a class="btn btn-cancel btn-icon" href="${esc(/^https?:\/\//i.test(String(j.url || "")) ? j.url : "#")}" target="_blank" rel="noopener noreferrer" title="${esc(T("direct_apply"))}" aria-label="${esc(T("direct_apply"))}">↗</a>
           </div>
           </div>
         </article>`;
@@ -1106,7 +1208,7 @@
   };
 
   window.quickPatchJob = async (id, patch, silent = false) => {
-    if (GUEST_MODE && !DEMO_MODE) {
+    if (GUEST_MODE) {
       window.openAuthModal("login", T("auth_prompt_save"));
       return;
     }
@@ -1122,7 +1224,7 @@
       payload.follow_up_due_at = d.toISOString().slice(0, 10);
     }
 
-    if (!DEMO_MODE) {
+    if (true) {
       const res = await api(`/api/jobs/${id}/state`, { method: "POST", body: JSON.stringify(payload) });
       if (res.state) Object.assign(j, res.state);
     } else {
@@ -1132,12 +1234,58 @@
     renderAll();
   };
 
+  // Bulletproof Cross-Source "Don't Show This Job Again" (works across ALL sources + saved in Control Center)
+  window.dismissJobForever = async (jobId, reason = "אל תציג מודעה זו יותר") => {
+    const j = JOBS.find((x) => x.id === jobId);
+    if (!j) return;
+    const prevHidden = Boolean(j.hidden);
+    const prevReason = j.hide_reason || "";
+    const fpVal = computeJobDismissFingerprint(j);
+    let createdRuleId = null;
+
+    j.hidden = true;
+    j.hide_reason = reason;
+    if (!GUEST_MODE) {
+      await api(`/api/jobs/${j.id}/state`, { method: "POST", body: JSON.stringify({ hidden: true, hide_reason: reason }) }).catch(() => {});
+      const res = await api("/api/hide-rules", { method: "POST", body: JSON.stringify({ rule_type: "job_fingerprint", value: fpVal }) }).catch(() => ({}));
+      if (res.rule) {
+        if (!HIDE_RULES.some((r) => r.id === res.rule.id)) HIDE_RULES.unshift(res.rule);
+        createdRuleId = res.rule.id;
+      }
+    } else {
+      const exists = HIDE_RULES.find((r) => r.rule_type === "job_fingerprint" && matchesJobFingerprint(j, r.value));
+      if (exists) {
+        createdRuleId = exists.id;
+      } else {
+        createdRuleId = "local_" + crypto.randomUUID();
+        HIDE_RULES.unshift({ id: createdRuleId, rule_type: "job_fingerprint", value: fpVal, created_at: new Date().toISOString() });
+        saveGuestHideRules(HIDE_RULES);
+      }
+    }
+
+    // Also mark any duplicate copies from other sources currently in JOBS
+    for (const other of JOBS) {
+      if (other.id !== j.id && matchesJobFingerprint(other, fpVal)) {
+        other.hidden = true;
+        other.hide_reason = reason;
+      }
+    }
+
+    renderAll();
+    toast(`🚫 המודעה הוסתרה לצמיתות מכל המקורות ונשמרה במרכז הבקרה`, "ok", {
+      label: "בטל",
+      onClick: async () => {
+        if (createdRuleId) await deleteHideRule(createdRuleId);
+        j.hidden = prevHidden;
+        j.hide_reason = prevReason;
+        if (!GUEST_MODE) await api(`/api/jobs/${j.id}/state`, { method: "POST", body: JSON.stringify({ hidden: prevHidden, hide_reason: prevReason }) }).catch(() => {});
+        renderAll();
+      }
+    });
+  };
+
   // Hide with Reason Modal + Undo Toast
   window.openHideModal = (jobId) => {
-    if (GUEST_MODE && !DEMO_MODE) {
-      window.openAuthModal("login", T("auth_prompt_save"));
-      return;
-    }
     const j = JOBS.find((x) => x.id === jobId);
     if (!j) return;
     LAST_MODAL_TRIGGER = document.activeElement;
@@ -1151,29 +1299,37 @@
   window.confirmHide = async (reason, ruleType) => {
     const j = JOBS.find((x) => x.id === HIDE_TARGET_JOB_ID);
     if (!j) return;
+    closeModal("hideModal");
+    if (ruleType === "job_fingerprint" || !ruleType) {
+      await window.dismissJobForever(j.id, reason);
+      return;
+    }
     const prevHidden = Boolean(j.hidden);
     const prevReason = j.hide_reason || "";
     let createdRuleId = null;
-
-    await quickPatchJob(j.id, { hidden: true, hide_reason: reason }, true);
-    if (ruleType) {
-      const val = ruleType === "company" ? j.company : "agency";
-      if (!DEMO_MODE) {
-        const res = await api("/api/hide-rules", { method: "POST", body: JSON.stringify({ rule_type: ruleType, value: val }) });
-        if (res.rule) { HIDE_RULES.unshift(res.rule); createdRuleId = res.rule.id; }
-      } else {
-        createdRuleId = crypto.randomUUID();
-        HIDE_RULES.unshift({ id: createdRuleId, rule_type: ruleType, value: val, created_at: new Date().toISOString() });
+    j.hidden = true;
+    j.hide_reason = reason;
+    const val = ruleType === "company" ? j.company : "agency";
+    if (!GUEST_MODE) {
+      await api(`/api/jobs/${j.id}/state`, { method: "POST", body: JSON.stringify({ hidden: true, hide_reason: reason }) }).catch(() => {});
+      const res = await api("/api/hide-rules", { method: "POST", body: JSON.stringify({ rule_type: ruleType, value: val }) }).catch(() => ({}));
+      if (res.rule) {
+        if (!HIDE_RULES.some((r) => r.id === res.rule.id)) HIDE_RULES.unshift(res.rule);
+        createdRuleId = res.rule.id;
       }
+    } else {
+      createdRuleId = "local_" + crypto.randomUUID();
+      HIDE_RULES.unshift({ id: createdRuleId, rule_type: ruleType, value: val, created_at: new Date().toISOString() });
+      saveGuestHideRules(HIDE_RULES);
     }
-    closeModal("hideModal");
     renderAll();
-    toast(ruleType ? `🚫 הוסתר ונוסף חוק סינון (${reason})` : `🙈 המשרה הוסתרה (${reason})`, "ok", {
+    toast(`🚫 נוסף חוק חסימה (${reason}) ונשמר במרכז הבקרה`, "ok", {
       label: "בטל",
       onClick: async () => {
         if (createdRuleId) await deleteHideRule(createdRuleId);
-        await quickPatchJob(j.id, { hidden: prevHidden, hide_reason: prevReason }, true);
-        toast("↩️ ההסתרה בוטלה");
+        j.hidden = prevHidden;
+        j.hide_reason = prevReason;
+        if (!GUEST_MODE) await api(`/api/jobs/${j.id}/state`, { method: "POST", body: JSON.stringify({ hidden: prevHidden, hide_reason: prevReason }) }).catch(() => {});
         renderAll();
       }
     });
@@ -1354,7 +1510,7 @@
     const radiusCity = document.getElementById("fRadiusCity")?.value || getUserCity();
     const dKm = computeDistanceKm(radiusCity, j.location);
     const sc = detectJobScope(j);
-    const hideMatchScore = CV_DISABLED || (GUEST_MODE && !DEMO_MODE);
+    const hideMatchScore = CV_DISABLED || GUEST_MODE;
 
     document.getElementById("mTitle").textContent = j.title;
     document.getElementById("mSub").textContent = `${j.company} • ${j.location || (isEn() ? "Israel" : "ישראל")}`;
@@ -1503,7 +1659,7 @@
       const fitEl = document.getElementById("mCandidateFitSection");
       if (!fitEl) return;
       const ap = USER?.ai_profile;
-      const hasAi = !CV_DISABLED && !(GUEST_MODE && !DEMO_MODE) && ap && ((ap.core_skills || []).length || Object.keys(ap.domain_weights || {}).length);
+      const hasAi = !CV_DISABLED && !GUEST_MODE && ap && ((ap.core_skills || []).length || Object.keys(ap.domain_weights || {}).length);
       if (!hasAi) { fitEl.style.display = "none"; return; }
       const cfs = m.candidateFitSummary || {};
       const matched = cfs.matchedSkills || [];
@@ -1525,7 +1681,7 @@
         return;
       }
       cvBox.style.display = "block";
-      if (GUEST_MODE && !DEMO_MODE) {
+      if (GUEST_MODE) {
         cvBox.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:13px;color:var(--muted)">${esc(T("cv_empty_guest"))}</span><button type="button" class="btn sec sm" onclick="closeModal('applyModal');openAuthModal('register',T('auth_prompt_cvs'))">${esc(T("btn_open_auth"))}</button></div>`;
         return;
       }
@@ -1549,10 +1705,43 @@
     renderOutreachPanel();
 
     document.getElementById("mGoApply").onclick = () => {
-      window.postMessage({ type: "JOB_RADAR_PREPARE_APPLY", applyCtx: { company: j.company, title: j.title, intro, cv_filename: selectedCv?.filename || "" } }, "*");
+      postToExtension({ type: "JOB_RADAR_PREPARE_APPLY", applyCtx: { company: j.company, title: j.title, intro, cv_filename: selectedCv?.filename || "" } });
       trackOutboundApply(j, selectedCv);
       window.open(j.url, "_blank", "noopener,noreferrer");
     };
+    // Applicant Pre-Submit Verification Checklist
+    const readyBar = document.getElementById("applyReadinessBar");
+    if (readyBar) {
+      const hasUrl = /^https?:\/\//i.test(String(j.url || ""));
+      const hasProf = Boolean(p && (p.full_name || p.email || p.phone));
+      const hasCv = Boolean(selectedCv);
+      readyBar.innerHTML = `
+        <span class="readiness-chip ${hasUrl ? "ok" : "warn"}">${hasUrl ? "✅" : "⚠️"} קישור הגשה ${m.quality.isDirectAts ? "ישיר מהמעסיק" : "מאומת"}</span>
+        <span class="readiness-chip ${hasProf ? "ok" : "warn"}">${hasProf ? "✅" : "⚡"} פרטי מועמד ${hasProf ? "מוכנים להעתקה" : "חסרים במרכז הבקרה"}</span>
+        <span class="readiness-chip ${hasCv ? "ok" : "warn"}">${hasCv ? "✅" : "📄"} קו"ח: ${hasCv ? esc(selectedCv.filename.slice(0, 26)) : "אופציונלי / ללא קו&quot;ח"}</span>`;
+    }
+
+    const mSaveToggle = document.getElementById("mSaveToggle");
+    if (mSaveToggle) {
+      const isSaved = j.stage === "saved";
+      mSaveToggle.textContent = isSaved ? "✓ נשמר (בטל)" : "🔖 שמור לאחר כך";
+      mSaveToggle.classList.toggle("saved", isSaved);
+      mSaveToggle.onclick = async () => {
+        await quickPatchJob(j.id, { stage: j.stage === "saved" ? "new" : "saved" });
+        const nowSaved = j.stage === "saved";
+        mSaveToggle.textContent = nowSaved ? "✓ נשמר (בטל)" : "🔖 שמור לאחר כך";
+        mSaveToggle.classList.toggle("saved", nowSaved);
+      };
+    }
+
+    const mDismissBtn = document.getElementById("mDismissForever");
+    if (mDismissBtn) {
+      mDismissBtn.onclick = async () => {
+        closeModal("applyModal");
+        await window.dismissJobForever(j.id);
+      };
+    }
+
     document.getElementById("mMarkApplied").onclick = async () => {
       await quickPatchJob(j.id, { stage: "applied", applied: true, chosen_cv_id: selectedCv?.id || "", sent_cv_id: selectedCv?.id || "", sent_cv_filename: selectedCv?.filename || "" });
       closeModal("applyModal");
@@ -1665,7 +1854,7 @@
   function renderCvs() {
     const el = document.getElementById("cvList");
     if (!el) return;
-    if (GUEST_MODE && !DEMO_MODE) {
+    if (GUEST_MODE) {
       el.innerHTML = `<div style="color:var(--muted);font-size:13.5px">${esc(T("cv_empty_guest"))}</div>`;
       return;
     }
@@ -1714,7 +1903,7 @@
   document.getElementById("cvTrackFilter")?.addEventListener("change", renderCvs);
 
   window.setDefaultCv = async (id) => {
-    if (!DEMO_MODE) await api(`/api/cvs/${id}/default`, { method: "PUT", body: "{}" });
+    await api(`/api/cvs/${id}/default`, { method: "PUT", body: "{}" });
     CVS.forEach((c) => { c.is_default = c.id === id ? 1 : 0; });
     toast("★ קורות חיים ברירת מחדל עודכנו!");
     renderAll();
@@ -1722,7 +1911,7 @@
 
   window.updateCvTrack = async (id, trackId) => {
     const t = TRACKS.find((x) => x.id === trackId) || TRACKS[TRACKS.length - 1];
-    if (!DEMO_MODE) await api("/api/cvs/" + id, { method: "PUT", body: JSON.stringify({ track_id: t.id, track_label: t.label, keywords: t.kw.join(", ") }) });
+    await api("/api/cvs/" + id, { method: "PUT", body: JSON.stringify({ track_id: t.id, track_label: t.label, keywords: t.kw.join(", ") }) });
     const c = CVS.find((x) => x.id === id);
     if (c) { c.track_id = t.id; c.track_label = t.label; c.keywords = t.kw.join(", "); }
     populateFilterDropdowns();
@@ -1731,7 +1920,6 @@
   };
 
   window.downloadCv = async (id, filename) => {
-    if (DEMO_MODE) { toast(`📄 במצב דמו הקובץ ${filename} מדומה — במצב חי יורד מ-IndexedDB / Google Drive.`); return; }
     const rec = await window.LocalPdfVault.getPdfLocal(id);
     let blob = rec && rec.blob ? rec.blob : null;
     if (!blob) {
@@ -1754,7 +1942,7 @@
   window.deleteCv = async (id) => {
     const target = CVS.find((c) => c.id === id);
     if (!target) return;
-    if (!DEMO_MODE) {
+    if (true) {
       if (!window.confirm(`למחוק את קובץ קורות החיים "${target.filename}"?`)) return;
       await api("/api/cvs/" + id, { method: "DELETE" });
       await window.LocalPdfVault.deletePdfLocal(id).catch(() => {});
@@ -1789,7 +1977,7 @@
         const cvId = crypto.randomUUID();
         const buf = await f.arrayBuffer();
         await window.LocalPdfVault.savePdfLocal(cvId, f.name, buf);
-        if (!DEMO_MODE) {
+        if (true) {
           const fd = new FormData();
           fd.append("file", f); fd.append("id", cvId);
           fd.append("track_id", t.id); fd.append("track_label", t.label); fd.append("keywords", t.kw.join(", "));
@@ -1802,7 +1990,7 @@
     }
     st.textContent = "";
     toast(`✅ הועלו בהצלחה ${ok} קבצי PDF לכספת!`);
-    if (!DEMO_MODE) await loadCvs();
+    await loadCvs();
     populateFilterDropdowns();
     renderAll();
   }
@@ -1859,10 +2047,10 @@
   document.getElementById("saveAiProfileBtn").onclick = async () => {
     try {
       const parsed = parseAiTextarea();
-      if (!DEMO_MODE) await api("/api/auth/ai-profile", { method: "PUT", body: JSON.stringify(parsed) });
+      await api("/api/auth/ai-profile", { method: "PUT", body: JSON.stringify(parsed) });
       USER.ai_profile = parsed;
       updateAiStatusBadge();
-      if (!DEMO_MODE) await loadCvs();
+      await loadCvs();
       renderAll();
       toast("✅ פרופיל ה-AI נשמר וכל המשרות חושבו מחדש!");
     } catch (e) { toast("❌ שגיאה: " + e.message, "err"); }
@@ -1877,7 +2065,92 @@
   dz.ondragleave = () => { dz.style.background = "rgba(59,130,246,0.06)"; };
   dz.ondrop = (e) => { e.preventDefault(); dz.style.background = "rgba(59,130,246,0.06)"; uploadFiles(e.dataTransfer.files); };
 
-  // Profile & Sync
+  // Profile, Extended v10.0.1 Q&A Bank, Settings & Extension Sync
+  let V10_QA_BANK = [];
+  try { V10_QA_BANK = JSON.parse(localStorage.getItem("jr_v10_qa_bank") || "[]"); } catch {}
+
+  function renderWebQaBank() {
+    const list = document.getElementById("qaBankList");
+    if (!list) return;
+    list.replaceChildren();
+    if (!V10_QA_BANK.length) {
+      const em = document.createElement("div");
+      em.style.cssText = "font-size:12px;color:var(--muted)";
+      em.textContent = "התוסף כולל כבר 22 שאלות ברירת מחדל (אישור עבודה, ויזה, אונ' פתוחה, זמינות, פרטיות וכו'). הוסף כאן כללים אישיים נוספים לסנכרון.";
+      list.append(em);
+      return;
+    }
+    V10_QA_BANK.forEach((rule, idx) => {
+      const row = document.createElement("div");
+      row.className = "step-item";
+      row.style.justifyContent = "space-between";
+      const txt = document.createElement("div");
+      txt.style.fontSize = "12px";
+      txt.textContent = `💬 ${rule.labelHe || rule.id} → EN: ${rule.answer?.text || ""} | HE: ${rule.answer?.textHe || ""}`;
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "btn sec sm";
+      del.textContent = "🗑";
+      del.onclick = () => {
+        V10_QA_BANK.splice(idx, 1);
+        try { localStorage.setItem("jr_v10_qa_bank", JSON.stringify(V10_QA_BANK)); } catch {}
+        renderWebQaBank();
+      };
+      row.append(txt, del);
+      list.append(row);
+    });
+  }
+  window.__setV10QaBank = (arr) => {
+    V10_QA_BANK = Array.isArray(arr) ? arr : [];
+    try { localStorage.setItem("jr_v10_qa_bank", JSON.stringify(V10_QA_BANK)); } catch {}
+    renderWebQaBank();
+  };
+  renderWebQaBank();
+
+  const saveQaBtn = document.getElementById("saveQaRuleBtn");
+  if (saveQaBtn) {
+    saveQaBtn.onclick = () => {
+      const kw = (document.getElementById("qaKeywords")?.value || "").trim();
+      const en = (document.getElementById("qaAnswerEn")?.value || "").trim();
+      const he = (document.getElementById("qaAnswerHe")?.value || "").trim();
+      if (!kw || (!en && !he)) { toast("⚠️ נא למלא מילות מפתח ותשובה", "err"); return; }
+      const tokens = kw.split(",").map((s) => s.trim()).filter(Boolean);
+      V10_QA_BANK.unshift({
+        id: "web_" + Date.now(),
+        category: "meta",
+        labelHe: tokens[0],
+        controlTypes: ["text", "textarea", "select", "radio", "combobox", "number"],
+        keywordsHe: tokens.filter((w) => /[\u0590-\u05FF]/.test(w)),
+        keywordsEn: tokens.filter((w) => !/[\u0590-\u05FF]/.test(w)),
+        regex: [],
+        answer: { text: en || he, textHe: he || en, selectAliases: [en, he].filter(Boolean) },
+        autoFillAllowed: true,
+        priority: 86,
+        source: "web_settings"
+      });
+      try { localStorage.setItem("jr_v10_qa_bank", JSON.stringify(V10_QA_BANK)); } catch {}
+      document.getElementById("qaKeywords").value = "";
+      document.getElementById("qaAnswerEn").value = "";
+      document.getElementById("qaAnswerHe").value = "";
+      renderWebQaBank();
+      toast("✅ הכלל נוסף! לחץ 'סנכרן לתוסף הכרום' להפעלה.");
+    };
+  }
+
+  function getCopilotSettingsFromForm() {
+    const dial = document.querySelector('input[name="automationDial"]:checked')?.value || "copilot";
+    return {
+      automationDial: dial,
+      mode3Enabled: dial === "safe_auto",
+      alertMinScore: Number(document.getElementById("alertMinScore")?.value || 75),
+      pollIntervalMin: Number(document.getElementById("alertPollInterval")?.value || 15),
+      quietStart: document.getElementById("alertQuietStart")?.value || "22:00",
+      quietEnd: document.getElementById("alertQuietEnd")?.value || "08:00",
+      mode3DailyCap: Number(document.getElementById("mode3DailyCap")?.value || 10),
+      alertDirectOnly: Boolean(document.getElementById("alertDirectOnly")?.checked)
+    };
+  }
+
   function getProfileFromForm() {
     return {
       full_name: document.getElementById("pName").value.trim(),
@@ -1889,18 +2162,65 @@
       portfolio: document.getElementById("pPortfolio").value.trim(),
       university: document.getElementById("pUni").value.trim(),
       intro_template: document.getElementById("pIntro").value.trim(),
+      degree: (document.getElementById("pDegree")?.value || "").trim(),
+      gpa: (document.getElementById("pGpa")?.value || "").trim(),
+      semesters_left: (document.getElementById("pSemestersLeft")?.value || "").trim(),
+      graduation_year: (document.getElementById("pGraduationYear")?.value || "").trim(),
+      work_auth: document.getElementById("pWorkAuth")?.value || "",
+      notice_period: document.getElementById("pNoticePeriod")?.value || "",
+      salary_expect: (document.getElementById("pSalaryExpect")?.value || "").trim(),
+      availability: document.getElementById("pAvailability")?.value || "",
+      relocation_hybrid: Boolean(document.getElementById("pRelocation")?.checked),
+      qa_bank: V10_QA_BANK,
+      copilot_settings: getCopilotSettingsFromForm()
     };
   }
   document.getElementById("saveProfileBtn").onclick = async () => {
     const profile = getProfileFromForm();
-    if (!DEMO_MODE) await api("/api/auth/profile", { method: "PUT", body: JSON.stringify(profile) });
-    USER.profile = profile;
-    toast("💾 הפרופיל נשמר!");
+    if (USER && TOKEN) {
+      await api("/api/auth/profile", { method: "PUT", body: JSON.stringify(profile) });
+      USER.profile = profile;
+    }
+    try { localStorage.setItem("jr_v10_profile_cache", JSON.stringify(profile)); } catch {}
+    toast("💾 הפרופיל המורחב והגדרות התוסף נשמרו!");
   };
   document.getElementById("syncExtBtn").onclick = () => {
-    window.postMessage({ type: "JOB_RADAR_SYNC_PROFILE", profile: getProfileFromForm() }, "*");
-    toast("⚡ פקודת סנכרון נשלחה לתוסף הכרום");
+    const profile = getProfileFromForm();
+    const appliedJobs = Array.isArray(JOBS)
+      ? JOBS.filter((j) => j.applied).map((j) => ({ job_id: j.id, url: j.url, title: j.title, company: j.company, applied_at: (j.applied_at || "").slice(0, 10), sent_cv: j.sent_cv_filename || "" }))
+      : [];
+    postToExtension({
+      type: "JOB_RADAR_SYNC_ALL",
+      profile,
+      qa_bank: V10_QA_BANK.length ? V10_QA_BANK : null,
+      settings: getCopilotSettingsFromForm(),
+      applied_jobs: appliedJobs,
+      hide_rules: HIDE_RULES,
+      auth_token: TOKEN,
+      api_base: API_BASE
+    });
+    toast("⚡ פקודת סנכרון מלאה (v10.0.1) נשלחה לתוסף הכרום");
   };
+
+  const batchBtn = document.getElementById("startBatchBtn");
+  if (batchBtn) {
+    batchBtn.onclick = () => {
+      const srcList = (Array.isArray(FILTERED_JOBS) && FILTERED_JOBS.length) ? FILTERED_JOBS : JOBS;
+      const pool = (Array.isArray(srcList) ? srcList : []).filter((j) => !j.applied && !j.hidden && j.url).slice(0, 10);
+      if (!pool.length) { toast("⚠️ אין משרות פעילות להרצה בסבב", "err"); return; }
+      postToExtension({
+        type: "JOB_RADAR_START_BATCH",
+        jobs: pool.map((j) => ({
+          job_id: j.id,
+          title: j.title,
+          company: j.company,
+          url: j.url,
+          recommended_cv: j._m?.bestCv?.filename || ""
+        }))
+      });
+      toast(`🚀 שולח ${pool.length} משרות לתור ההגשה בתוסף הכרום...`);
+    };
+  }
 
   const syncNowBtnEl = document.getElementById("syncNowBtn");
   if (syncNowBtnEl) syncNowBtnEl.onclick = async () => {
@@ -1914,7 +2234,7 @@
   };
 
   document.getElementById("logoutBtn").onclick = async () => {
-    if (!DEMO_MODE) await api("/api/auth/logout", { method: "POST", body: "{}" }).catch(() => {});
+    await api("/api/auth/logout", { method: "POST", body: "{}" }).catch(() => {});
     TOKEN = "";
     localStorage.removeItem("jr_token");
     await initGuestMode();
@@ -2011,7 +2331,7 @@
   document.getElementById("authTabRegister")?.addEventListener("click", () => setAuthTab("register"));
   document.getElementById("openAuthBtn")?.addEventListener("click", () => window.openAuthModal("login"));
   document.getElementById("guestAuthCta")?.addEventListener("click", () => window.openAuthModal("register"));
-  document.getElementById("demoModeBtn")?.addEventListener("click", () => initDemoMode());
+  document.getElementById("guestControlCenterBtn")?.addEventListener("click", () => window.openProfileView("mood"));
   document.getElementById("togglePassVisBtn")?.addEventListener("click", () => {
     const p = document.getElementById("authPass");
     const btn = document.getElementById("togglePassVisBtn");
@@ -2061,7 +2381,7 @@
     if (st) st.textContent = T("drive_importing");
     try {
       const tGuess = detectTrackFromFilename(customName || "Drive_CV.pdf");
-      if (DEMO_MODE) {
+      if (false) {
         const fakeName = customName || "GoogleDrive_CV_Demo.pdf";
         CVS.unshift({
           id: "drv-" + Date.now(),
@@ -2107,6 +2427,8 @@
   });
 
   window.onJobRadarLangChange = () => {
+    if (typeof applyMood === 'function') applyMood(CURRENT_MOOD, false);
+    if (typeof renderControlCenterHidden === 'function') renderControlCenterHidden();
     setAuthTab(AUTH_TAB);
     populateFilterDropdowns();
     renderAll();
@@ -2162,6 +2484,8 @@
     } else if (action === "saved") {
       await quickPatchJob(pending.id, { stage: "saved" });
       toast(`📌 המשרה ב-${pending.company} נשמרה לאחר כך`);
+    } else if (action === "dismiss") {
+      await window.dismissJobForever(pending.id);
     }
   };
 
@@ -2178,14 +2502,316 @@
     b.innerHTML = `
       <div class="pa-text">🚀 חזרת מאתר ההגשה של <b>${esc(pending.company)}</b> (<bdi dir="auto">${esc(pending.title)}</bdi>) — האם הגשת מועמדות?</div>
       <div class="pa-actions">
-        <button class="btn green sm" onclick="confirmPostApply('applied')">✅ כן, הגשתי (נעל קו"ח)</button>
-        <button class="btn sec sm" onclick="confirmPostApply('saved')">📌 שמור לאחר כך</button>
-        <button class="btn sec sm" onclick="dismissPostApplyBanner()">✕ לא הגשתי</button>
+        <button class="btn btn-save sm" onclick="confirmPostApply('applied')">✅ כן, הגשתי (שמור במעקב)</button>
+        <button class="btn btn-bookmark sm" onclick="confirmPostApply('saved')">🔖 שמור לאחר כך</button>
+        <button class="btn btn-dismiss sm" onclick="confirmPostApply('dismiss')">🚫 אל תציג יותר</button>
+        <button class="btn btn-cancel sm" onclick="dismissPostApplyBanner()">ביטול</button>
       </div>`;
     b.style.display = "flex";
   }
   document.addEventListener("visibilitychange", checkPendingApplyReturn);
   window.addEventListener("focus", checkPendingApplyReturn);
+
+  /* ==========================================================================
+     JOB RADAR v13.0.0 — 5-MOOD ENGINE & CONTROL CENTER MODULES
+     ========================================================================== */
+  let MOOD_PREVIEW_SEED = 0;
+
+  function applyMood(moodId, persist = true) {
+    const catalog = window.MOOD_CATALOG || {};
+    const validId = catalog[moodId] ? moodId : "calm";
+    CURRENT_MOOD = validId;
+    document.documentElement.dataset.mood = validId;
+    const meta = catalog[validId];
+
+    // Header quick button
+    const qe = document.getElementById("moodQuickEmoji");
+    const ql = document.getElementById("moodQuickLabel");
+    if (qe && meta) qe.textContent = meta.emoji;
+    if (ql && meta) ql.textContent = isEn() ? meta.name_en : meta.name_he;
+
+    // Hero banner
+    const heroImg = document.getElementById("moodHeroImg");
+    const heroBadge = document.getElementById("moodHeroBadge");
+    const heroSub = document.getElementById("moodHeroSub");
+    const assets = window.MOOD_ASSETS?.[validId];
+    if (heroImg && assets?.hero) heroImg.src = assets.hero;
+    if (heroBadge && meta) heroBadge.textContent = isEn() ? meta.hero_badge_en : meta.hero_badge_he;
+    if (heroSub && meta) heroSub.textContent = isEn() ? meta.tagline_en : meta.tagline_he;
+    const heroTitle = document.getElementById("moodHeroTitle");
+    if (heroTitle) heroTitle.textContent = isEn() ? "Job search in the exact atmosphere that fits you" : "חיפוש עבודה באווירה שמתאימה בדיוק לך";
+    const studioBtn = document.getElementById("openMoodStudioBtn");
+    if (studioBtn) studioBtn.textContent = isEn() ? "🎨 Open Mood Studio" : "🎨 פתח סטודיו אווירה";
+
+    // Control Center active pill
+    const ccE = document.getElementById("ccMoodEmoji");
+    const ccN = document.getElementById("ccMoodName");
+    if (ccE && meta) ccE.textContent = meta.emoji;
+    if (ccN && meta) ccN.textContent = isEn() ? meta.name_en : meta.name_he;
+
+    renderMoodPopoversAndChips();
+    renderMoodStudio();
+
+    if (persist) {
+      try { localStorage.setItem("jr_mood", validId); } catch {}
+      if (!GUEST_MODE && USER) {
+        USER.profile = { ...(USER.profile || {}), ui_mood: validId };
+        api("/api/auth/profile", { method: "PUT", body: JSON.stringify(USER.profile) }).catch(() => {});
+      }
+      if (JOBS.length) renderJobs();
+    }
+  }
+  window.applyMood = applyMood;
+
+  function renderMoodPopoversAndChips() {
+    const catalog = window.MOOD_CATALOG || {};
+    const moods = Object.values(catalog);
+    const pop = document.getElementById("moodPopover");
+    if (pop) {
+      pop.innerHTML = moods.map((m) => `
+        <button type="button" class="mood-pop-item${m.id === CURRENT_MOOD ? " active" : ""}" role="menuitem" onclick="applyMood('${m.id}', true); document.getElementById('moodPopover').style.display='none';">
+          <span class="mood-pop-emoji">${m.emoji}</span>
+          <span class="mood-pop-meta">
+            <strong>${esc(isEn() ? m.name_en : m.name_he)}</strong>
+            <small>${esc(isEn() ? m.tagline_en : m.tagline_he)}</small>
+          </span>
+          <span class="mood-pop-dots">${m.swatches.slice(0, 3).map((c) => `<i style="background:${c}"></i>`).join("")}</span>
+        </button>`).join("");
+    }
+    const chips = document.getElementById("moodHeroChips");
+    if (chips) {
+      chips.innerHTML = moods.map((m) => `
+        <button type="button" class="mood-chip-btn${m.id === CURRENT_MOOD ? " active" : ""}" onclick="applyMood('${m.id}', true)">
+          ${m.emoji} ${esc(isEn() ? m.name_en : m.name_he)}
+        </button>`).join("");
+    }
+  }
+
+  function renderMoodStudio() {
+    const grid = document.getElementById("moodStudioGrid");
+    const catalog = window.MOOD_CATALOG || {};
+    const assetsMap = window.MOOD_ASSETS || {};
+    if (grid) {
+      grid.innerHTML = Object.values(catalog).map((m) => {
+        const isAct = m.id === CURRENT_MOOD;
+        const heroSrc = assetsMap[m.id]?.hero || `assets/moods/${m.id}/hero.webp`;
+        return `
+          <div class="mood-studio-card${isAct ? " active" : ""}" role="button" tabindex="0" aria-pressed="${isAct}" onclick="applyMood('${m.id}', true)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();applyMood('${m.id}',true);}">
+            <div class="mood-studio-thumb">
+              <img src="${esc(heroSrc)}" alt="${esc(isEn() ? m.name_en : m.name_he)}" loading="lazy" />
+              ${isAct ? `<span class="mood-studio-active-badge">${isEn() ? "✓ Active Mood" : "✓ אווירה פעילה"}</span>` : ""}
+            </div>
+            <div class="mood-studio-body">
+              <div class="mood-studio-title">
+                <span>${m.emoji} ${esc(isEn() ? m.name_en : m.name_he)}</span>
+                <span class="pill" style="font-size:11px">${isEn() ? "100 images" : "100 תמונות"}</span>
+              </div>
+              <p class="mood-studio-desc">${esc(isEn() ? m.tagline_en : m.tagline_he)}</p>
+              <div class="mood-studio-foot">
+                <div class="mood-swatches">${m.swatches.map((c) => `<i style="background:${c}"></i>`).join("")}</div>
+                <span style="font-size:12px;font-weight:700;color:var(--accent-text)">${isAct ? (isEn() ? "Active now" : "פעיל כעת") : (isEn() ? "Activate →" : "הפעל אווירה →")}</span>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    const gal = document.getElementById("moodPreviewGallery");
+    const pack = assetsMap[CURRENT_MOOD];
+    if (gal && pack && pack.domains) {
+      const domLabels = {
+        dev: "פיתוח תוכנה", cyber: "סייבר SOC", it: "IT ורשתות", qa: "QA ואוטומציה",
+        web: "Fullstack", cloud: "DevOps וענן", embedded: "Embedded", data: "Data & AI",
+        grc: "GRC & IAM", product: "הייטק ותל אביב", career: "אווירת קריירה"
+      };
+      const items = [];
+      for (const [dk, arr] of Object.entries(pack.domains)) {
+        if (!Array.isArray(arr) || !arr.length) continue;
+        const pick = arr[(MOOD_PREVIEW_SEED + dk.length) % arr.length];
+        items.push({ src: pick, lbl: domLabels[dk] || dk });
+      }
+      gal.innerHTML = items.map((it) => `
+        <div class="mood-gal-item">
+          <img src="${esc(it.src)}" alt="${esc(it.lbl)}" loading="lazy" />
+          <span class="mood-gal-lbl">${esc(it.lbl)}</span>
+        </div>`).join("");
+    }
+  }
+
+  function updateControlCenterKpis() {
+    const visibleJobs = JOBS.filter((j) => !j.hidden && !matchesHideRules(j, HIDE_RULES));
+    const trackedJobs = JOBS.filter((j) => ["saved", "applied", "screen", "interview", "offer"].includes(j.stage || (j.applied ? "applied" : "new")));
+    const hiddenJobsOnly = JOBS.filter((j) => j.hidden && !HIDE_RULES.some((r) => r.rule_type === "job_fingerprint" && matchesJobFingerprint(j, r.value)));
+    const totalHiddenEntries = HIDE_RULES.length + hiddenJobsOnly.length;
+
+    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
+    setTxt("ccKpiLive", visibleJobs.length);
+    setTxt("ccKpiTracked", trackedJobs.length);
+    setTxt("ccKpiHidden", totalHiddenEntries);
+    setTxt("ccKpiCvs", CVS.length);
+    setTxt("hiddenCountTab", totalHiddenEntries);
+    setTxt("crmCountTab", trackedJobs.length);
+    setTxt("cvsCountTab", CVS.length);
+  }
+
+  function renderControlCenterHidden() {
+    const listEl = document.getElementById("ccHiddenList");
+    const restoreAllBtn = document.getElementById("restoreAllHiddenBtn");
+    if (!listEl) return;
+
+    const q = (document.getElementById("hiddenSearchInput")?.value || "").trim().toLowerCase();
+    const entries = [];
+
+    for (const r of HIDE_RULES) {
+      if (r.rule_type === "job_fingerprint") {
+        const fp = parseJobDismissFingerprint(r.value) || {};
+        const title = fp.tl || fp.t || "משרה מוסתרת";
+        const comp = fp.cl || fp.c || "ללא שם חברה";
+        entries.push({
+          kind: "rule",
+          id: r.id,
+          badge: "🚫 מודעה חסומה (מכל מקור)",
+          title,
+          meta: `${comp}${fp.s ? ` • מקור: ${fp.s}` : ""}${r.created_at ? ` • ${String(r.created_at).slice(0, 10)}` : ""}`,
+          searchHay: `${title} ${comp} ${fp.s || ""}`.toLowerCase(),
+        });
+      } else {
+        const typeLbl = r.rule_type === "company" ? "🏢 חברה חסומה" : (r.rule_type === "agency" ? "🛑 חברות השמה" : "🔑 מילת מפתח");
+        entries.push({
+          kind: "rule",
+          id: r.id,
+          badge: typeLbl,
+          title: r.value,
+          meta: `חוק סינון פעיל${r.created_at ? ` • ${String(r.created_at).slice(0, 10)}` : ""}`,
+          searchHay: `${r.value} ${r.rule_type}`.toLowerCase(),
+        });
+      }
+    }
+
+    // Also include legacy hidden jobs without a job_fingerprint rule
+    for (const j of JOBS) {
+      if (!j.hidden) continue;
+      if (HIDE_RULES.some((r) => r.rule_type === "job_fingerprint" && matchesJobFingerprint(j, r.value))) continue;
+      entries.push({
+        kind: "job",
+        id: j.id,
+        badge: "🙈 משרה מוסתרת",
+        title: j.title || "משרה",
+        meta: `${j.company || ""}${j.hide_reason ? ` • סיבה: ${j.hide_reason}` : ""}`,
+        searchHay: `${j.title || ""} ${j.company || ""} ${j.hide_reason || ""}`.toLowerCase(),
+      });
+    }
+
+    if (restoreAllBtn) restoreAllBtn.style.display = entries.length ? "inline-flex" : "none";
+    const filtered = q ? entries.filter((e) => e.searchHay.includes(q)) : entries;
+
+    if (!filtered.length) {
+      listEl.innerHTML = `<div class="cc-empty-state">
+        <div style="font-size:28px;margin-bottom:6px">✨</div>
+        <b>${entries.length ? "לא נמצאו תוצאות לחיפוש זה" : "אין כרגע מודעות מוסתרות או חוקי חסימה"}</b>
+        <p style="margin:6px 0 0;font-size:13px">כל מודעה שתלחץ עליה "🚫 אל תציג יותר" תישמר כאן ותיחסם אוטומטית מכל מקור.</p>
+      </div>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map((e) => `
+      <div class="cc-hidden-item">
+        <div class="cc-hidden-item-main">
+          <div class="cc-hidden-item-title">
+            <span class="cc-rule-pill">${esc(e.badge)}</span>
+            <bdi dir="auto">${esc(e.title)}</bdi>
+          </div>
+          <div class="cc-hidden-item-meta"><bdi dir="auto">${esc(e.meta)}</bdi></div>
+        </div>
+        <button type="button" class="btn btn-bookmark sm" onclick="${e.kind === "rule" ? `deleteHideRule('${esc(e.id)}')` : `restoreHiddenJob('${esc(e.id)}')`}">${isEn() ? "↩️ Restore" : "↩️ החזר ללוח"}</button>
+      </div>`).join("");
+  }
+
+  window.restoreHiddenJob = async (jobId) => {
+    const j = JOBS.find((x) => x.id === jobId);
+    if (!j) return;
+    j.hidden = false;
+    j.hide_reason = "";
+    if (!GUEST_MODE) {
+      await api(`/api/jobs/${j.id}/state`, { method: "POST", body: JSON.stringify({ hidden: false, hide_reason: "" }) }).catch(() => {});
+    }
+    toast("↩️ המשרה הוחזרה ללוח המשרות");
+    renderAll();
+  };
+
+  // Wire Mood Switcher Popover & Control Center interactive controls
+  const moodQuickBtn = document.getElementById("moodQuickBtn");
+  const moodPopover = document.getElementById("moodPopover");
+  if (moodQuickBtn && moodPopover) {
+    moodQuickBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const isOpen = moodPopover.style.display === "block";
+      moodPopover.style.display = isOpen ? "none" : "block";
+      moodQuickBtn.setAttribute("aria-expanded", String(!isOpen));
+    });
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#moodSwitcherWrap")) {
+        moodPopover.style.display = "none";
+        moodQuickBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && moodPopover.style.display === "block") {
+        moodPopover.style.display = "none";
+        moodQuickBtn.setAttribute("aria-expanded", "false");
+        moodQuickBtn.focus();
+      }
+    });
+  }
+
+  document.getElementById("openMoodStudioBtn")?.addEventListener("click", () => window.openProfileView("mood"));
+  document.getElementById("ccActiveMoodPill")?.addEventListener("click", () => setProfileSubTab("mood"));
+  document.getElementById("shuffleMoodPreviewBtn")?.addEventListener("click", () => {
+    MOOD_PREVIEW_SEED = (MOOD_PREVIEW_SEED + 1) % 9;
+    renderMoodStudio();
+  });
+  document.getElementById("hiddenSearchInput")?.addEventListener("input", () => renderControlCenterHidden());
+  document.getElementById("addHideRuleBtn")?.addEventListener("click", async () => {
+    const rt = document.getElementById("newRuleTypeSelect")?.value || "company";
+    const inp = document.getElementById("newRuleValueInput");
+    const val = rt === "agency" ? "agency" : (inp?.value || "").trim();
+    if (!val) { toast("יש להזין ערך לחוק החסימה", "err"); return; }
+    if (!GUEST_MODE) {
+      const res = await api("/api/hide-rules", { method: "POST", body: JSON.stringify({ rule_type: rt, value: val }) }).catch(() => ({}));
+      if (res.rule && !HIDE_RULES.some((r) => r.id === res.rule.id)) HIDE_RULES.unshift(res.rule);
+    } else {
+      if (!HIDE_RULES.some((r) => r.rule_type === rt && String(r.value || "").toLowerCase() === val.toLowerCase())) {
+        HIDE_RULES.unshift({ id: "local_" + crypto.randomUUID(), rule_type: rt, value: val, created_at: new Date().toISOString() });
+        saveGuestHideRules(HIDE_RULES);
+      }
+    }
+    if (inp) inp.value = "";
+    toast(isEn() ? "🚫 Hide rule added" : "🚫 חוק החסימה נוסף בהצלחה");
+    renderAll();
+  });
+  document.getElementById("newRuleValueInput")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); document.getElementById("addHideRuleBtn")?.click(); }
+  });
+  document.getElementById("restoreAllHiddenBtn")?.addEventListener("click", async () => {
+    const rulesCopy = [...HIDE_RULES];
+    for (const r of rulesCopy) {
+      if (!GUEST_MODE) await api(`/api/hide-rules/${r.id}`, { method: "DELETE" }).catch(() => {});
+    }
+    HIDE_RULES = [];
+    if (GUEST_MODE) saveGuestHideRules([]);
+    for (const j of JOBS) {
+      if (j.hidden) {
+        j.hidden = false;
+        j.hide_reason = "";
+        if (!GUEST_MODE) await api(`/api/jobs/${j.id}/state`, { method: "POST", body: JSON.stringify({ hidden: false, hide_reason: "" }) }).catch(() => {});
+      }
+    }
+    toast("↩️ כל המודעות המוסתרות וחוקי החסימה שוחזרו");
+    renderAll();
+  });
+
+  // Boot initial mood immediately on load
+  applyMood(CURRENT_MOOD, false);
 
 })();
 

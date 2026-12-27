@@ -1,34 +1,251 @@
 <!doctype html>
 <html lang="he" dir="rtl">
 <head>
-<meta charset="utf-8" />
-<title>Job Radar Autofill Pro v9.8</title>
-<style>
-  body { width: 310px; margin: 0; padding: 16px; font-family: system-ui, -apple-system, sans-serif; background: linear-gradient(160deg, #faf9f5, #ecfdf5); color: #0f172a; }
-  .card { background: rgba(255,255,255,0.92); border: 1.5px solid rgba(13,148,136,0.18); border-radius: 22px; padding: 14px; box-shadow: 0 12px 28px -12px rgba(13,148,136,0.18); }
-  h1 { margin: 0 0 4px 0; font-size: 16px; color: #0f766e; }
-  .sub { font-size: 11.5px; color: #475569; margin-bottom: 12px; }
-  .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(16,185,129,0.14); color: #047857; margin-bottom: 10px; }
-  label { display: block; font-size: 11.5px; font-weight: 700; margin: 8px 0 3px; color: #334155; }
-  input { width: 100%; box-sizing: border-box; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(13,148,136,0.24); font-family: inherit; font-size: 12.5px; outline: none; }
-  input:focus { border-color: #0d9488; }
-  button { width: 100%; margin-top: 12px; padding: 10px; border: none; border-radius: 999px; background: linear-gradient(135deg, #0d9488, #ff4f79); color: #fff; font-weight: 700; font-size: 13px; cursor: pointer; }
-  #msg { font-size: 11.5px; color: #0f766e; text-align: center; margin-top: 8px; min-height: 16px; }
-</style>
+  <meta charset="utf-8" />
+  <title>Job Radar Copilot Pro v10.0</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      width: 380px;
+      margin: 0;
+      font-family: "Heebo", "Rubik", system-ui, -apple-system, sans-serif;
+      background: #f6faf8;
+      color: #102027;
+      font-size: 12.5px;
+    }
+    .hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      background: linear-gradient(135deg, #0d9488 0%, #059669 60%, #ff4f79 100%);
+      color: #fff;
+    }
+    .hdr h1 { margin: 0; font-size: 14px; font-weight: 800; }
+    .hdr .pill {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.22);
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 8px 10px 0;
+      background: #fff;
+      border-bottom: 1px solid rgba(15,23,42,0.08);
+    }
+    .tab {
+      border: none;
+      background: transparent;
+      padding: 8px 4px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #526770;
+      cursor: pointer;
+      border-bottom: 2.5px solid transparent;
+    }
+    .tab.active {
+      color: #0f766e;
+      border-bottom-color: #0d9488;
+    }
+    .body {
+      padding: 12px;
+      max-height: 460px;
+      overflow-y: auto;
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: #fff;
+      border: 1px solid rgba(15,23,42,0.08);
+      border-radius: 14px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 12.5px; color: #0f766e; }
+    .btn {
+      border: none;
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-weight: 700;
+      font-size: 11.5px;
+      cursor: pointer;
+      background: linear-gradient(135deg, #0d9488, #059669);
+      color: #fff;
+    }
+    .btn.sec { background: #e3eeea; color: #102027; }
+    .btn.coral { background: linear-gradient(135deg, #ff4f79, #ff7a59); color: #fff; }
+    .btn.sm { padding: 5px 9px; font-size: 10.5px; }
+    .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    input[type="text"], input[type="number"], input[type="time"], select {
+      width: 100%;
+      padding: 7px 9px;
+      border: 1px solid rgba(15,23,42,0.14);
+      border-radius: 9px;
+      font-size: 12px;
+      margin-bottom: 6px;
+      background: #fff;
+    }
+    label.chk {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11.5px;
+      margin-bottom: 6px;
+      cursor: pointer;
+    }
+    .meter { height: 6px; background: #e3eeea; border-radius: 99px; overflow: hidden; margin: 4px 0 8px; }
+    .meter > div { height: 100%; background: #0d9488; width: 0%; }
+    .item {
+      border: 1px solid rgba(15,23,42,0.08);
+      border-radius: 10px;
+      padding: 8px 9px;
+      margin-bottom: 6px;
+      background: #f9fcfb;
+    }
+    .muted { color: #526770; font-size: 11px; }
+    .toast { font-size: 11.5px; font-weight: 700; color: #047857; text-align: center; min-height: 16px; margin-top: 6px; }
+    .dial-opt {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      padding: 8px;
+      border: 1.5px solid rgba(15,23,42,0.1);
+      border-radius: 11px;
+      margin-bottom: 6px;
+      cursor: pointer;
+    }
+    .dial-opt.sel { border-color: #0d9488; background: rgba(13,148,136,0.06); }
+  </style>
 </head>
 <body>
-  <div class="card">
-    <h1>🎯 Job Radar Autofill Pro v9.8</h1>
-    <div class="sub">מילוי מאובטח ל-17 לוחות ATS ודרושים בישראל ובעולם</div>
-    <div class="pill">🛡️ MV3 • Shadow DOM סגור • אפס שליחה עיוורת</div>
-    <label for="pName">שם מלא</label><input id="pName" placeholder="שם פרטי ומשפחה" />
-    <label for="pEmail">אימייל להגשות</label><input id="pEmail" placeholder="name@example.com" />
-    <label for="pPhone">טלפון</label><input id="pPhone" placeholder="05X-XXXXXXX" />
-    <label for="pCity">העיר שלי</label><input id="pCity" placeholder="תל אביב / חיפה / ירושלים..." />
-    <label for="pLinkedin">LinkedIn</label><input id="pLinkedin" placeholder="https://linkedin.com/in/..." />
-    <button id="saveBtn" type="button">💾 שמור פרופיל מקומי מאובטח</button>
-    <div id="msg"></div>
+  <div class="hdr">
+    <h1>🎯 Job Radar Copilot v10</h1>
+    <span id="hdrSync" class="pill">⏳ טוען...</span>
   </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-t="alerts" role="tab">🔔 התראות</button>
+    <button class="tab" data-t="apply" role="tab">⚡ הגשה ותור</button>
+    <button class="tab" data-t="qa" role="tab">💬 שאלות</button>
+    <button class="tab" data-t="settings" role="tab">⚙️ אנטי-בוט</button>
+  </div>
+
+  <div class="body">
+    <!-- TAB 1: ALERTS & STATUS -->
+    <section id="p-alerts" class="panel active">
+      <div class="card">
+        <h3>📡 סנכרון ומד מכסות אנטי-בוט</h3>
+        <div id="syncInfo" class="muted" style="margin-bottom:6px">בודק חיבור...</div>
+        <div class="muted" id="dailyCapTxt">הגשות מצב 3 היום: 0/10</div>
+        <div class="meter"><div id="dailyCapBar"></div></div>
+        <div class="row">
+          <button id="pollNowBtn" class="btn sm">🔄 בדוק משרות חדשות עכשיו</button>
+          <button id="openRadarBtn" class="btn sec sm">🌐 פתח Job Radar</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:6px">
+          <h3 style="margin:0">🔔 משרות חדשות (לא נקראו)</h3>
+          <button id="clearAlertsBtn" class="btn sec sm">נקה הכל</button>
+        </div>
+        <div id="alertsList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: APPLY, DIAL, BATCH & CV CACHE -->
+    <section id="p-apply" class="panel">
+      <div class="card">
+        <h3>🎛️ בורר אוטומציה (Automation Dial)</h3>
+        <label class="dial-opt" id="lblCopilot">
+          <input type="radio" name="dial" value="copilot" />
+          <div><b>מצב 1 — Copilot (ברירת מחדל, 0% סיכון)</b><div class="muted">ממלא הכל + קו"ח ועוצר לאישור Submit ידני שלך.</div></div>
+        </label>
+        <label class="dial-opt" id="lblBatch">
+          <input type="radio" name="dial" value="batch" />
+          <div><b>מצב 2 — Batch Runner (סבב מהיר)</b><div class="muted">פותח משרות מ-Job Radar אחת-אחת, ממלא ומעביר ל"הבא בתור".</div></div>
+        </label>
+        <label class="dial-opt" id="lblSafeAuto">
+          <input type="radio" name="dial" value="safe_auto" />
+          <div><b>מצב 3 — Safe Auto (Direct ATS בלבד)</b><div class="muted">רק Comeet/Greenhouse/Lever/Ashby • כבוי ב-LinkedIn • עוצר ב-CAPTCHA.</div></div>
+        </label>
+      </div>
+
+      <div class="card">
+        <h3>🚀 תור הגשה פעיל + Job Clipper</h3>
+        <div id="batchStatusTxt" class="muted" style="margin-bottom:8px">אין סבב פעיל כרגע.</div>
+        <div class="row">
+          <button id="clipPageBtn" class="btn sm">📋 שמור דף נוכחי ל-Job Radar</button>
+          <button id="batchResumeBtn" class="btn sec sm">▶ המשך</button>
+          <button id="batchCancelBtn" class="btn coral sm">✕ עצור</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>📄 מטמון קובצי קו"ח לצירוף אוטומטי (PDF)</h3>
+        <div class="muted" style="margin-bottom:6px">העלה כאן קובצי PDF מה-30 גרסאות שלך והתוסף יצרף את הקובץ המתאים אוטומטית לטפסי ATS!</div>
+        <input type="file" id="cvFileInput" accept="application/pdf,.pdf" multiple style="margin-bottom:8px;font-size:11px" />
+        <div id="cvCacheList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: BILINGUAL Q&A BANK -->
+    <section id="p-qa" class="panel">
+      <div class="card">
+        <h3>💬 הוסף כלל חדש לבנק השאלות</h3>
+        <input type="text" id="newQaLabel" placeholder="שם הכלל (למשל: שנות ניסיון בפייתון)" />
+        <input type="text" id="newQaKw" placeholder="מילות מפתח מופרדות בפסיק (python, פייתון)" />
+        <input type="text" id="newQaAns" placeholder="תשובה קבועה למילוי" />
+        <button id="addQaBtn" class="btn sm" style="width:100%">➕ הוסף לבנק השאלות</button>
+      </div>
+      <div class="card">
+        <h3>📚 כללים פעילים (<span id="qaCount">0</span>)</h3>
+        <input type="text" id="qaSearch" placeholder="חפש כלל..." />
+        <div id="qaList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SETTINGS & ANTI-BOT -->
+    <section id="p-settings" class="panel">
+      <div class="card">
+        <h3>🔔 הגדרות התראות</h3>
+        <label class="chk"><input type="checkbox" id="cfgAlertsOn" /> הפעל התראות משרות חדשות ברקע</label>
+        <label class="chk"><input type="checkbox" id="cfgDirectOnly" /> התרא רק על משרות Direct ATS</label>
+        <div class="muted">ציון התאמה מינימלי (%):</div>
+        <input type="number" id="cfgMinScore" min="40" max="98" value="75" />
+        <div class="muted">תדירות בדיקה (בדקות):</div>
+        <select id="cfgPollMin">
+          <option value="5">כל 5 דקות</option>
+          <option value="10">כל 10 דקות</option>
+          <option value="15">כל 15 דקות</option>
+          <option value="30">כל 30 דקות</option>
+        </select>
+        <label class="chk"><input type="checkbox" id="cfgQuietOn" /> שעות שקט (שעון ישראל)</label>
+        <div class="row">
+          <input type="time" id="cfgQuietStart" value="22:00" style="flex:1" />
+          <input type="time" id="cfgQuietEnd" value="08:00" style="flex:1" />
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>🛡️ 6 שכבות הגנת Anti-Bot</h3>
+        <label class="chk"><input type="checkbox" id="cfgMode3On" /> אפשר מצב 3 (רק Comeet / Greenhouse / Lever / Ashby)</label>
+        <label class="chk"><input type="checkbox" id="cfgAutoPrivacy" /> אשר אוטומטית מדיניות פרטיות (ללא דיוור שיווקי)</label>
+        <label class="chk"><input type="checkbox" id="cfgZeroYellow" /> חסום שליחה אוטומטית אם יש שדות צהובים לבדיקה</label>
+        <div class="muted">מכסה יומית מקסימלית למצב 3 (1–20):</div>
+        <input type="number" id="cfgDailyCap" min="1" max="20" value="10" />
+        <div class="muted" style="color:#be123c;font-weight:700;margin-bottom:8px">🔒 נעול קבוע: חסימת LinkedIn + עצירת CAPTCHA + דילוג Honeypot</div>
+        <button id="saveCfgBtn" class="btn" style="width:100%">💾 שמור הגדרות</button>
+      </div>
+    </section>
+
+    <div id="toast" class="toast"></div>
+  </div>
+
+  <script src="qa_defaults.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

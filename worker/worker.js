@@ -46,7 +46,10 @@ function buildHeaders(request, env, extra = {}) {
   let allowCreds = false;
   if (allowed !== "*") {
     const list = allowed.split(",").map((s) => s.trim()).filter(Boolean);
-    if (list.includes(origin)) {
+    if (origin.startsWith("chrome-extension://")) {
+      allowOrigin = origin;
+      allowCreds = false;
+    } else if (list.includes(origin)) {
       allowOrigin = origin;
       allowCreds = true;
     } else {
@@ -77,7 +80,12 @@ function isOriginAllowed(request, env) {
   if (allowed === "*") return true;
   const origin = request.headers.get("Origin") || "";
   const list = allowed.split(",").map((s) => s.trim()).filter(Boolean);
-  if (origin) return list.includes(origin);
+  if (origin) {
+    if (origin.startsWith("chrome-extension://") && (request.headers.get("Authorization") || "").startsWith("Bearer ")) {
+      return true;
+    }
+    return list.includes(origin);
+  }
   const sfs = (request.headers.get("Sec-Fetch-Site") || "").toLowerCase();
   if (sfs === "cross-site") return false;
   return true;
@@ -2005,7 +2013,7 @@ export default {
         const isAdmin = Boolean(env.INGEST_KEY && timingSafeEqualStr(ingestKey, env.INGEST_KEY));
         if (!isAdmin) {
           const cnt = await env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first();
-          return json({ ok: true, total_jobs: cnt?.total || 0 }, 200, request, env);
+          return json({ ok: true, version: "13.0.1-qa-goldmaster", total_jobs: cnt?.total || 0 }, 200, request, env);
         }
 
         const deep = url.searchParams.get("deep") === "1";
@@ -2139,7 +2147,7 @@ export default {
 
         return json({
           ok: true,
-          version: "12.4.0-smart-ai-filter",
+          version: "13.0.1-qa-goldmaster",
           observability_enabled: true,
           workers_ai_bound: Boolean(env.AI),
           pending_enrich_jobs: pendingEnrichJobs,
@@ -2248,7 +2256,7 @@ export default {
       if (path === "/api/auth/profile" && request.method === "PUT") {
         const auth = await getAuthUser(request, env);
         if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
-        const body = await readBoundedJson(request, 16384);
+        const body = await readBoundedJson(request, 65536);
         await env.DB.prepare("UPDATE users SET profile_json = ?, name = COALESCE(?, name) WHERE id = ?")
           .bind(JSON.stringify(body), body.full_name || null, auth.uid).run();
         return json({ ok: true, profile: body }, 200, request, env);
@@ -2728,9 +2736,15 @@ export default {
         const auth = await getAuthUser(request, env);
         if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
         const { rule_type, value } = await readBoundedJson(request, 4096);
-        const rt = ["company", "keyword", "agency"].includes(rule_type) ? rule_type : "keyword";
-        const val = String(value || "").trim().slice(0, 120);
+        const rt = ["company", "keyword", "agency", "job_fingerprint"].includes(rule_type) ? rule_type : "keyword";
+        const maxLen = rt === "job_fingerprint" ? 500 : 120;
+        const val = String(value || "").trim().slice(0, maxLen);
         if (!val) return json({ error: "חסר ערך לחוק ההסתרה" }, 400, request, env);
+        const existing = await env.DB.prepare("SELECT * FROM user_hide_rules WHERE user_id = ? AND rule_type = ? AND value = ? LIMIT 1")
+          .bind(auth.uid, rt, val).first();
+        if (existing) {
+          return json({ ok: true, rule: existing, duplicate: true }, 200, request, env);
+        }
         const id = crypto.randomUUID();
         const now = new Date().toISOString();
         await env.DB.prepare("INSERT INTO user_hide_rules (id, user_id, rule_type, value, created_at) VALUES (?, ?, ?, ?, ?)")
@@ -2789,6 +2803,29 @@ export default {
         await env.DB.prepare(
           "INSERT INTO sync_runs (source, fetched, inserted, merged, status, error, ran_at) VALUES (?, ?, ?, ?, 'ok', '', ?)"
         ).bind(src, stats.fetched, stats.inserted, stats.merged, new Date().toISOString()).run();
+        return json({ ok: true, ...stats }, 200, request, env);
+      }
+
+      // Authenticated 1-Click Job Clipper from Chrome Extension v10.0.1
+      if (path === "/api/jobs/clip" && request.method === "POST") {
+        const auth = await getAuthUser(request, env);
+        if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
+        if (!(await checkRateLimit(env, `clip:${auth.uid}`, 30, 60 * 60 * 1000))) {
+          return json({ error: "Rate limit exceeded for job clipping" }, 429, request, env);
+        }
+        const body = await readBoundedJson(request, 32768);
+        if (!body.url || !body.title) return json({ error: "Missing url or title" }, 400, request, env);
+        const item = {
+          title: String(body.title).slice(0, 180),
+          company: String(body.company || "Direct Employer").slice(0, 120),
+          url: String(body.url).slice(0, 500),
+          location: String(body.location || "Israel").slice(0, 120),
+          source: String(body.source || "Extension Clipper v10").slice(0, 60),
+          summary_he: String(body.description || "").slice(0, 400),
+          freshness: "חדש: 24 שעות",
+          published_date: new Date().toISOString().slice(0, 10)
+        };
+        const stats = await upsertJobsBatch(env, [item], item.source);
         return json({ ok: true, ...stats }, 200, request, env);
       }
 

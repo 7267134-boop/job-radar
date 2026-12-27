@@ -259,16 +259,103 @@
     };
   }
 
+  function normalizeJobUrlForFp(rawUrl) {
+    try {
+      const u = new URL(String(rawUrl || "").trim());
+      const host = u.hostname.toLowerCase().replace(/^www\./, "");
+      const path = u.pathname.replace(/\/+$/, "").toLowerCase();
+      // Keep meaningful ATS position IDs while stripping tracking params
+      const keep = [];
+      for (const k of ["gh_jid", "positionuid", "jid", "jobid", "id"]) {
+        if (u.searchParams.has(k)) keep.push(`${k}=${u.searchParams.get(k)}`);
+      }
+      return `${host}${path}${keep.length ? "?" + keep.join("&") : ""}`;
+    } catch {
+      return String(rawUrl || "").trim().toLowerCase().replace(/[?#].*$/, "").replace(/\/+$/, "");
+    }
+  }
+
+  function normalizeFpCompany(str) {
+    return String(str || "")
+      .toLowerCase()
+      .replace(/\b(ltd|inc|corp|llc|technologies|technology|tech|software|solutions|systems|group|israel|il|labs|global|בע"מ|בעמ|ישראל)\b/gi, " ")
+      .replace(/[^a-z0-9\u0590-\u05ff]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function normalizeFpTitle(str) {
+    return String(str || "")
+      .toLowerCase()
+      .replace(/\b(tel aviv|herzliya|ramat gan|petah tikva|haifa|jerusalem|israel|hybrid|remote|on-site|onsite|full[- ]?time|part[- ]?time|תל אביב|הרצליה|ישראל|היברידי|משרה מלאה)\b/gi, " ")
+      .replace(/[^a-z0-9\u0590-\u05ff+#]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function computeJobDismissFingerprint(job) {
+    const payload = {
+      id: String(job.id || "").slice(0, 64),
+      ck: String(job.canonical_key || "").slice(0, 80),
+      u: normalizeJobUrlForFp(job.url).slice(0, 140),
+      c: normalizeFpCompany(job.company).slice(0, 60),
+      t: normalizeFpTitle(job.title).slice(0, 90),
+      cl: String(job.company || "").trim().slice(0, 50),
+      tl: String(job.title || "").trim().slice(0, 75),
+      s: String(job.source || "").trim().slice(0, 24),
+    };
+    return JSON.stringify(payload);
+  }
+
+  function parseJobDismissFingerprint(rawVal) {
+    const s = String(rawVal || "").trim();
+    if (!s) return null;
+    if (s.startsWith("{")) {
+      try { return JSON.parse(s); } catch { return null; }
+    }
+    return { t: normalizeFpTitle(s), tl: s, c: "", cl: "", id: "", ck: "", u: "" };
+  }
+
+  function matchesJobFingerprint(job, rawRuleVal) {
+    const fp = parseJobDismissFingerprint(rawRuleVal);
+    if (!fp) return false;
+    if (fp.id && job.id && String(job.id) === String(fp.id)) return true;
+    if (fp.ck && job.canonical_key && String(job.canonical_key) === String(fp.ck)) return true;
+    if (fp.u && job.url) {
+      const ju = normalizeJobUrlForFp(job.url);
+      if (ju && ju === fp.u) return true;
+    }
+    const jc = normalizeFpCompany(job.company);
+    const jt = normalizeFpTitle(job.title);
+    if (fp.c && jc && fp.t && jt) {
+      const compMatch = jc === fp.c || (fp.c.length >= 4 && jc.includes(fp.c)) || (jc.length >= 4 && fp.c.includes(jc));
+      if (compMatch) {
+        if (jt === fp.t) return true;
+        const a = new Set(fp.t.split(" ").filter((w) => w.length >= 2));
+        const b = new Set(jt.split(" ").filter((w) => w.length >= 2));
+        if (a.size >= 2 && b.size >= 2) {
+          let inter = 0;
+          for (const w of a) if (b.has(w)) inter++;
+          const union = a.size + b.size - inter;
+          if (union > 0 && (inter / union) >= 0.72) return true;
+        }
+      }
+    }
+    return false;
+  }
+
   function matchesHideRules(job, hideRules) {
     if (!Array.isArray(hideRules) || !hideRules.length) return null;
     const compLow = (job.company || "").toLowerCase();
     const hayLow = `${job.title || ""} ${job.company || ""} ${job.summary_he || ""} ${job.role_overview || ""} ${job.requirements_must || ""} ${job.requirements_nice || ""} ${job.required_skills || ""}`.toLowerCase();
     for (const r of hideRules) {
-      const val = (r.value || "").trim().toLowerCase();
+      const val = (r.value || "").trim();
       if (!val) continue;
-      if (r.rule_type === "company" && compLow.includes(val)) return r;
+      if (r.rule_type === "job_fingerprint" && matchesJobFingerprint(job, val)) return r;
+      const valLow = val.toLowerCase();
+      if (r.rule_type === "company" && compLow.includes(valLow)) return r;
       if (r.rule_type === "agency" && analyzeJobQuality(job).isAgency) return r;
-      if (r.rule_type === "keyword" && containsToken(hayLow, val)) return r;
+      if (r.rule_type === "keyword" && containsToken(hayLow, valLow)) return r;
     }
     return null;
   }
@@ -802,7 +889,7 @@
   global.JobRadarEngine = {
     TRACKS, SYNONYM_GROUPS, CRM_STAGES,
     containsToken, matchesWithSynonyms, parseYearsExperience, daysSince, isDirectAtsUrl,
-    analyzeJobQuality, matchesHideRules, scoreJob, generateOutreach, computeFunnelAnalytics, IL_CITY_COORDS, resolveCityCoords, computeDistanceKm, detectJobScope, getSalaryBenchmark,
+    analyzeJobQuality, matchesHideRules, computeJobDismissFingerprint, parseJobDismissFingerprint, matchesJobFingerprint, scoreJob, generateOutreach, computeFunnelAnalytics, IL_CITY_COORDS, resolveCityCoords, computeDistanceKm, detectJobScope, getSalaryBenchmark,
     PROMPT_SINGLE_CV, PROMPT_MULTI_CV,
   };
 })(typeof window !== "undefined" ? window : globalThis);
