@@ -1,3 +1,7 @@
+
+worker_v9.8.4_DROP_IN.js
+
+100%
 // Job Radar v9.4 Flagship (Hardened + MisroTech Direct-ATS) — Cloudflare Worker API
 // Zero-Cost Serverless: D1 + Google Drive Vault + Full CRM + Ghost-Job/Agency Metadata
 const MAX_CVS_PER_USER = 30;
@@ -452,11 +456,12 @@ async function callDriveBridgePost(env, payload) {
   if (!env.DRIVE_BRIDGE_URL || !env.BRIDGE_SECRET) return { ok: false, skipped: true, error: "Drive Bridge not configured" };
   const resp = await fetch(env.DRIVE_BRIDGE_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "User-Agent": "JobRadar-CloudflareWorker/9.0" },
+    headers: { "Content-Type": "application/json", "User-Agent": "JobRadar-CloudflareWorker/9.8.4" },
     body: JSON.stringify({ ...payload, secret: env.BRIDGE_SECRET }),
     redirect: "follow",
   });
-  return resp.json();
+  const text = await resp.text();
+  try { return JSON.parse(text); } catch { return { ok: false, error: `Drive Bridge returned non-JSON (${resp.status})` }; }
 }
 
 async function callDriveBridgeGet(env, paramsObj) {
@@ -464,8 +469,9 @@ async function callDriveBridgeGet(env, paramsObj) {
   const u = new URL(env.DRIVE_BRIDGE_URL);
   u.searchParams.set("secret", env.BRIDGE_SECRET);
   for (const [k, v] of Object.entries(paramsObj)) u.searchParams.set(k, String(v));
-  const resp = await fetch(u.toString(), { headers: { "User-Agent": "JobRadar-CloudflareWorker/9.0" }, redirect: "follow" });
-  return resp.json();
+  const resp = await fetch(u.toString(), { headers: { "User-Agent": "JobRadar-CloudflareWorker/9.8.4" }, redirect: "follow" });
+  const text = await resp.text();
+  try { return JSON.parse(text); } catch { return { ok: false, error: `Drive Bridge returned non-JSON (${resp.status})` }; }
 }
 
 async function syncCompletedProfilesFromBridge(env) {
@@ -555,9 +561,11 @@ export default {
         const cnt = await env.DB.prepare("SELECT COUNT(*) as total FROM jobs").first();
         return json({
           ok: true,
-          version: "9.0-flagship-hardened",
+          version: "9.8.4-welcome-email",
           max_cvs: MAX_CVS_PER_USER,
           invite_required: Boolean(env.INVITE_CODE),
+          drive_bridge_configured: Boolean(env.DRIVE_BRIDGE_URL && env.BRIDGE_SECRET),
+          sheet_feed_configured: Boolean(env.GEMINI_SHEET_CSV_URL),
           total_jobs: cnt?.total || 0,
           sync_runs: lastSync.results || [],
         }, 200, request, env);
@@ -591,14 +599,14 @@ export default {
 
         const token = await signToken({ uid: id, email: normEmail, exp: Date.now() + 14 * 86400 * 1000 }, env.JWT_SECRET);
         if (env.DRIVE_BRIDGE_URL && env.BRIDGE_SECRET) {
-       const welcomePromise = callDriveBridgePost(env, {
-         action: "send_welcome_email",
-         to: normEmail,
-         name: displayName,
-         app_url: env.ALLOWED_ORIGIN || "",
-       }).catch(() => {});
-       if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(welcomePromise);
-     }
+          const welcomePromise = callDriveBridgePost(env, {
+            action: "send_welcome_email",
+            to: normEmail,
+            name: displayName,
+            app_url: env.ALLOWED_ORIGIN || "https://job-radar-web.7267134.workers.dev",
+          }).catch(() => {});
+          if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(welcomePromise);
+        }
         return json(
           { token, user: { id, email: normEmail, name: displayName, profile: safeJsonParse(initProfile, {}), ai_profile: {} } },
           200, request, env, { "Set-Cookie": makeSessionCookie(token, request) }
@@ -1027,3 +1035,4 @@ export default {
     }
   },
 };
+המערכת מציגה את worker_v9.8.4_DROP_IN.js.
