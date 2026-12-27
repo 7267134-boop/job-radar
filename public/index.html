@@ -46,14 +46,14 @@
     </div>
   </div>
   <div class="auth-box">
-    <h2 style="margin:0 0 6px">התחברות / הפעלת דמו</h2>
-    <p style="font-size:13px;color:var(--muted);margin:0 0 14px">התחבר ל-Worker שלך או הפעל מיידית את מצב הדמו לבדיקת הממשק החדש.</p>
+    <h2 style="margin:0 0 6px">התחברות / הרשמה</h2>
+    <p style="font-size:13px;color:var(--muted);margin:0 0 14px">התחבר לחשבון שלך או פתח חשבון חדש תוך שניות.</p>
     <div style="display:flex;flex-direction:column;gap:9px">
-      <input id="apiBaseInput" placeholder="כתובת ה-Worker API (למשל https://job-radar-api.xxx.workers.dev)" aria-label="כתובת Worker API" />
+      <input id="apiBaseInput" type="hidden" value="https://job-radar-api.7267134.workers.dev" />
       <input id="authName" placeholder="שם מלא (להרשמה חדשה)" aria-label="שם מלא" />
       <input id="authEmail" type="email" placeholder="אימייל" aria-label="אימייל" />
       <input id="authPass" type="password" placeholder="סיסמה (מינימום 8 תווים)" aria-label="סיסמה" />
-      <input id="authInvite" placeholder="קוד הזמנה (אופציונלי)" aria-label="קוד הזמנה" />
+      <input id="authInvite" type="hidden" value="" />
       <div style="display:flex;gap:8px;margin-top:4px">
         <button id="loginBtn" class="btn" style="flex:1">התחבר</button>
         <button id="registerBtn" class="btn green" style="flex:1">צור משתמש חדש</button>
