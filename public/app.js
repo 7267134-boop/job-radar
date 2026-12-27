@@ -145,7 +145,7 @@
   function getTierLabel(tier, src) {
     if (tier === 1) return `⚡ ${T("src_direct_nologin")} • ${src} ↗`;
     if (tier === 2) return `🏢 ${T("src_official_portal")} • ${src} ↗`;
-    if (tier === 3) return `🔗 ${T("src_open_board")} • ${src} ↗`;
+    if (tier === 3) return `🔗 ${T("src_open_board")}: ${src} ↗`;
     if (tier === 5) return `🏷️ ${T("src_agency")}: ${src} ↗`;
     return `🌐 ${T("src_source")}: ${src} ↗`;
   }
@@ -346,7 +346,8 @@
     try {
       const r = await fetch(`${DEFAULT_API_BASE}/api/jobs/public`);
       const data = await r.json().catch(() => ({}));
-      JOBS = Array.isArray(data.jobs) ? data.jobs : [];
+      const rawJobs = Array.isArray(data.jobs) ? data.jobs : [];
+      JOBS = window.smartDeduplicateJobs ? window.smartDeduplicateJobs(rawJobs) : rawJobs;
     } catch {
       JOBS = [];
       toast(isEn() ? "Unable to load live jobs right now." : "לא ניתן לטעון כרגע את המשרות החיות.", "err");
@@ -451,15 +452,129 @@
   async function loadJobs() {
     if (!DEMO_MODE && !GUEST_MODE) {
       const res = await api("/api/jobs");
-      JOBS = res.jobs || [];
+      const rawJobs = res.jobs || [];
+      JOBS = window.smartDeduplicateJobs ? window.smartDeduplicateJobs(rawJobs) : rawJobs;
       HIDE_RULES = res.hide_rules || [];
     }
     populateFilterDropdowns();
     renderAll();
   }
 
+  function normDomWeight(v) {
+    if (typeof v !== "number" || Number.isNaN(v)) return 0;
+    return v > 0 && v <= 1.01 ? Math.round(v * 100) : Math.round(Math.max(0, Math.min(100, v)));
+  }
+
+  function renderCandidateInsights() {
+    const box = document.getElementById("candidateInsightsBox");
+    if (!box) return;
+    if (GUEST_MODE && !DEMO_MODE) { box.style.display = "none"; return; }
+    box.style.display = "block";
+    const ap = USER?.ai_profile || {};
+    const hasAi = Boolean(ap.candidate_summary_he || (ap.core_skills && ap.core_skills.length) || (ap.domain_weights && Object.keys(ap.domain_weights).length));
+    const doneCnt = CVS.filter((c) => c.analysis_status === "DONE" || c.analysis_status === "SYNCED").length;
+    const pendCnt = CVS.filter((c) => c.analysis_status === "PENDING").length;
+
+    const queueBadge = CVS.length
+      ? `<span class="tag ${pendCnt > 0 ? "hot" : "kw"}">${isEn() ? `${doneCnt} analyzed • ${pendCnt} queued` : `${doneCnt} נותחו • ${pendCnt} ממתינים ל-AI`}</span>`
+      : "";
+
+    if (!hasAi) {
+      box.innerHTML = `
+        <div class="cand-head">
+          <div>
+            <h3>${esc(T("cand_profile_title"))}</h3>
+            <p>${esc(T("cand_empty_note"))}</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${queueBadge}</div>
+        </div>`;
+      return;
+    }
+
+    const topDomains = Object.entries(ap.domain_weights || {})
+      .map(([k, v]) => [k, normDomWeight(v)])
+      .filter(([, v]) => v > 0)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5);
+
+    const strengths = Array.isArray(ap.strengths_he) && ap.strengths_he.length
+      ? ap.strengths_he.slice(0, 5)
+      : (ap.core_skills || []).slice(0, 6);
+    const gaps = Array.isArray(ap.weaknesses_or_gaps_he) && ap.weaknesses_or_gaps_he.length
+      ? ap.weaknesses_or_gaps_he.slice(0, 5)
+      : (ap.missing_skills_or_dealbreakers || []).slice(0, 5);
+    const watchout = Array.isArray(ap.watchout_roles_he) ? ap.watchout_roles_he.slice(0, 4) : [];
+
+    box.innerHTML = `
+      <div class="cand-head">
+        <div style="flex:1;min-width:240px">
+          <h3>${esc(T("cand_profile_title"))}</h3>
+          <p>${esc(ap.candidate_summary_he || T("cand_profile_sub"))}</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          ${queueBadge}
+          <button type="button" id="reanalyzeCvsBtn" class="btn sec sm">${esc(T("cand_reanalyze_btn"))}</button>
+        </div>
+      </div>
+      <div class="cand-insights-grid">
+        <div class="cand-col">
+          <div class="cand-col-title">${esc(T("cand_strengths_title"))}</div>
+          <div class="tags">${strengths.map((s) => `<span class="tag kw"><bdi dir="auto">${esc(s)}</bdi></span>`).join("")}</div>
+          ${watchout.length ? `<div class="cand-col-title" style="margin-top:10px">${esc(T("cand_watchout_title"))}</div><div class="tags">${watchout.map((w) => `<span class="tag gap"><bdi dir="auto">${esc(w)}</bdi></span>`).join("")}</div>` : ""}
+        </div>
+        <div class="cand-col">
+          <div class="cand-col-title">${esc(T("cand_gaps_title"))}</div>
+          <div class="tags">${gaps.map((g) => `<span class="tag gap"><bdi dir="auto">${esc(g)}</bdi></span>`).join("")}</div>
+        </div>
+        <div class="cand-col">
+          <div class="cand-col-title">${esc(T("cand_tracks_title"))}</div>
+          <div class="cand-domain-bars">
+            ${topDomains.map(([dom, pct]) => `
+              <div class="cand-bar-row">
+                <span class="cand-bar-lbl">${esc(D(dom))}</span>
+                <div class="cand-bar-track"><i style="width:${pct}%"></i></div>
+                <b class="mono">${pct}%</b>
+              </div>`).join("")}
+          </div>
+        </div>
+      </div>`;
+
+    document.getElementById("reanalyzeCvsBtn")?.addEventListener("click", async () => {
+      const btn = document.getElementById("reanalyzeCvsBtn");
+      if (btn) btn.disabled = true;
+      try {
+        if (DEMO_MODE) {
+          toast("✅ במצב דמו נשלחה בקשת רענון מדומה לניתוח מועמד מלא.");
+        } else {
+          const res = await api("/api/cvs/reanalyze", { method: "POST", body: "{}" });
+          toast(res.message_he || "✅ נשלח לניתוח מועמד מלא!");
+          await loadCvs();
+        }
+      } catch (e) {
+        toast(e.message, "err");
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  }
+
+  function updateCommunitySearchLinks(qRaw) {
+    const qClean = String(qRaw || "").trim();
+    const extra = qClean ? ` ${qClean}` : "";
+    const tg = document.getElementById("extTgLink");
+    const sh = document.getElementById("extShLink");
+    const li = document.getElementById("extLiPostsLink");
+    const rd = document.getElementById("extRedditLink");
+    if (tg) tg.href = `https://www.google.com/search?q=${encodeURIComponent(`site:t.me/s ("משרות" OR "מגייסים" OR "דרושים") ("סטודנט" OR "ג'וניור" OR "junior" OR "student") ("הייטק" OR "ישראל")${extra}`)}`;
+    if (sh) sh.href = qClean ? `https://www.secrethunter.io/?search=${encodeURIComponent(qClean)}` : "https://www.secrethunter.io/";
+    if (li) li.href = `https://www.google.com/search?q=${encodeURIComponent(`site:linkedin.com/posts ("מגייסים" OR "we are hiring" OR "we're hiring") ("סטודנט" OR "ג'וניור" OR "junior" OR "student") ("Israel" OR "Tel Aviv" OR "ישראל")${extra}`)}&tbs=qdr:d`;
+    if (rd) rd.href = qClean ? `https://www.reddit.com/r/israeltech/search/?q=${encodeURIComponent(qClean)}&restrict_sr=1&sort=new` : "https://www.reddit.com/r/israeltech/new/";
+  }
+
   function renderAll() {
-    document.getElementById("cvsCountTab").textContent = CVS.length;
+    const ct = document.getElementById("cvsCountTab");
+    if (ct) ct.textContent = CVS.length;
+    renderCandidateInsights();
     renderJobs();
     renderCvs();
     renderKanban();
@@ -683,6 +798,7 @@
 
     const srcCnt = document.getElementById("simpleResultCount");
     if (srcCnt) srcCnt.textContent = T("showing_jobs", FILTERED_JOBS.length);
+    updateCommunitySearchLinks(document.getElementById("fSearch")?.value || "");
 
     const grid = document.getElementById("jobsGrid");
     if (!FILTERED_JOBS.length) {
@@ -1186,8 +1302,12 @@
 
     const metaPillsEl = document.getElementById("mMetaPills");
     if (metaPillsEl) {
+      const yoeNum = Number(j.min_years_exp || 0);
+      const isStu = /student|intern|סטודנט/i.test(`${j.level || ""} ${j.title || ""}`);
+      const yoeLbl = isStu ? T("exp_student") : (yoeNum === 0 ? T("exp_0") : (yoeNum === 1 ? T("exp_1") : T("exp_2")));
       metaPillsEl.innerHTML = [
         !hideMatchScore ? `<span class="tag ${m.score >= 80 ? "kw" : (m.score >= 60 ? "hot" : "")}">✨ <bdi dir="ltr">${m.score}%</bdi> ${esc(T("match_label"))}</span>` : "",
+        `<span class="tag">🎓 ${esc(yoeLbl)}</span>`,
         dKm !== null ? `<span class="tag dist-tag">📍 ~${dKm} ${isEn() ? "km" : 'ק"מ'}</span>` : "",
         j.work_mode ? `<span class="tag cv">🏠 ${esc(j.work_mode)}</span>` : "",
         sc.id !== "full" ? `<span class="tag scope-tag">⏱️ ${esc(sc.label)}</span>` : "",
@@ -1322,6 +1442,24 @@
         .map((l) => `<a class="btn sec sm" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>`)
         .join("");
     };
+
+    const renderModalFit = () => {
+      const fitEl = document.getElementById("mCandidateFitSection");
+      if (!fitEl) return;
+      const ap = USER?.ai_profile;
+      const hasAi = !CV_DISABLED && !(GUEST_MODE && !DEMO_MODE) && ap && ((ap.core_skills || []).length || Object.keys(ap.domain_weights || {}).length);
+      if (!hasAi) { fitEl.style.display = "none"; return; }
+      const cfs = m.candidateFitSummary || {};
+      const matched = cfs.matchedSkills || [];
+      const missing = cfs.missingReqs || [];
+      fitEl.style.display = "block";
+      fitEl.innerHTML = `
+        <h4 class="brief-title">${esc(T("modal_fit_title"))} — <span style="color:var(--accent-text)">${m.score}%</span></h4>
+        <div style="font-size:12.5px;color:var(--muted);margin-bottom:6px">${isEn() ? `Holistic fit across your full profile (Domain affinity: ${cfs.domainScorePct || 0}%).` : `התאמה כללית לפרופיל המועמד שלך מכלל קורות החיים (התאמת תחום: ${cfs.domainScorePct || 0}%).`}</div>
+        ${matched.length ? `<div class="tags" style="margin-bottom:6px">${matched.map((sk) => `<span class="tag kw">✓ <bdi dir="auto">${esc(sk)}</bdi></span>`).join("")}</div>` : ""}
+        ${missing.length ? `<div class="tags"><span style="font-size:12px;color:var(--muted);font-weight:700">${isEn() ? "Watch out / prepare:" : "כדאי להתכונן / פערים:"}</span>${missing.map((sk) => `<span class="tag gap"><bdi dir="auto">${esc(sk)}</bdi></span>`).join("")}</div>` : ""}`;
+    };
+    renderModalFit();
 
     const renderModalCv = () => {
       const cvBox = document.getElementById("mCvBox");

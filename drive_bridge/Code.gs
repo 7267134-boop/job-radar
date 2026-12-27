@@ -76,7 +76,7 @@ function doGet(e) {
   const action = params.action || "health";
   try {
     if (action === "health") {
-      return jsonOut_({ ok: true, service: "JobRadar-DriveBridge/9.9.0", ts: new Date().toISOString() });
+      return jsonOut_({ ok: true, service: "JobRadar-DriveBridge/11.5.0", ts: new Date().toISOString() });
     }
 
     if (action === "download_cv") {
@@ -233,6 +233,23 @@ function doPost(e) {
         if (n >= 2) sh.getRange(n, 7).setValue("SYNCED");
       });
       return jsonOut_({ ok: true, marked: rowNums.length });
+    }
+
+    if (action === "request_reanalyze") {
+      const userId = String(body.user_id || "").trim();
+      if (!userId) return jsonOut_({ ok: false, error: "Missing user_id" });
+      const sh = getQueueSheet_(cfg.sheetId);
+      const data = sh.getDataRange().getValues();
+      let requeued = 0;
+      for (let r = 1; r < data.length; r++) {
+        const rowUid = String(data[r][0] || "").trim();
+        const st = String(data[r][6] || "").trim().toUpperCase();
+        if (rowUid === userId && st !== "DELETED") {
+          sh.getRange(r + 1, 7).setValue("PENDING");
+          requeued++;
+        }
+      }
+      return jsonOut_({ ok: true, requeued: requeued });
     }
 
     if (action === "send_welcome_email") {

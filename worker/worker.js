@@ -217,7 +217,14 @@ function normalizeUrl(rawUrl) {
     const u = new URL(rawUrl.trim());
     const drop = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "ref", "trk", "trackingId", "gh_src", "source", "fbclid", "gclid", "coref", "t"];
     for (const k of drop) u.searchParams.delete(k);
-    return (u.origin + u.pathname.replace(/\/+$/, "") + (u.search ? u.search : "")).toLowerCase();
+    const keepKeys = new Set(["gh_jid", "positionuid", "jid", "jobid", "id"]);
+    const kept = [];
+    for (const [k, v] of u.searchParams.entries()) {
+      if (keepKeys.has(k.toLowerCase())) kept.push([k.toLowerCase(), v]);
+    }
+    kept.sort((a, b) => a[0].localeCompare(b[0]));
+    const qStr = kept.length ? "?" + kept.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&") : "";
+    return (u.origin + u.pathname.replace(/\/+$/, "") + qStr).toLowerCase();
   } catch { return (rawUrl || "").trim().toLowerCase(); }
 }
 
@@ -449,17 +456,93 @@ function pickBestStructuredText(incoming, existing) {
   return inc.length >= Math.floor(ext.length * 0.7) ? inc : ext;
 }
 
+function normalizeAiProfileWeights(profileObj) {
+  if (!profileObj || typeof profileObj !== "object") return profileObj || {};
+  const copy = { ...profileObj };
+  if (copy.domain_weights && typeof copy.domain_weights === "object") {
+    const vals = Object.values(copy.domain_weights).filter((v) => typeof v === "number" && Number.isFinite(v));
+    const maxV = vals.length ? Math.max(...vals) : 0;
+    const isUnitScale = maxV > 0 && maxV <= 1.01;
+    const outW = {};
+    for (const [k, v] of Object.entries(copy.domain_weights)) {
+      if (typeof v === "number" && Number.isFinite(v)) {
+        outW[k] = isUnitScale ? Math.round(Math.max(0, Math.min(1, v)) * 100) : Math.round(Math.max(0, Math.min(100, v)));
+      } else {
+        outW[k] = 0;
+      }
+    }
+    copy.domain_weights = outW;
+  }
+  return copy;
+}
+
+function detectDisqualifyingSeniorityOrYoe(raw) {
+  const title = String(raw.title || "").trim();
+  const body = stripHtmlBasic(raw.body || raw.raw_body || "");
+  const must = stripHtmlBasic(raw.requirements_must || "");
+  const sum = stripHtmlBasic(raw.summary_he || "");
+  const expLvlRaw = String(raw.experience_level_raw || "");
+  const minYearsNum = parseMinYears(raw.min_years_exp);
+
+  if (minYearsNum >= 3) return `min_years_exp=${minYearsNum}`;
+  if (/\b(talent pool|general application|future opportunit|don't see your role|מאגר מועמדים)\b/i.test(title)) {
+    return "talent_pool";
+  }
+
+  const isExplicitStudent = /\b(student|intern|internship|סטודנט)\b/i.test(title);
+  const hardSeniorTitleRe = /\b(senior|sr\.?|staff|principal|lead|leader|team lead|team leader|pod leader|tech lead|director|vp|vice president|head of|chief|cto|ciso|manager|architect|partner|president|counsel|attorney|lawyer|accountant|payroll|recruiter|talent acquisition|hrbp|human resources|account executive|sales development|sdr|bdr|sales rep|sales manager|customer success(?!\s+engineer)|marketing|brand\s*&\s*social|product designer|ux designer|ui\/ux designer|graphic designer|revops|fp&a|office manager|executive assistant|bookkeeper|controller|mid[- ]?level|mid[- ]?senior|experienced|expert|tier\s*3|l3)\b/i;
+  if (hardSeniorTitleRe.test(title)) {
+    if (!(isExplicitStudent && !/\b(senior|lead|leader|manager|director|mid[- ]?level|mid[- ]?senior)\b/i.test(title))) {
+      const m = title.match(hardSeniorTitleRe);
+      return `title:${m ? m[0] : "senior_or_nontech"}`;
+    }
+  }
+
+  if (expLvlRaw && /\b(mid[- ]?senior|senior|director|executive)\b/i.test(expLvlRaw)) {
+    if (!/\b(student|intern|internship|junior|jr\.?|entry|סטודנט|ג'וניור)\b/i.test(title)) {
+      return `exp_level:${expLvlRaw}`;
+    }
+  }
+
+  const checkText = `${must} ${body}`.trim() || sum;
+  const nonJuniorStmt = checkText.match(/\b(mid[- ]?level and above|not a junior|looking for an experienced|minimum of [3-9] years|at least [3-9] years|mid[- ]senior level)\b/i);
+  if (nonJuniorStmt && !isExplicitStudent) return `body:${nonJuniorStmt[0]}`;
+
+  const yoePatterns = [
+    /\b([3-9]|1\d)\s*(?:\+|plus|\s*[-–]\s*\d+)?\s*(?:years?|yrs?)\s+(?:of\s+|in\s+|as\s+|working\s+|building\s+|developing\s+|hands[- ]on\s+)?(?:[a-z0-9+#./&,'-]+\s+){0,6}?(?:experience|development|engineering|programming|coding|support|analytics|security|cyber|testing|qa|devops|cloud|backend|frontend|full[- ]?stack|data|ad[- ]?tech|industry|production|commercial|working|building|role|roles|field)\b/i,
+    /\b(?:at least|minimum|min\.?|over)\s+(?:of\s+)?([3-9]|1\d)\+?\s*(?:years?|yrs?)\b/i,
+    /\b([3-9]|1\d)\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:proven|relevant|professional|hands[- ]on|practical|commercial|work|direct|related)\b/i,
+    /\b2\s*[-–]\s*([4-9])\s*(?:years?|yrs?)\b/i,
+    /(?:ניסיון\s+(?:מוכח\s+)?(?:של\s+)?([3-9]|1\d)\+?\s*שנ|([3-9]|1\d)\+?\s*שנ(?:ות|ים)\s+ניסיון|לפחות\s+([3-9]|1\d)\s*שנ)/i,
+  ];
+  for (const re of yoePatterns) {
+    const mMust = must.match(re);
+    if (mMust) return `must_yoe:${mMust[0]}`;
+    if (!isExplicitStudent) {
+      const mBody = checkText.match(re);
+      if (mBody) return `body_yoe:${mBody[0]}`;
+    }
+  }
+  return "";
+}
+
 async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") {
-  let inserted = 0, merged = 0;
+  let inserted = 0, merged = 0, rejected = 0;
   const now = new Date().toISOString();
 
   for (const raw of jobsList) {
-    const title = (raw.title || "").trim();
-    const company = (raw.company || "").trim();
+    const title = stripHtmlBasic(raw.title || "").trim();
+    const company = stripHtmlBasic(raw.company || "").trim();
     const url = (raw.url || raw.job_url || "").trim();
     if (!title || !company || !url || !/^https?:\/\//i.test(url)) continue;
 
-    const cKey = await computeCanonicalKey(raw);
+    // Hard <=2 YOE & anti-non-tech gate for ALL ingestion sources (Direct ATS, Sheet, Telegram, API)
+    if (detectDisqualifyingSeniorityOrYoe({ ...raw, title, company })) {
+      rejected++;
+      continue;
+    }
+
+    const cKey = await computeCanonicalKey({ ...raw, title, company });
     const cUrl = normalizeUrl(url);
     const srcName = (raw.source || inferPublisherName(url, defaultSource)).trim();
     const reqSkills = (raw.required_skills || "").trim();
@@ -478,9 +561,23 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
     const incomingRank = rankPublisherUrl(url, srcName, company, summaryHe);
     const directAts = incomingRank.tier <= 2 ? 1 : (isDirectAtsUrl(url) ? 1 : 0);
 
-    const existing = await env.DB.prepare(
-      "SELECT id, url, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, updated_at FROM jobs WHERE canonical_key = ? OR canonical_url = ? ORDER BY updated_at DESC LIMIT 1"
+    let existing = await env.DB.prepare(
+      "SELECT id, url, location, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, updated_at FROM jobs WHERE canonical_key = ? OR canonical_url = ? ORDER BY updated_at DESC LIMIT 1"
     ).bind(cKey, cUrl).first();
+
+    // Layer 2 Dedup: same non-confidential company + exact title + compatible city
+    if (!existing && !agencyFlag && !/חסוי|confidential|stealth|tel aviv tech/i.test(company)) {
+      const sameTitleRow = await env.DB.prepare(
+        "SELECT id, url, location, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, updated_at FROM jobs WHERE LOWER(TRIM(company)) = LOWER(TRIM(?)) AND LOWER(TRIM(title)) = LOWER(TRIM(?)) ORDER BY updated_at DESC LIMIT 1"
+      ).bind(company, title).first();
+      if (sameTitleRow) {
+        const incLoc = String(raw.location || "").toLowerCase();
+        const extLoc = String(sameTitleRow.location || "").toLowerCase();
+        if (!incLoc || !extLoc || incLoc === extLoc || incLoc === "israel" || extLoc === "israel" || incLoc.includes(extLoc) || extLoc.includes(incLoc)) {
+          existing = sameTitleRow;
+        }
+      }
+    }
 
     if (existing) {
       let sources = safeJsonParse(existing.sources_json, []);
@@ -519,8 +616,8 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
       }
 
       await env.DB.prepare(
-        "UPDATE jobs SET url = ?, sources_json = ?, source_urls_json = ?, primary_source = ?, access_tier = ?, published_date = ?, freshness = ?, repost_count = ?, simhash = ?, is_direct_ats = ?, agency_flag = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, updated_at = ? WHERE id = ?"
-      ).bind(bestUrl, JSON.stringify(sources), JSON.stringify(sourceUrls), bestPrimarySource, bestTier, bestDate, bestFreshness, repostCount, simhash, bestDirect, bestAgency, bestReq, bestNice, bestMinYrs, bestSummary, bestOverview, bestMust, bestNiceReq, now, existing.id).run();
+        "UPDATE jobs SET title = ?, company = ?, url = ?, sources_json = ?, source_urls_json = ?, primary_source = ?, access_tier = ?, published_date = ?, freshness = ?, repost_count = ?, simhash = ?, is_direct_ats = ?, agency_flag = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, updated_at = ? WHERE id = ?"
+      ).bind(title, company, bestUrl, JSON.stringify(sources), JSON.stringify(sourceUrls), bestPrimarySource, bestTier, bestDate, bestFreshness, repostCount, simhash, bestDirect, bestAgency, bestReq, bestNice, bestMinYrs, bestSummary, bestOverview, bestMust, bestNiceReq, now, existing.id).run();
       merged++;
     } else {
       const id = crypto.randomUUID();
@@ -541,7 +638,7 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
       inserted++;
     }
   }
-  return { fetched: jobsList.length, inserted, merged };
+  return { fetched: jobsList.length, inserted, merged, rejected };
 }
 
 // ============================================================================
@@ -612,9 +709,7 @@ const HARVEST_SKILLS_LIST = [
 ];
 
 function stripHtmlBasic(html) {
-  return String(html || "")
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#x27;/gi, "'").replace(/&nbsp;/g, " ")
+  return decodeHtmlEntities(String(html || ""))
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -860,42 +955,32 @@ function extractTechSkills(text) {
 }
 
 function evaluateDirectJob(raw, allowGlobalRemote = false) {
-  const title = String(raw.title || "").trim();
-  const company = String(raw.company || "").trim();
+  const title = stripHtmlBasic(raw.title || "").trim();
+  const company = stripHtmlBasic(raw.company || "").trim();
   const url = String(raw.url || "").trim();
-  const body = stripHtmlBasic(raw.body || "");
+  const body = stripHtmlBasic(raw.body || raw.raw_body || "");
   if (!title || !company || !url) return null;
 
-  // 1. Reject Senior / Management / Non-Tech Noise in Title
-  if (/\b(senior|sr\.?|staff|principal|lead|team lead|tech lead|director|vp|vice president|head of|chief|cto|ciso|manager|architect|partner|president|counsel|attorney|lawyer|accountant|payroll|recruiter|talent acquisition|hrbp|human resources|account executive|sales development|sdr|bdr|sales rep|sales manager|customer success manager|marketing manager|office manager|executive assistant|bookkeeper|controller|payroll)\b/i.test(title)) {
-    return null;
-  }
-  // Reject talent pool / general application ghosts
-  if (/\b(talent pool|general application|future opportunit|don't see your role|מאגר מועמדים)\b/i.test(title)) {
-    return null;
-  }
+  // 1. Ironclad <=2 YOE & Seniority / Non-Tech Gate
+  if (detectDisqualifyingSeniorityOrYoe({ ...raw, title, company, body })) return null;
 
   // 2. Require either tech-relevant title OR explicit student/intern/junior signal
   const hasJuniorSignal = /\b(student|intern|internship|junior|jr\.?|entry[- ]?level|graduate|new grad|associate|tier 1|help ?desk|noc|soc|סטודנט|ג'וניור|ללא ניסיון)\b/i.test(title);
-  const hasTechRole = /\b(software|developer|engineer|qa|sdet|test|cyber|security|soc|appsec|pentest|malware|it |help ?desk|support|noc|devops|cloud|sre|data|analyst|ai|ml|algorithm|backend|frontend|fullstack|full stack|mobile|android|ios|embedded|firmware|network|system|automation|python|java|react|node|researcher|tech ops|solutions|enablement|fraud)\b/i.test(title);
-  if (!hasJuniorSignal && !hasTechRole) return null;
+  const hasTechRole = /\b(software|developer|engineer|qa|sdet|test(?:er|ing)?|cyber|security|soc|appsec|pentest|malware|it\b|help ?desk|support engineer|technical support|noc|devops|cloud|sre|data\s+(?:analyst|engineer|scientist)|bi\s+(?:analyst|developer)|(?:security|cyber|soc|fraud|risk|system|qa|business intelligence)\s+analyst|ai\b|ml\b|algorithm|backend|frontend|fullstack|full[- ]stack|mobile|android|ios|embedded|firmware|network|sysadmin|system admin|automation|python|java|react|node|vulnerability|tech ops|solutions engineer|implementation engineer|enablement engineer)\b/i.test(title);
+  if (!hasTechRole && !(hasJuniorSignal && /\b(tech|software|data|cyber|qa|it|cloud|dev|ops|product|analytics|code|system)\b/i.test(`${title} ${body.slice(0, 400)}`))) {
+    return null;
+  }
 
   // 3. Location check (Israel required unless allowGlobalRemote)
   const locRaw = String(raw.location || "");
   if (!allowGlobalRemote && !isIsraelLoc(locRaw)) return null;
   if (allowGlobalRemote && !/(worldwide|anywhere|emea|europe|israel|global)/i.test(locRaw)) return null;
 
-  // 4. Body experience-years gate (Anti Fake-Junior Trap)
+  // 4. Determine min_years_exp (0, 1, or 2 only — 3+ already rejected above)
   let minYears = 0;
   if (body.length > 40) {
-    const highYoe = body.match(/\b([3-9]|1\d)\s*(\+|plus|\s*-\s*\d+)?\s*(years?|yrs?)\s+(of\s+)?(experience|hands[- ]on|proven|relevant|professional|industry|working)/i)
-      || body.match(/at least\s+([3-9]|1\d)\s+(years?|yrs?)/i)
-      || body.match(/minimum\s+(of\s+)?([3-9]|1\d)\s+(years?|yrs?)/i)
-      || body.match(/ניסיון\s+(של\s+)?([3-9]|1\d)\+?\s*שנ/i);
-    if (highYoe && !/\b(student|intern|internship|סטודנט)\b/i.test(title)) return null;
-
-    if (/\b2\s*(\+|plus)?\s*(years?|yrs?)\s+(of\s+)?(experience|proven|hands[- ]on)/i.test(body)) minYears = 2;
-    else if (/\b1\s*(\+|plus|\s*-\s*2)?\s*(years?|yrs?)\s+(of\s+)?(experience|proven|hands[- ]on)/i.test(body)) minYears = 1;
+    if (/\b2\s*(?:\+|plus)?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:[a-z0-9+#./&-]+\s+){0,4}?(?:experience|proven|hands[- ]on|development|engineering|support|security)\b/i.test(body)) minYears = 2;
+    else if (/\b1\s*(?:\+|plus|\s*[-–]\s*2)?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:[a-z0-9+#./&-]+\s+){0,4}?(?:experience|proven|hands[- ]on|development|engineering|support|security)\b/i.test(body)) minYears = 1;
   }
 
   const isStudent = /\b(student|intern|internship|סטודנט)\b/i.test(`${title} ${body.slice(0, 400)}`);
@@ -1031,6 +1116,7 @@ async function harvestSingleSource(src) {
         company: src.name,
         url: `https://jobs.smartrecruiters.com/${src.slug}/${j.id}`,
         location: loc,
+        experience_level_raw: j.experienceLevel?.label || "",
         body: `${j.department?.label || ""} ${j.experienceLevel?.label || ""} ${j.typeOfEmployment?.label || ""}`,
         published_date: j.releasedDate || "",
         source: "SmartRecruiters",
@@ -1083,14 +1169,56 @@ async function harvestSingleSource(src) {
   return out;
 }
 
+async function harvestTelegramChannel(handle) {
+  const clean = String(handle || "").trim().replace(/^@/, "").replace(/^https?:\/\/t\.me\/(?:s\/)?/i, "").split(/[/?#]/)[0];
+  if (!clean || !/^[a-zA-Z0-9_]{4,64}$/.test(clean)) return [];
+  const html = await fetchTextSafe(`https://t.me/s/${clean}`);
+  if (!html || !html.includes("tgme_widget_message_text")) return [];
+  const out = [];
+  const blocks = html.split('<div class="tgme_widget_message_wrap').slice(1);
+  for (const blk of blocks) {
+    const postM = blk.match(/data-post="([^"]+)"/);
+    const dtM = blk.match(/datetime="([^"]+)"/);
+    const txtM = blk.match(/class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/);
+    if (!postM || !txtM) continue;
+    const pubDate = normalizeIsoDate(dtM ? dtM[1] : "");
+    if (!pubDate || (Date.now() - Date.parse(pubDate)) > 30 * 86400000) continue;
+    const rawHtml = txtM[1];
+    const plain = stripHtmlBasic(rawHtml);
+    if (plain.length < 30) continue;
+    const urls = [...rawHtml.matchAll(/href="(https?:\/\/[^"]+)"/gi)].map((m) => m[1])
+      .filter((u) => !/t\.me\/|telegram\.org/i.test(u));
+    const bestExt = urls.find((u) => /greenhouse|comeet|ashby|lever|smartrecruiters|workable|workday|drushim|hire-me|goozali|secrethunter|linkedin\.com\/jobs/i.test(u)) || urls[0] || `https://t.me/${postM[1]}`;
+    const firstLine = plain.split(/[.!?\n|]+/)[0].trim().slice(0, 110);
+    const ev = evaluateDirectJob({
+      canonical_key: `tg_${clean}_${postM[1].replace(/[^a-zA-Z0-9_]/g, "_")}`,
+      title: firstLine,
+      company: `Telegram @${clean}`,
+      url: bestExt,
+      location: "Israel",
+      body: plain,
+      published_date: pubDate,
+      source: `Telegram (@${clean})`,
+    });
+    if (ev) out.push(ev);
+  }
+  return out;
+}
+
 async function harvestDirectSources(env, batchIdx = 0) {
   const now = new Date().toISOString();
   const idx = ((parseInt(batchIdx, 10) || 0) % DIRECT_HARVEST_BATCHES.length + DIRECT_HARVEST_BATCHES.length) % DIRECT_HARVEST_BATCHES.length;
   const sources = DIRECT_HARVEST_BATCHES[idx];
   try {
-    const results = await Promise.all(sources.map((s) => harvestSingleSource(s).catch(() => [])));
+    const tasks = sources.map((s) => harvestSingleSource(s).catch(() => []));
+    // Optional public Telegram channels (configured via env.TELEGRAM_CHANNELS, comma-separated handles)
+    if (idx === 3 && env.TELEGRAM_CHANNELS) {
+      const handles = String(env.TELEGRAM_CHANNELS).split(",").map((s) => s.trim()).filter(Boolean).slice(0, 6);
+      for (const h of handles) tasks.push(harvestTelegramChannel(h).catch(() => []));
+    }
+    const results = await Promise.all(tasks);
     const allJobs = results.flat();
-    const stats = allJobs.length ? await upsertJobsBatch(env, allJobs, "Direct ATS Harvester") : { fetched: 0, inserted: 0, merged: 0 };
+    const stats = allJobs.length ? await upsertJobsBatch(env, allJobs, "Direct ATS Harvester") : { fetched: 0, inserted: 0, merged: 0, rejected: 0 };
     await env.DB.prepare(
       "INSERT INTO sync_runs (source, fetched, inserted, merged, status, error, ran_at) VALUES (?, ?, ?, ?, 'ok', '', ?)"
     ).bind(`Direct ATS Batch ${idx}`, stats.fetched, stats.inserted, stats.merged, now).run();
@@ -1189,7 +1317,8 @@ async function syncCompletedProfilesFromBridge(env) {
       if (!uid) continue;
 
       if (item.ai_profile_json && item.ai_profile_json.trim().startsWith("{")) {
-        const parsedProfile = safeJsonParse(item.ai_profile_json, null);
+        const rawParsed = safeJsonParse(item.ai_profile_json, null);
+        const parsedProfile = rawParsed ? normalizeAiProfileWeights(rawParsed) : null;
         if (parsedProfile) {
           await env.DB.prepare("UPDATE users SET ai_profile_json = ?, last_profile_sync = ? WHERE id = ?")
             .bind(JSON.stringify(parsedProfile), now, uid).run();
@@ -1392,7 +1521,7 @@ export default {
 
         return json({
           ok: true,
-          version: "11.0.0-structured-requirements",
+          version: "11.5.0-holistic-yoe-hardened",
           observability_enabled: true,
           cron_schedule: "*/15 * * * *",
           direct_harvester_batches: DIRECT_HARVEST_BATCHES.length,
@@ -1492,7 +1621,7 @@ export default {
         if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
         const user = await env.DB.prepare("SELECT id, email, name, profile_json, ai_profile_json FROM users WHERE id = ?").bind(auth.uid).first();
         if (!user) return json({ error: "Not found" }, 404, request, env);
-        return json({ user: { id: user.id, email: user.email, name: user.name, profile: safeJsonParse(user.profile_json, {}), ai_profile: safeJsonParse(user.ai_profile_json, {}) } }, 200, request, env);
+        return json({ user: { id: user.id, email: user.email, name: user.name, profile: safeJsonParse(user.profile_json, {}), ai_profile: normalizeAiProfileWeights(safeJsonParse(user.ai_profile_json, {})) } }, 200, request, env);
       }
 
       if (path === "/api/auth/profile" && request.method === "PUT") {
@@ -1507,7 +1636,8 @@ export default {
       if (path === "/api/auth/ai-profile" && request.method === "PUT") {
         const auth = await getAuthUser(request, env);
         if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
-        const body = await readBoundedJson(request, MAX_JSON_BYTES);
+        const rawBody = await readBoundedJson(request, MAX_JSON_BYTES);
+        const body = normalizeAiProfileWeights(rawBody);
         await env.DB.prepare("UPDATE users SET ai_profile_json = ? WHERE id = ?").bind(JSON.stringify(body), auth.uid).run();
 
         const existingCvs = (await env.DB.prepare("SELECT id, filename FROM user_cvs WHERE user_id = ?").bind(auth.uid).all()).results || [];
@@ -1536,6 +1666,31 @@ export default {
           }
         }
         return json({ ok: true, matched_cvs: matchedCvs, ai_profile: body }, 200, request, env);
+      }
+
+      // Request holistic re-analysis of ALL uploaded CVs for this user (queued for Gemini Task 03)
+      if (path === "/api/cvs/reanalyze" && request.method === "POST") {
+        const auth = await getAuthUser(request, env);
+        if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
+        if (!(await checkRateLimit(env, `reanalyze:${auth.uid}`, 1, 10 * 60 * 1000))) {
+          return json({ error: "בקשת רענון ניתוח כבר נשלחה בדקות האחרונות. המתן כ-10 דקות לפני ניסיון נוסף." }, 429, request, env);
+        }
+        const upd = await env.DB.prepare(
+          "UPDATE user_cvs SET analysis_status = 'PENDING' WHERE user_id = ? AND drive_file_id != ''"
+        ).bind(auth.uid).run();
+        const queued = upd.meta?.changes || 0;
+        const bridgeRes = await callDriveBridgePost(env, {
+          action: "request_reanalyze",
+          user_id: auth.uid,
+        }).catch(() => ({ ok: false, error: "bridge_unreachable" }));
+        return json({
+          ok: true,
+          queued,
+          bridge_ok: Boolean(bridgeRes.ok),
+          message_he: bridgeRes.ok
+            ? `נשלחו ${queued} קורות חיים לניתוח מועמד מלא מחדש (ירוץ בסבב ה-AI הבא).`
+            : `סומנו ${queued} קורות חיים לרענון. ודא ש-Drive Bridge מעודכן לגרסה v11.5 לתור אוטומטי מלא.`,
+        }, 200, request, env);
       }
 
       // User CVs (up to 30)

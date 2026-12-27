@@ -133,7 +133,15 @@
     if (mRange) return { min: parseInt(mRange[1], 10), max: parseInt(mRange[2], 10) };
     const mPlus = low.match(/(\d+)\s*\+\s*(?:years|yrs|שנות|שנים)/i);
     if (mPlus) return { min: parseInt(mPlus[1], 10), max: 99 };
+    const mHeb = low.match(/ניסיון\s+(?:של\s+)?(\d+)\+?\s*שנ/i);
+    if (mHeb) return { min: parseInt(mHeb[1], 10), max: 99 };
     return null;
+  }
+
+  function normDomainWeight(val) {
+    if (typeof val !== "number" || Number.isNaN(val)) return null;
+    if (val > 0 && val <= 1.01) return Math.round(val * 100);
+    return Math.max(0, Math.min(100, val));
   }
 
   function splitSkillList(str) {
@@ -273,22 +281,24 @@
     const prof = aiProfile && Object.keys(aiProfile).length ? aiProfile : null;
     const quality = analyzeJobQuality(job);
 
-    // F1: Domain Affinity (0..22)
+    // F1: Holistic Candidate Domain Affinity (0..22) — normalizes both 0..1 and 0..100 scales!
     let domainPts = 12;
+    let domainScorePct = 55;
     const jobDomLow = (job.domain || "").toLowerCase();
     const jobTrack = TRACKS.find((t) => t.label.toLowerCase() === jobDomLow);
     if (prof && prof.domain_weights && typeof prof.domain_weights === "object") {
-      const exactW = prof.domain_weights[job.domain];
-      if (typeof exactW === "number") {
-        domainPts = Math.round(Math.max(0, Math.min(100, exactW)) * 0.22);
+      const exactRaw = normDomainWeight(prof.domain_weights[job.domain]);
+      if (exactRaw !== null) {
+        domainScorePct = exactRaw;
+        domainPts = Math.round(exactRaw * 0.22);
       } else if (jobTrack && jobTrack.adj) {
         let bestAdj = 0;
         for (const adjId of jobTrack.adj) {
           const adjT = TRACKS.find((t) => t.id === adjId);
-          if (adjT && typeof prof.domain_weights[adjT.label] === "number") {
-            bestAdj = Math.max(bestAdj, prof.domain_weights[adjT.label]);
-          }
+          const adjRaw = adjT ? normDomainWeight(prof.domain_weights[adjT.label]) : null;
+          if (adjRaw !== null) bestAdj = Math.max(bestAdj, adjRaw);
         }
+        domainScorePct = Math.round(bestAdj * 0.7);
         domainPts = Math.round(bestAdj * 0.14);
       }
     } else {
@@ -305,7 +315,7 @@
     };
 
     const userSkillHay = prof
-      ? `${(prof.core_skills || []).join(" | ")} | ${(prof.supporting_skills || []).join(" | ")} | ${(prof.positive_keywords || []).join(" | ")}`.toLowerCase()
+      ? `${(prof.core_skills || []).join(" | ")} | ${(prof.supporting_skills || []).join(" | ")} | ${(prof.transferable_skills || []).join(" | ")} | ${(prof.positive_keywords || []).join(" | ")}`.toLowerCase()
       : "";
 
     let missingReqSkills = [];
@@ -518,6 +528,11 @@
       reqMatched,
       reqTotal,
       breakdown: { domainPts, skillPts, levelPts, locPts, freshPts, titlePts, penalty: gapPenalty },
+      candidateFitSummary: {
+        domainScorePct,
+        matchedSkills: matchedSkills.slice(0, 6),
+        missingReqs: missingReqSkills.slice(0, 4),
+      },
       matchedSkills: matchedSkills.slice(0, 10),
       gapHits: gapHits.slice(0, 6),
       missingCrossCv,
@@ -837,8 +852,9 @@ function smartDeduplicateJobs(rawJobs) {
 
   for (const job of (rawJobs || [])) {
     if (!job || !job.title) continue;
-    const atsUid = extractAtsUid(job.apply_url);
-    const canonUrl = normalizeAtsUrl(job.apply_url);
+    const jobUrl = job.url || job.apply_url || "";
+    const atsUid = extractAtsUid(jobUrl);
+    const canonUrl = normalizeAtsUrl(jobUrl);
     let target = (atsUid && byAtsUid.get(atsUid)) || (canonUrl && byUrl.get(canonUrl)) || null;
 
     // Layer 2: Composite Guard (never falsely drop different level, city, team, or confidential jobs!)
@@ -857,7 +873,7 @@ function smartDeduplicateJobs(rawJobs) {
           const tSim = tokenJaccard(job.title, ex.title);
           const sameCity = !cityKey || !normCity(ex.location) || cityKey === normCity(ex.location);
           const sameLevel = !lvlKey || !String(ex.level || "").toLowerCase() || lvlKey === String(ex.level || "").toLowerCase();
-          if (tSim >= 0.85 && sameCity && sameLevel) {
+          if (tSim >= 0.88 && sameCity && sameLevel) {
             target = ex; break;
           } else if (tSim >= 0.65 && sameCity) {
             // Layer 3: Borderline — NEVER drop! Keep both and tag for visual awareness
@@ -871,8 +887,20 @@ function smartDeduplicateJobs(rawJobs) {
     if (target) {
       const combinedSrc = Array.from(new Set([...(target.sources || []), ...(job.sources || [])]));
       target.sources = combinedSrc;
-      if (!isDirect(target) && isDirect(job)) {
-        target.apply_url = job.apply_url;
+      if (job.source_urls && typeof job.source_urls === "object") {
+        target.source_urls = { ...(target.source_urls || {}), ...job.source_urls };
+      }
+      const hasHe = (s) => /[\u0590-\u05ff]/.test(String(s || ""));
+      if (!hasHe(target.summary_he) && hasHe(job.summary_he)) target.summary_he = job.summary_he;
+      if (!hasHe(target.role_overview) && hasHe(job.role_overview)) target.role_overview = job.role_overview;
+      if (!hasHe(target.requirements_must) && hasHe(job.requirements_must)) target.requirements_must = job.requirements_must;
+      const tTier = Number(target.access_tier || 9);
+      const jTier = Number(job.access_tier || 9);
+      if (jTier < tTier || (!isDirect(target) && isDirect(job))) {
+        if (job.url) target.url = job.url;
+        if (job.apply_url) target.apply_url = job.apply_url;
+        if (job.primary_source) target.primary_source = job.primary_source;
+        target.access_tier = Math.min(tTier, jTier);
         target.source_type = "Direct ATS";
       }
     } else {

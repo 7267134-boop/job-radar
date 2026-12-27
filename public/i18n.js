@@ -165,14 +165,35 @@
       btn_download_ext: "⬇️ הורד תוסף כרום (אופציונלי)",
       btn_sync_ext: "⚡ סנכרן לתוסף הכרום",
 
-      // Source trust labels
-      src_direct_nologin: "גישה ישירה ללא הרשמה",
-      src_official_portal: "פורטל מעסיק רשמי",
-      src_open_board: "מקור פתוח (ללא הרשמה)",
+      // Source trust labels (clean consumer copy — no "no registration" clutter)
+      src_direct_nologin: "פתח להגשה",
+      src_official_portal: "פתח להגשה",
+      src_open_board: "מקור",
       src_source: "מקור",
-      src_agency: "חברת השמה",
+      src_agency: "השמה",
       src_all_publishers: "כל הקישורים למשרה זו:",
       src_more: (n) => `+${n} מקורות`,
+
+      // Holistic Candidate Profile & External Telegram/Community Search (v11.5)
+      cand_profile_title: "🧠 פרופיל מועמד מאוחד (ניתוח AI של כלל קורות החיים)",
+      cand_profile_sub: "ניתוח רוחבי של כל קורות החיים שלך יחד — כדי להבין חוזקות, פערים והתאמה כללית למועמד.",
+      cand_strengths_title: "💪 חוזקות בולטות שלך",
+      cand_gaps_title: "🎯 נקודות לחיזוק / פערים לשים לב אליהם",
+      cand_tracks_title: "🏆 התאמה לפי תחומים",
+      cand_watchout_title: "⚠️ תפקידים עם סיכוי נמוך יותר",
+      cand_reanalyze_btn: "🔄 רענן ניתוח מועמד מלא",
+      cand_empty_note: "כדי לקבל ניתוח עומק של חוזקות, פערים והתאמה לפי תחומים, העלה לפחות קובץ קורות חיים אחד והמתן לסבב ה-AI.",
+      modal_fit_title: "🧠 התאמה אישית לפרופיל המועמד שלך",
+      ext_search_title: "🔎 רוצה לחפש גם בטלגרם ובקהילות?",
+      ext_search_sub: "קיצורי דרך לחיפוש חי בערוצי טלגרם ציבוריים, SecretHunter ופוסטים של מגייסים (לפי החיפוש שלך).",
+      ext_tg_btn: "✈️ חפש בערוצי טלגרם",
+      ext_sh_btn: "🕵️ SecretHunter (כולל בוט טלגרם)",
+      ext_li_posts_btn: "💼 פוסטים של מגייסים (24 שעות)",
+      ext_reddit_btn: "👥 Reddit r/israeltech",
+      exp_student: "סטודנט / ללא ניסיון",
+      exp_0: "ללא ניסיון נדרש",
+      exp_1: "עד שנת ניסיון",
+      exp_2: "עד שנתיים ניסיון",
 
       // Actions
       cv_mode_off_badge: "צפייה חופשית",
@@ -311,14 +332,35 @@
       btn_download_ext: "⬇️ Download Chrome Extension (Optional)",
       btn_sync_ext: "⚡ Sync to Chrome Extension",
 
-      // Source trust labels
-      src_direct_nologin: "Direct No-Login",
-      src_official_portal: "Official Employer Portal",
-      src_open_board: "Open Board (No Login)",
+      // Source trust labels (clean consumer copy)
+      src_direct_nologin: "Apply Direct",
+      src_official_portal: "Official Portal",
+      src_open_board: "Source",
       src_source: "Source",
-      src_agency: "Placement Agency",
+      src_agency: "Agency",
       src_all_publishers: "All links for this role:",
       src_more: (n) => `+${n} more`,
+
+      // Holistic Candidate Profile & External Telegram/Community Search (v11.5)
+      cand_profile_title: "🧠 Holistic Candidate Profile (All CVs Combined)",
+      cand_profile_sub: "Cross-CV synthesis of your strengths, gaps, and best-fit tracks as one candidate.",
+      cand_strengths_title: "💪 Your Key Strengths",
+      cand_gaps_title: "🎯 Gaps to Watch / Strengthen",
+      cand_tracks_title: "🏆 Domain Fit Breakdown",
+      cand_watchout_title: "⚠️ Lower-Fit Roles",
+      cand_reanalyze_btn: "🔄 Refresh Full Candidate Analysis",
+      cand_empty_note: "Upload at least one PDF CV to unlock holistic strengths, gaps, and domain-fit scoring.",
+      modal_fit_title: "🧠 Personal Fit for Your Profile",
+      ext_search_title: "🔎 Search Telegram & Communities Too",
+      ext_search_sub: "Live shortcuts across public Telegram channels, SecretHunter, and recruiter posts matching your search.",
+      ext_tg_btn: "✈️ Search Telegram Channels",
+      ext_sh_btn: "🕵️ SecretHunter (+ Telegram Bot)",
+      ext_li_posts_btn: "💼 Recruiter Posts (24h)",
+      ext_reddit_btn: "👥 Reddit r/israeltech",
+      exp_student: "Student / Entry-Level",
+      exp_0: "0 YOE required",
+      exp_1: "Up to 1 YOE",
+      exp_2: "Up to 2 YOE",
 
       // Actions
       cv_mode_off_badge: "Open Browse",

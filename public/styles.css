@@ -2231,3 +2231,128 @@ body.mode-simple .ptab.adv-only { display: none !important; }
   .modal-cta-bar { bottom: -18px; margin: 4px -18px -18px; padding: 12px 18px; border-radius: 0; }
   .job-brief-modal { padding: 18px !important; }
 }
+
+/* ============================================================================
+   Job Radar v11.5 — Holistic Candidate Profile Insights, Modal Personal Fit
+   & Live Telegram / Community Search Strip
+   ============================================================================ */
+.cand-insights-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 20px 22px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow);
+}
+.cand-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.cand-head h3 {
+  margin: 0 0 4px;
+  font-size: 16.5px;
+  font-weight: 800;
+}
+.cand-head p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+  max-width: 68ch;
+}
+.cand-insights-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.cand-col {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 13px 14px;
+}
+.cand-col-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  margin-bottom: 8px;
+  color: var(--text);
+}
+.cand-domain-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cand-bar-row {
+  display: grid;
+  grid-template-columns: 1fr 78px 36px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.cand-bar-lbl {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+  font-weight: 600;
+}
+.cand-bar-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+}
+.cand-bar-track i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--green));
+}
+
+.brief-section.brief-fit {
+  background: rgba(13, 148, 136, 0.06);
+  border-color: rgba(13, 148, 136, 0.26);
+  border-inline-start: 4px solid var(--accent);
+}
+[data-theme="dark"] .brief-section.brief-fit {
+  background: rgba(13, 148, 136, 0.12);
+}
+
+.community-search-strip {
+  margin-top: 26px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 18px 22px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.community-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 280px;
+}
+.community-copy strong {
+  font-size: 14.5px;
+  color: var(--text);
+}
+.community-copy span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.community-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

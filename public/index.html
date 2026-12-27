@@ -212,6 +212,20 @@
       <div id="activeRulesBar" class="adv-only" style="margin-bottom:14px;display:none"></div>
 
       <div id="jobsGrid" class="jobs-grid"></div>
+
+      <!-- Live Telegram & Hidden Communities Search Strip (v11.5) -->
+      <section id="communitySearchBox" class="community-search-strip" aria-label="חיפוש בטלגרם ובקהילות">
+        <div class="community-copy">
+          <strong data-i18n="ext_search_title">🔎 רוצה לחפש גם בטלגרם ובקהילות?</strong>
+          <span data-i18n="ext_search_sub">קיצורי דרך לחיפוש חי בערוצי טלגרם ציבוריים, SecretHunter ופוסטים של מגייסים (לפי החיפוש שלך).</span>
+        </div>
+        <div class="community-links">
+          <a id="extTgLink" class="btn sec sm" href="https://www.google.com/search?q=site:t.me/s" target="_blank" rel="noopener noreferrer" data-i18n="ext_tg_btn">✈️ חפש בערוצי טלגרם</a>
+          <a id="extShLink" class="btn sec sm" href="https://www.secrethunter.io/" target="_blank" rel="noopener noreferrer" data-i18n="ext_sh_btn">🕵️ SecretHunter (כולל בוט טלגרם)</a>
+          <a id="extLiPostsLink" class="btn sec sm" href="https://www.google.com/search?q=site:linkedin.com/posts" target="_blank" rel="noopener noreferrer" data-i18n="ext_li_posts_btn">💼 פוסטים של מגייסים (24 שעות)</a>
+          <a id="extRedditLink" class="btn sec sm" href="https://www.reddit.com/r/israeltech/new/" target="_blank" rel="noopener noreferrer" data-i18n="ext_reddit_btn">👥 Reddit r/israeltech</a>
+        </div>
+      </section>
     </section>
     </div>
 
@@ -262,6 +276,8 @@
 
     <!-- PROFILE SUB-TAB: OPTIONAL CV VAULT (COMPUTER + GOOGLE DRIVE) -->
     <section id="tab-cvs" class="profile-panel" role="tabpanel">
+      <div id="candidateInsightsBox" class="cand-insights-card" style="display:none"></div>
+
       <div class="box cv-optional-bar">
         <div class="cv-optional-copy">
           <strong data-i18n="cv_optional_title">קורות חיים — אופציונלי לגמרי</strong>
@@ -485,6 +501,8 @@
         <ul id="mNiceList" class="brief-list"></ul>
         <div id="mNiceFallbackChips" class="tags" style="display:none;margin-top:4px"></div>
       </section>
+
+      <section id="mCandidateFitSection" class="brief-section brief-fit" style="display:none"></section>
 
       <div id="mCvBox" class="brief-cv-box"></div>
     </div>
