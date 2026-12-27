@@ -1,11 +1,11 @@
 /**
- * Job Radar v8.0 — Private Google Drive CV Vault & Hourly AI Queue Bridge
- * Deploy on your dedicated Google Drive account (15 GB free!) as a Web App:
- *   Execute as: Me | Who has access: Anyone (protected strictly by BRIDGE_SECRET!)
+ * Job Radar v9.8.4 — Private Drive CV Vault, AI Queue Bridge & Welcome Email
+ * Deploy on your dedicated Google Drive account as a Web App:
+ *   Execute as: Me | Who has access: Anyone (protected strictly by BRIDGE_SECRET)
  *
- * Script Properties to set (Project Settings -> Script Properties):
- *   BRIDGE_SECRET    = <same random secret you put in Cloudflare Worker via wrangler secret put BRIDGE_SECRET>
- *   QUEUE_SHEET_ID   = <YOUR_PRIVATE_CV_QUEUE_GOOGLE_SHEET_ID>
+ * Script Properties (Project Settings -> Script Properties):
+ *   BRIDGE_SECRET     = <exact same secret stored in Cloudflare job-radar-api>
+ *   QUEUE_SHEET_ID    = <YOUR_PRIVATE_CV_QUEUE_GOOGLE_SHEET_ID>
  *   VAULT_FOLDER_NAME = JobRadar_CV_Vault
  */
 
@@ -29,6 +29,15 @@ function verifySecret_(provided, expected) {
     diff |= provided.charCodeAt(i) ^ expected.charCodeAt(i);
   }
   return diff === 0;
+}
+
+function escapeHtml_(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function getOrCreateFolder_(parent, name) {
@@ -67,7 +76,7 @@ function doGet(e) {
   const action = params.action || "health";
   try {
     if (action === "health") {
-      return jsonOut_({ ok: true, service: "JobRadar-DriveBridge/8.0", ts: new Date().toISOString() });
+      return jsonOut_({ ok: true, service: "JobRadar-DriveBridge/9.8.4", ts: new Date().toISOString() });
     }
 
     if (action === "download_cv") {
@@ -189,6 +198,44 @@ function doPost(e) {
         if (n >= 2) sh.getRange(n, 7).setValue("SYNCED");
       });
       return jsonOut_({ ok: true, marked: rowNums.length });
+    }
+
+    if (action === "send_welcome_email") {
+      const to = String(body.to || "").trim();
+      const name = String(body.name || "").trim().slice(0, 80) || "שלום";
+      const appUrl = String(body.app_url || "https://job-radar-web.7267134.workers.dev").trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+        return jsonOut_({ ok: false, error: "Invalid recipient email" });
+      }
+
+      const subject = "ברוך הבא ל-Job Radar — החשבון שלך נוצר בהצלחה";
+      const plainBody =
+        "שלום " + name + ",\n\n" +
+        "החשבון שלך ב-Job Radar נפתח בהצלחה.\n" +
+        "אפשר להיכנס למערכת, להעלות קורות חיים (PDF) ולקבל התאמות משרות חיות:\n" +
+        appUrl + "\n\n" +
+        "בהצלחה בחיפוש העבודה,\nצוות Job Radar";
+
+      const safeName = escapeHtml_(name);
+      const safeUrl = escapeHtml_(appUrl);
+      const htmlBody =
+        '<div dir="rtl" style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px;background:#ffffff;color:#111827;">' +
+          '<h2 style="margin:0 0 12px;color:#1d4ed8;">ברוך הבא ל-Job Radar</h2>' +
+          '<p style="margin:0 0 12px;font-size:15px;">שלום ' + safeName + ',</p>' +
+          '<p style="margin:0 0 16px;font-size:15px;line-height:1.6;">החשבון שלך נוצר בהצלחה. מעכשיו תוכל לצפות במשרות הייטק מעודכנות, להעלות קורות חיים (PDF) ולקבל ניתוח והתאמה אוטומטית.</p>' +
+          '<p style="margin:20px 0;"><a href="' + safeUrl + '" style="display:inline-block;padding:12px 22px;background:#2563eb;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:bold;">כניסה למערכת Job Radar</a></p>' +
+          '<p style="margin:16px 0 0;font-size:12px;color:#6b7280;">מייל זה נשלח אוטומטית מכתובת המערכת של Job Radar.</p>' +
+        '</div>';
+
+      MailApp.sendEmail({
+        to: to,
+        subject: subject,
+        body: plainBody,
+        htmlBody: htmlBody,
+        name: "Job Radar",
+      });
+
+      return jsonOut_({ ok: true, sent_to: to });
     }
 
     return jsonOut_({ ok: false, error: "Unknown POST action: " + action });

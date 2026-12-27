@@ -1,7 +1,3 @@
-
-worker_v9.8.4_DROP_IN.js
-
-100%
 // Job Radar v9.4 Flagship (Hardened + MisroTech Direct-ATS) — Cloudflare Worker API
 // Zero-Cost Serverless: D1 + Google Drive Vault + Full CRM + Ghost-Job/Agency Metadata
 const MAX_CVS_PER_USER = 30;
@@ -1035,4 +1031,3 @@ export default {
     }
   },
 };
-המערכת מציגה את worker_v9.8.4_DROP_IN.js.

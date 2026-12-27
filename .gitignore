@@ -22,3 +22,6 @@ private/
 Thumbs.db
 .vscode/
 .idea/
+
+.dev.vars*
+worker/wrangler.prod.toml

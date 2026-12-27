@@ -17,7 +17,8 @@
   "content_scripts": [
     {
       "matches": [
-        "https://*.workers.dev/*", "https://*.pages.dev/*",
+        "https://*.workers.dev/*",
+        "https://*.pages.dev/*",
         "http://localhost:*/*",
         "http://127.0.0.1:*/*"
       ],
