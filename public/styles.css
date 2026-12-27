@@ -1638,3 +1638,310 @@ html[dir="ltr"] .v98-opt-btn:hover {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+
+/* ============================================================================
+   Job Radar v10.0 — Soft, Airy, Rounded Consumer UI/UX Polish Layer
+   Guest-First Banner, Calm Search Card, Focused Auth Modal & Spacious Cards
+   ============================================================================ */
+:root, [data-theme="light"] {
+  --border: rgba(15, 23, 42, 0.075);
+  --border-hi: rgba(13, 148, 136, 0.42);
+  --shadow: 0 6px 24px rgba(15, 35, 34, 0.05), 0 1px 3px rgba(15, 35, 34, 0.03);
+  --shadow-hover: 0 14px 32px rgba(13, 148, 136, 0.10), 0 3px 10px rgba(15, 35, 34, 0.05);
+}
+[data-theme="dark"] {
+  --border: rgba(148, 185, 198, 0.14);
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.30);
+  --shadow-hover: 0 16px 36px rgba(0, 0, 0, 0.44);
+}
+
+/* Soft, generously rounded containers */
+.box,
+.job-card,
+.kanban-col,
+.explore-card,
+.guest-banner,
+.modal {
+  border-radius: 22px !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: var(--shadow) !important;
+}
+
+.box { padding: 22px 24px !important; margin-bottom: 18px; }
+main { padding: 16px 26px 72px; }
+.jobs-grid { gap: 24px !important; }
+body.mode-simple .jobs-grid { grid-template-columns: repeat(auto-fill, minmax(335px, 1fr)); gap: 24px !important; }
+
+.job-card:hover {
+  transform: translateY(-3px) !important;
+  border-color: var(--border-hi) !important;
+  box-shadow: var(--shadow-hover) !important;
+}
+
+/* Clean pill buttons, tabs, and inputs */
+.btn,
+.tab,
+.track-chip,
+.mode-switcher,
+.mode-btn,
+.lang-switcher,
+.lang-btn,
+.v98-gps-btn,
+.source-link-pill {
+  border-radius: 999px !important;
+}
+.icon-circle {
+  width: 38px;
+  height: 38px;
+  padding: 0 !important;
+  display: inline-grid !important;
+  place-items: center;
+}
+.logo-mark.sm-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+
+/* Guest Welcome Banner */
+.guest-banner {
+  background: linear-gradient(120deg, rgba(13, 148, 136, 0.10) 0%, rgba(16, 185, 129, 0.08) 55%, rgba(255, 255, 255, 0.92) 100%);
+  padding: 22px 26px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+[data-theme="dark"] .guest-banner {
+  background: linear-gradient(120deg, rgba(13, 148, 136, 0.22) 0%, rgba(16, 28, 36, 0.95) 100%);
+}
+.guest-banner-copy { flex: 1 1 360px; }
+.guest-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--accent-text);
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(13, 148, 136, 0.22);
+  padding: 4px 12px;
+  border-radius: 999px;
+  margin-bottom: 8px;
+}
+[data-theme="dark"] .guest-kicker { background: rgba(16, 28, 36, 0.85); }
+.guest-banner h2 { margin: 0 0 6px; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; }
+.guest-banner p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.55; }
+.guest-banner-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* Calm, Clear Search & Explore Card */
+.explore-card {
+  background: var(--surface);
+  padding: 24px 26px 20px;
+  margin-bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.explore-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+.explore-head h2 { margin: 0 0 3px; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+.explore-head p { margin: 0; font-size: 13.5px; color: var(--muted); }
+.explore-metrics { display: flex; gap: 10px; flex-wrap: wrap; }
+.metric-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 96px;
+  padding: 8px 16px;
+  border-radius: 16px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+}
+.metric-chip b { font-size: 19px; font-weight: 800; color: var(--text); line-height: 1.15; }
+.metric-chip span { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.metric-chip.accent {
+  background: rgba(13, 148, 136, 0.10);
+  border-color: rgba(13, 148, 136, 0.25);
+}
+.metric-chip.accent b { color: var(--accent-text); }
+
+.search-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.search-main,
+#fSearch.search-main {
+  flex: 1 1 280px;
+  height: 48px;
+  padding: 0 20px !important;
+  border-radius: 999px !important;
+  font-size: 14.5px !important;
+  background: var(--surface2);
+  border: 1.5px solid var(--border) !important;
+}
+.v98-gps-btn {
+  height: 48px;
+  padding: 0 18px !important;
+  font-size: 13px;
+}
+
+.explore-card .hero-track-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 0;
+}
+.explore-card .track-chip {
+  background: var(--surface2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 8px 15px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.explore-card .track-chip:hover { border-color: var(--accent); color: var(--accent-text); }
+.explore-card .track-chip.active {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.24);
+}
+
+.explore-card .filters,
+body.mode-simple .explore-card .filters {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)) !important;
+  gap: 10px !important;
+}
+body.mode-simple .explore-card .filters {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+.results-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.results-bar-left { display: flex; align-items: center; gap: 10px; }
+.result-counter { font-size: 13px; font-weight: 700; color: var(--muted); }
+
+/* Clean Auth Modal & Form Accessibility */
+.auth-modal-card {
+  max-width: 440px !important;
+  padding: 26px !important;
+}
+.auth-prompt-banner {
+  background: rgba(13, 148, 136, 0.10);
+  border: 1px solid rgba(13, 148, 136, 0.26);
+  color: var(--accent-text);
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  line-height: 1.45;
+}
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.field-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+.field-hint {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.pass-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.pass-wrap input {
+  padding-left: 44px;
+}
+html[dir="ltr"] .pass-wrap input {
+  padding-left: 16px;
+  padding-right: 44px;
+}
+.pass-eye {
+  position: absolute;
+  left: 8px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  color: var(--muted);
+}
+html[dir="ltr"] .pass-eye { left: auto; right: 8px; }
+.pass-eye:hover { background: var(--surface3); color: var(--text); }
+.auth-error-msg {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--red-text);
+  min-height: 16px;
+}
+.auth-sec-note {
+  margin-top: 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* Clean CV Cards with Clear Role Label */
+.cv-role-lbl {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: -2px;
+}
+.simple-card-body { gap: 13px !important; padding: 18px 20px 20px !important; }
+.adv-card-body { gap: 13px !important; padding: 18px 20px 20px !important; }
+.cv-import-card { border-radius: 18px !important; padding: 18px !important; }
+.dropzone { border-radius: 16px !important; }
+.simple-card-cover { height: 136px !important; }
+
+/* Mobile Responsive Polish */
+@media (max-width: 768px) {
+  body.mode-simple .explore-card .filters {
+    grid-template-columns: 1fr !important;
+  }
+  .explore-card { padding: 18px 16px; }
+  .guest-banner { padding: 18px 16px; }
+  main { padding: 12px 14px 64px; }
+}

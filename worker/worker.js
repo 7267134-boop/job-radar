@@ -1051,6 +1051,13 @@ export default {
 
     try {
       if (path === "/api/health") {
+        const ingestKey = request.headers.get("X-Ingest-Key") || "";
+        const isAdmin = Boolean(env.INGEST_KEY && timingSafeEqualStr(ingestKey, env.INGEST_KEY));
+        if (!isAdmin) {
+          const cnt = await env.DB.prepare("SELECT COUNT(*) as total FROM jobs").first();
+          return json({ ok: true, total_jobs: cnt?.total || 0 }, 200, request, env);
+        }
+
         const deep = url.searchParams.get("deep") === "1";
         const tD1 = Date.now();
         const [lastSync, cnt, srcRows] = await Promise.all([
@@ -1177,7 +1184,7 @@ export default {
 
         return json({
           ok: true,
-          version: "9.10.0-direct-harvester-trust-rank",
+          version: "10.0.0-guest-hardened",
           observability_enabled: true,
           cron_schedule: "*/15 * * * *",
           direct_harvester_batches: DIRECT_HARVEST_BATCHES.length,
@@ -1206,8 +1213,8 @@ export default {
           return json({ error: "קוד הזמנה שגוי או חסר." }, 403, request, env);
         }
         const normEmail = String(email || "").trim().toLowerCase();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normEmail) || !password || String(password).length < 8) {
-          return json({ error: "נדרש אימייל תקני וסיסמה באורך 8 תווים לפחות." }, 400, request, env);
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normEmail) || !password || String(password).length < 8 || String(password).length > 128) {
+          return json({ error: "נדרש אימייל תקני וסיסמה באורך 8 עד 128 תווים." }, 400, request, env);
         }
         const exists = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(normEmail).first();
         if (exists) return json({ error: "האימייל כבר רשום במערכת" }, 409, request, env);
@@ -1244,10 +1251,21 @@ export default {
           return json({ error: "יותר מדי ניסיונות התחברות. נסה שוב בעוד 15 דקות." }, 429, request, env);
         }
         const { email, password } = await readBoundedJson(request, 8192);
+        const pwStr = String(password || "");
+        if (pwStr.length > 128) {
+          return json({ error: "אימייל או סיסמה שגויים" }, 400, request, env);
+        }
         const normEmail = String(email || "").trim().toLowerCase();
+        if (normEmail && !(await checkRateLimit(env, `login_email:${normEmail}`, 10, 15 * 60 * 1000))) {
+          return json({ error: "יותר מדי ניסיונות התחברות לחשבון זה. נסה שוב בעוד 15 דקות." }, 429, request, env);
+        }
         const user = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(normEmail).first();
-        if (!user) return json({ error: "אימייל או סיסמה שגויים" }, 401, request, env);
-        const pwHash = await hashPassword(String(password || ""), user.salt);
+        if (!user) {
+          // Constant-time timing guard to prevent email enumeration
+          await hashPassword(pwStr || "dummy-password", "00000000-0000-0000-0000-000000000000");
+          return json({ error: "אימייל או סיסמה שגויים" }, 401, request, env);
+        }
+        const pwHash = await hashPassword(pwStr, user.salt);
         if (!timingSafeEqualStr(pwHash, user.password_hash)) return json({ error: "אימייל או סיסמה שגויים" }, 401, request, env);
 
         const token = await signToken({ uid: user.id, email: user.email, exp: Date.now() + 14 * 86400 * 1000 }, env.JWT_SECRET);
@@ -1581,7 +1599,37 @@ export default {
         return json({ ok: true }, 200, request, env);
       }
 
-      // Jobs + Full CRM State + Hide Rules
+      // Public Read-Only Guest Jobs Endpoint (Zero user data, zero logs)
+      if (path === "/api/jobs/public" && request.method === "GET") {
+        if (!(await checkRateLimit(env, `pubjobs:${ip}`, 120, 5 * 60 * 1000))) {
+          return json({ error: "Too many requests" }, 429, request, env);
+        }
+        const jobsRes = await env.DB.prepare(
+          "SELECT id, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs ORDER BY updated_at DESC LIMIT 500"
+        ).all();
+        const enriched = (jobsRes.results || []).map((j) => {
+          const sources = safeJsonParse(j.sources_json, []);
+          const sourceUrls = safeJsonParse(j.source_urls_json, {});
+          const primarySource = j.primary_source || (Array.isArray(sources) && sources[0]) || inferPublisherName(j.url);
+          if (j.url && !Object.keys(sourceUrls).length) sourceUrls[primarySource] = j.url;
+          const pubRank = rankPublisherUrl(j.url, primarySource, j.company, j.summary_he);
+          return {
+            ...j,
+            sources: Array.isArray(sources) ? sources : [],
+            source_urls: sourceUrls,
+            primary_source: primarySource,
+            access_tier: j.access_tier || pubRank.tier,
+            no_login_direct: pubRank.no_login,
+            stage: "new",
+            applied: false,
+            starred: false,
+            hidden: false,
+          };
+        });
+        return json({ jobs: enriched }, 200, request, env, { "Cache-Control": "public, max-age=60" });
+      }
+
+      // Jobs + Full CRM State + Hide Rules (No internal sync_runs exposed to users)
       if (path === "/api/jobs" && request.method === "GET") {
         const auth = await getAuthUser(request, env);
         if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
@@ -1591,7 +1639,6 @@ export default {
         const stateMap = {};
         for (const s of (stRes.results || [])) stateMap[s.job_id] = s;
         const rulesRes = await env.DB.prepare("SELECT * FROM user_hide_rules WHERE user_id = ? ORDER BY created_at DESC").bind(auth.uid).all();
-        const lastSync = await env.DB.prepare("SELECT * FROM sync_runs ORDER BY id DESC LIMIT 3").all();
 
         const enriched = jobs.map((j) => {
           const st = stateMap[j.id] || {};
@@ -1623,7 +1670,7 @@ export default {
             stage_updated_at: st.stage_updated_at || "",
           };
         });
-        return json({ jobs: enriched, hide_rules: rulesRes.results || [], sync_runs: lastSync.results || [] }, 200, request, env);
+        return json({ jobs: enriched, hide_rules: rulesRes.results || [] }, 200, request, env);
       }
 
       if (path.startsWith("/api/jobs/") && path.endsWith("/state") && request.method === "POST") {

@@ -55,12 +55,13 @@
     };
   }
 
-  // Modular Dual-Mode Controller (Simple Mode vs Advanced Mode) + Optional CV Mode
+  // Modular Dual-Mode Controller (Clean View vs Advanced Filters) + Optional CV Mode + Guest Mode
   let UI_MODE = localStorage.getItem("jr_ui_mode") || "simple";
   let SIMPLE_TRACK_GROUP = "";
   let CV_DISABLED = localStorage.getItem("jr_cv_disabled") === "1";
-  let LAST_HEALTH_DATA = null;
+  let GUEST_MODE = false;
   const T = (k, ...args) => (window.JobRadarI18n ? window.JobRadarI18n.t(k, ...args) : k);
+  const D = (v) => (window.JobRadarI18n?.domainLabel ? window.JobRadarI18n.domainLabel(v) : v);
   const isEn = () => (window.JobRadarI18n ? window.JobRadarI18n.getLang() === "en" : false);
 
   function getCategoryVisual(domain, job) {
@@ -232,6 +233,10 @@
     if (!(opts.body instanceof FormData) && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
     const r = await fetch(API_BASE.replace(/\/+$/, "") + path, { ...opts, headers, credentials: "include" });
     const data = await r.json().catch(() => ({}));
+    if (r.status === 401 && path !== "/api/auth/login" && path !== "/api/auth/register") {
+      TOKEN = "";
+      localStorage.removeItem("jr_token");
+    }
     if (!r.ok) throw new Error(data.error || "API error " + r.status);
     return data;
   }
@@ -265,14 +270,42 @@
   }
 
   function showAppChrome() {
-    document.getElementById("authSection").style.display = "none";
-    document.getElementById("appSection").style.display = "block";
-    document.getElementById("logoutBtn").style.display = "inline-flex";
-    document.getElementById("kbdHelpBtn").style.display = "inline-flex";
-    document.getElementById("syncNowBtn").style.display = DEMO_MODE ? "none" : "inline-flex";
+    const appSec = document.getElementById("appSection");
+    if (appSec) appSec.style.display = "block";
+    const isGuest = GUEST_MODE && !DEMO_MODE;
+    const gb = document.getElementById("guestBanner");
+    const openAuth = document.getElementById("openAuthBtn");
+    const userBadge = document.getElementById("userBadge");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const topWrap = document.getElementById("heroTopWrap");
+    if (gb) gb.style.display = isGuest ? "flex" : "none";
+    if (openAuth) openAuth.style.display = isGuest ? "inline-flex" : "none";
+    if (userBadge) userBadge.style.display = isGuest ? "none" : "inline-flex";
+    if (logoutBtn) logoutBtn.style.display = isGuest ? "none" : "inline-flex";
+    if (topWrap) topWrap.style.display = (isGuest || CV_DISABLED) ? "none" : "flex";
+  }
+
+  async function initGuestMode() {
+    GUEST_MODE = true;
+    DEMO_MODE = false;
+    USER = null;
+    CVS = [];
+    HIDE_RULES = [];
+    showAppChrome();
+    try {
+      const r = await fetch(`${DEFAULT_API_BASE}/api/jobs/public`);
+      const data = await r.json().catch(() => ({}));
+      JOBS = Array.isArray(data.jobs) ? data.jobs : [];
+    } catch {
+      JOBS = [];
+      toast(isEn() ? "Unable to load live jobs right now." : "לא ניתן לטעון כרגע את המשרות החיות.", "err");
+    }
+    populateFilterDropdowns();
+    renderAll();
   }
 
   async function initDemoMode() {
+    GUEST_MODE = false;
     DEMO_MODE = true;
     const d = window.JobRadarDemo;
     USER = JSON.parse(JSON.stringify(d.DEMO_USER));
@@ -280,23 +313,23 @@
     JOBS = window.smartDeduplicateJobs ? window.smartDeduplicateJobs(JSON.parse(JSON.stringify(d.DEMO_JOBS))) : JSON.parse(JSON.stringify(d.DEMO_JOBS));
     HIDE_RULES = [];
     showAppChrome();
-    document.getElementById("userBadge").textContent = "🧪 " + USER.name;
-    const sb = document.getElementById("syncBadge");
-    sb.textContent = isEn() ? `🟢 Demo Mode (${JOBS.length} jobs • ${CVS.length} CVs)` : `🟢 מצב דמו פעיל (${JOBS.length} משרות • ${CVS.length} קו"ח)`;
-    sb.className = "pill pill-btn ok";
+    const ub = document.getElementById("userBadge");
+    if (ub) ub.textContent = "🧪 " + USER.name;
     fillProfileForm(USER.profile);
     updateAiStatusBadge();
     populateFilterDropdowns();
     renderAll();
-    toast("🧪 מצב הדמו של Job Radar v9.8 הופעל! החלף למעלה בין ✨ מצב פשוט ל-🎛️ מצב מתקדם. נסה קיצורי מקלדת (J/K/S/A/H/?) ולוח CRM.");
+    toast(isEn() ? "✨ Sample demo mode activated!" : "✨ מצב הדמו הופעל עם נתונים לדוגמה!");
   }
 
   async function initApp() {
+    GUEST_MODE = false;
     DEMO_MODE = false;
     showAppChrome();
     const me = await api("/api/auth/me");
     USER = me.user;
-    document.getElementById("userBadge").textContent = "👤 " + USER.name;
+    const ub = document.getElementById("userBadge");
+    if (ub) ub.textContent = "👤 " + USER.name;
     fillProfileForm(USER.profile || {});
     updateAiStatusBadge();
     await Promise.all([loadCvs(), loadJobs()]);
@@ -326,9 +359,14 @@
 
   function populateFilterDropdowns() {
     const doms = [...new Set(JOBS.map((j) => j.domain).filter(Boolean))].sort();
-    document.getElementById("fDomain").innerHTML = `<option value="">כל התחומים (${doms.length})</option>` + doms.map((d) => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
+    const fd = document.getElementById("fDomain");
+    if (fd) {
+      const prevD = fd.value;
+      fd.innerHTML = `<option value="">${esc(T("opt_all_domains"))} (${doms.length})</option>` + doms.map((d) => `<option value="${esc(d)}" ${d === prevD ? "selected" : ""}>${esc(D(d))}</option>`).join("");
+    }
     const srcs = [...new Set(JOBS.flatMap((j) => j.sources || []))].sort();
-    document.getElementById("fSource").innerHTML = `<option value="">כל המקורות (${srcs.length})</option>` + srcs.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+    const fs = document.getElementById("fSource");
+    if (fs) fs.innerHTML = `<option value="">${isEn() ? "All Sources" : "כל המקורות"} (${srcs.length})</option>` + srcs.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
     const compCounts = new Map();
     for (const j of JOBS) {
       if (j.hidden || !j.company) continue;
@@ -338,18 +376,19 @@
     const fc = document.getElementById("fCompany");
     if (fc) {
       const prevComp = fc.value;
-      fc.innerHTML = `<option value="">🏢 כל החברות (${comps.length})</option>` + comps.map(([c, n]) => `<option value="${esc(c)}" ${c === prevComp ? "selected" : ""}>${esc(c)} (${n})</option>`).join("");
+      fc.innerHTML = `<option value="">🏢 ${isEn() ? "All Companies" : "כל החברות"} (${comps.length})</option>` + comps.map(([c, n]) => `<option value="${esc(c)}" ${c === prevComp ? "selected" : ""}>${esc(c)} (${n})</option>`).join("");
     }
     const cvTracks = [...new Set(CVS.map((c) => c.track_label).filter(Boolean))].sort();
     const ctf = document.getElementById("cvTrackFilter");
     if (ctf) {
       const prev = ctf.value;
-      ctf.innerHTML = `<option value="">כל התחומים בכספת (${cvTracks.length})</option>` + cvTracks.map((t) => `<option value="${esc(t)}" ${t === prev ? "selected" : ""}>${esc(t)}</option>`).join("");
+      ctf.innerHTML = `<option value="">${isEn() ? "All Roles" : "כל התפקידים"} (${cvTracks.length})</option>` + cvTracks.map((t) => `<option value="${esc(t)}" ${t === prev ? "selected" : ""}>${esc(D(t))}</option>`).join("");
     }
+    if (window.v98SyncAllCustomSelects) window.v98SyncAllCustomSelects();
   }
 
   async function loadCvs() {
-    if (!DEMO_MODE) {
+    if (!DEMO_MODE && !GUEST_MODE) {
       const res = await api("/api/cvs");
       CVS = res.cvs || [];
     }
@@ -359,11 +398,10 @@
   }
 
   async function loadJobs() {
-    if (!DEMO_MODE) {
+    if (!DEMO_MODE && !GUEST_MODE) {
       const res = await api("/api/jobs");
       JOBS = res.jobs || [];
       HIDE_RULES = res.hide_rules || [];
-      refreshHealthBadge(false).catch(() => {});
     }
     populateFilterDropdowns();
     renderAll();
@@ -610,18 +648,19 @@
         const sal = getSalaryBenchmark(j.domain, j.level);
         const salShort = sal.primary.replace(/\s*\(GotFriends 2027\)/i, "").replace(/ \/ חודש/g, "");
         const scoreCls = m.score >= 80 ? "hi" : (m.score >= 60 ? "mid" : "");
-        const scoreBadgeHtml = CV_DISABLED
+        const hideMatchScore = CV_DISABLED || (GUEST_MODE && !DEMO_MODE);
+        const scoreBadgeHtml = hideMatchScore
           ? `<span class="simple-score-pill">${esc(T("cv_mode_off_badge"))}</span>`
           : `<span class="simple-score-pill ${scoreCls}">✨ <bdi dir="ltr">${m.score}%</bdi> ${esc(T("match_label"))}</span>`;
         return `
           <article class="job-card simple-card ${j.applied ? "applied" : ""}" data-job-idx="${idx}" onclick="openApply('${esc(j.id)}')">
             <div class="simple-card-cover">
-              <img src="${vis.img}" alt="${esc(vis.label)}" loading="lazy" />
+              <img src="${vis.img}" alt="${esc(D(j.domain) || vis.label)}" loading="lazy" />
               <div class="simple-cover-scrim">
                 ${scoreBadgeHtml}
                 <button type="button" class="simple-star-btn ${j.starred ? "starred" : ""}" title="${isEn() ? "Favorite" : "שמור למועדפים"}" aria-label="${isEn() ? "Favorite" : "סמן כמועדף"}" onclick="event.stopPropagation();quickPatchJob('${esc(j.id)}',{starred:${!j.starred}})">${j.starred ? "★" : "☆"}</button>
               </div>
-              <span class="simple-cover-cat">${v97.isGlobal ? "🌍 " : ""}${esc(j.domain || vis.label)}${v97.isFresh ? " • 🔥 <24h" : ""}</span>
+              <span class="simple-cover-cat">${v97.isGlobal ? "🌍 " : ""}${esc(D(j.domain) || vis.label)}${v97.isFresh ? " • 🔥 <24h" : ""}</span>
             </div>
             <div class="simple-card-body">
               <div class="simple-card-head">
@@ -821,6 +860,10 @@
   };
 
   window.quickPatchJob = async (id, patch, silent = false) => {
+    if (GUEST_MODE && !DEMO_MODE) {
+      window.openAuthModal("login", T("auth_prompt_save"));
+      return;
+    }
     const j = JOBS.find((x) => x.id === id);
     if (!j) return;
     const now = new Date().toISOString();
@@ -839,12 +882,16 @@
     } else {
       Object.assign(j, payload);
     }
-    if (!silent) toast("✅ סטטוס המשרה עודכן ב-CRM");
+    if (!silent) toast(isEn() ? "✅ Saved to your tracker" : "✅ נשמר במעקב שלך");
     renderAll();
   };
 
   // Hide with Reason Modal + Undo Toast
   window.openHideModal = (jobId) => {
+    if (GUEST_MODE && !DEMO_MODE) {
+      window.openAuthModal("login", T("auth_prompt_save"));
+      return;
+    }
     const j = JOBS.find((x) => x.id === jobId);
     if (!j) return;
     LAST_MODAL_TRIGGER = document.activeElement;
@@ -1098,15 +1145,19 @@
     };
 
     const renderModalCv = () => {
+      if (GUEST_MODE && !DEMO_MODE) {
+        document.getElementById("mCvBox").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>${esc(T("cv_empty_guest"))}</span><button type="button" class="btn sm" onclick="closeModal('applyModal');openAuthModal('register',T('auth_prompt_cvs'))">${esc(T("btn_open_auth"))}</button></div>`;
+        return;
+      }
       document.getElementById("mCvBox").innerHTML = CVS.length
         ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
              <div style="flex:1">
                <div style="font-size:12px;color:var(--muted);margin-bottom:4px">${m.isDefaultFallback ? "★ נבחר אוטומטית (ברירת מחדל)" : `🏆 מומלץ מתוך ${CVS.length} קבצים (${m.cvConfidence}% התאמה)`}</div>
-               <select id="mCvSelect" aria-label="בחירת קובץ קורות חיים">${CVS.map((c) => `<option value="${esc(c.id)}" ${selectedCv && c.id === selectedCv.id ? "selected" : ""}>${Number(c.is_default) === 1 ? "★ " : ""}${esc(c.filename)} (${esc(c.track_label)})</option>`).join("")}</select>
+               <select id="mCvSelect" aria-label="בחירת קובץ קורות חיים">${CVS.map((c) => `<option value="${esc(c.id)}" ${selectedCv && c.id === selectedCv.id ? "selected" : ""}>${Number(c.is_default) === 1 ? "★ " : ""}${esc(c.filename)} (${esc(D(c.track_id || c.track_label))})</option>`).join("")}</select>
              </div>
              <button class="btn sm" id="mDlCvBtn">⬇️ הורד PDF</button>
            </div>`
-        : `<div>עדיין לא העלית קורות חיים בכספת האישית שלך.</div>`;
+        : `<div>${isEn() ? "No CVs uploaded yet — you can apply directly or add a CV in the My CVs tab." : "עדיין לא העלית קורות חיים — אפשר לגשת ישירות למשרה או להוסיף קו\"ח בלשונית קורות חיים."}</div>`;
       const sel = document.getElementById("mCvSelect");
       if (sel) sel.onchange = () => { selectedCv = CVS.find((c) => c.id === sel.value); renderOutreachPanel(); };
       const dl = document.getElementById("mDlCvBtn");
@@ -1230,49 +1281,57 @@
     }
   });
 
-  document.getElementById("kbdHelpBtn").onclick = () => {
+  const kbdBtnEl = document.getElementById("kbdHelpBtn");
+  if (kbdBtnEl) kbdBtnEl.onclick = () => {
     LAST_MODAL_TRIGGER = document.activeElement;
     const km = document.getElementById("kbdModal");
-    km.classList.add("open");
-    km.querySelector("button")?.focus();
+    if (km) { km.classList.add("open"); km.querySelector("button")?.focus(); }
   };
 
-  // CV Vault Rendering & Search/Filter (Max 30)
+  // CV Vault Rendering & Search/Filter (Max 30) — Clear Hebrew Role Titles
   function renderCvs() {
     const el = document.getElementById("cvList");
+    if (!el) return;
+    if (GUEST_MODE && !DEMO_MODE) {
+      el.innerHTML = `<div style="color:var(--muted);font-size:13.5px">${esc(T("cv_empty_guest"))}</div>`;
+      return;
+    }
     const q = (document.getElementById("cvSearch")?.value || "").trim().toLowerCase();
     const tf = document.getElementById("cvTrackFilter")?.value || "";
 
     const list = CVS.filter((cv) => {
       if (tf && cv.track_label !== tf) return false;
-      if (q && !`${cv.filename} ${cv.track_label} ${cv.keywords}`.toLowerCase().includes(q)) return false;
+      if (q && !`${cv.filename} ${cv.track_label} ${D(cv.track_id || cv.track_label)} ${cv.keywords}`.toLowerCase().includes(q)) return false;
       return true;
     });
 
     if (!list.length) {
-      el.innerHTML = `<div style="color:var(--muted);font-size:13px">${CVS.length ? "לא נמצאו קבצי קו\"ח לפי החיפוש הנוכחי." : "עדיין לא העלית קורות חיים. גרור עד 30 קבצי PDF למעלה."}</div>`;
+      el.innerHTML = `<div style="color:var(--muted);font-size:13.5px">${CVS.length ? (isEn() ? "No CVs match your search." : "לא נמצאו קבצי קו\"ח לפי החיפוש.") : (isEn() ? "No CVs yet. Upload from your computer or import from Google Drive above." : "עדיין לא העלית קורות חיים. אפשר להעלות מהמחשב או לייבא מ-Google Drive למעלה.")}</div>`;
       return;
     }
     el.innerHTML = list.map((cv) => {
       const isDef = Number(cv.is_default) === 1;
+      const statusBadge = cv.analysis_status === "DONE"
+        ? `<span class="tag kw">${esc(T("cv_status_done"))}</span>`
+        : (cv.analysis_status === "PENDING" ? `<span class="tag hot">${esc(T("cv_status_pending"))}</span>` : `<span class="tag">${esc(T("cv_status_local"))}</span>`);
       return `
         <div class="cv-item ${isDef ? "is-def" : ""}">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
             <div style="font-weight:700;font-size:13.5px;word-break:break-word">📄 <bdi dir="ltr">${esc(cv.filename)}</bdi></div>
-            ${isDef ? `<span class="tag cvdef">★ ברירת מחדל</span>` : `<button class="btn sec sm" onclick="setDefaultCv('${esc(cv.id)}')">☆ קבע ברירת מחדל</button>`}
+            ${isDef ? `<span class="tag cvdef">★ ${isEn() ? "Default" : "ברירת מחדל"}</span>` : `<button class="btn sec sm" onclick="setDefaultCv('${esc(cv.id)}')">☆ ${isEn() ? "Set Default" : "קבע כראשי"}</button>`}
           </div>
-          <div style="font-size:11px;color:var(--muted);display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+          <div style="font-size:11.5px;color:var(--muted);display:flex;gap:5px;flex-wrap:wrap;align-items:center">
             <span><bdi dir="ltr">${Math.round((cv.size_bytes || 0) / 1024)} KB</bdi> • ${esc((cv.uploaded_at || "").slice(0, 10))}</span>
-            ${cv.analysis_status === "DONE" ? `<span class="tag kw">✅ נותח ע"י Gemini</span>` : (cv.analysis_status === "PENDING" ? `<span class="tag hot">⏳ ממתין לניתוח (:10)</span>` : `<span class="tag">💾 מקומי</span>`)}
+            ${statusBadge}
             ${cv.drive_file_id ? `<span class="tag src">☁️ Google Drive</span>` : ""}
           </div>
-          <select aria-label="תחום קורות החיים" onchange="updateCvTrack('${esc(cv.id)}', this.value)">
-            ${TRACKS.map((t) => `<option value="${esc(t.id)}" ${t.id === cv.track_id ? "selected" : ""}>${esc(t.label)}</option>`).join("")}
+          <label class="cv-role-lbl">${esc(T("cv_role_label"))}</label>
+          <select aria-label="${esc(T("cv_role_label"))}" onchange="updateCvTrack('${esc(cv.id)}', this.value)">
+            ${TRACKS.map((t) => `<option value="${esc(t.id)}" ${t.id === cv.track_id ? "selected" : ""}>${esc(D(t.id))}</option>`).join("")}
           </select>
-          ${cv.anti_keywords ? `<div style="font-size:11px;color:var(--red-text)">🚫 Anti-Keywords: <bdi dir="ltr">${esc(cv.anti_keywords)}</bdi></div>` : ""}
           <div style="display:flex;gap:6px">
-            <button class="btn sec sm" style="flex:1" onclick="downloadCv('${esc(cv.id)}','${esc(cv.filename)}')">⬇️ הורד PDF</button>
-            <button class="btn red sm" aria-label="מחק קובץ קורות חיים" onclick="deleteCv('${esc(cv.id)}')">🗑️</button>
+            <button class="btn sec sm" style="flex:1" onclick="downloadCv('${esc(cv.id)}','${esc(cv.filename)}')">⬇️ ${isEn() ? "Download PDF" : "הורד PDF"}</button>
+            <button class="btn red sm" aria-label="${isEn() ? "Delete CV" : "מחק קובץ קורות חיים"}" onclick="deleteCv('${esc(cv.id)}')">🗑️</button>
           </div>
         </div>`;
     }).join("");
@@ -1375,14 +1434,20 @@
     renderAll();
   }
 
-  // Tabs & Filters (with aria-selected sync)
+  // Tabs & Filters (with Guest Mode guard on personal tabs)
   document.querySelectorAll(".tab").forEach((btn) => {
     btn.onclick = () => {
+      const target = btn.dataset.tab;
+      if (GUEST_MODE && !DEMO_MODE && target !== "jobs") {
+        const msgKey = target === "cvs" ? "auth_prompt_cvs" : (target === "profile" ? "auth_prompt_profile" : "auth_prompt_save");
+        window.openAuthModal("login", T(msgKey));
+        return;
+      }
       document.querySelectorAll(".tab").forEach((b) => { b.classList.remove("active"); b.setAttribute("aria-selected", "false"); });
       document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
       btn.classList.add("active");
       btn.setAttribute("aria-selected", "true");
-      document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      document.getElementById("tab-" + target)?.classList.add("active");
     };
   });
 
@@ -1470,47 +1535,26 @@
     toast("⚡ פקודת סנכרון נשלחה לתוסף הכרום");
   };
 
-  document.getElementById("syncNowBtn").onclick = async () => {
-    const b = document.getElementById("syncNowBtn");
-    b.textContent = "⏳ מסנכרן...";
+  const syncNowBtnEl = document.getElementById("syncNowBtn");
+  if (syncNowBtnEl) syncNowBtnEl.onclick = async () => {
+    syncNowBtnEl.textContent = "⏳...";
     try {
       const r = await api("/api/sync/gemini", { method: "POST", body: "{}" });
-      toast(`🔄 סנכרון הושלם: +${r.inserted} חדשות, ${r.merged} אוחדו`);
+      toast(`🔄 +${r.inserted} / ${r.merged}`);
       await loadJobs();
-    } catch (e) { toast("שגיאת סנכרון: " + e.message, "err"); }
-    b.textContent = "🔄 סנכרן מ-Gemini";
+    } catch (e) { toast(e.message, "err"); }
+    syncNowBtnEl.textContent = "🔄";
   };
 
   document.getElementById("logoutBtn").onclick = async () => {
     if (!DEMO_MODE) await api("/api/auth/logout", { method: "POST", body: "{}" }).catch(() => {});
+    TOKEN = "";
     localStorage.removeItem("jr_token");
-    location.reload();
+    await initGuestMode();
+    toast(isEn() ? "Signed out. Viewing as Guest." : "התנתקת בהצלחה. עברת לצפייה כאורח.");
   };
 
-  async function doAuth(endpoint) {
-    API_BASE = DEFAULT_API_BASE;
-    try { localStorage.setItem("jr_api_base", DEFAULT_API_BASE); } catch {}
-    try {
-      const res = await api(endpoint, {
-        method: "POST",
-        body: JSON.stringify({
-          name: document.getElementById("authName").value.trim(),
-          email: document.getElementById("authEmail").value.trim(),
-          password: document.getElementById("authPass").value,
-          invite_code: (document.getElementById("authInvite")?.value || "").trim(),
-        }),
-      });
-      TOKEN = res.token;
-      localStorage.setItem("jr_token", TOKEN);
-      await initApp();
-    } catch (e) { document.getElementById("authMsg").textContent = e.message; }
-  }
-
-  document.getElementById("loginBtn").onclick = () => doAuth("/api/auth/login");
-  document.getElementById("registerBtn").onclick = () => doAuth("/api/auth/register");
-  document.getElementById("demoModeBtn").onclick = () => initDemoMode();
-
-  // v9.9 Tabbed Auth Switcher (Login vs Register)
+  // v10.0 Clean Auth Modal & Hardened Form Handler
   let AUTH_TAB = "login";
   function setAuthTab(mode) {
     AUTH_TAB = mode === "register" ? "register" : "login";
@@ -1520,12 +1564,14 @@
     const nameWrap = document.getElementById("authNameWrap");
     const loginBtn = document.getElementById("loginBtn");
     const regBtn = document.getElementById("registerBtn");
+    const passInp = document.getElementById("authPass");
     const sub = document.getElementById("authSubtitle");
     if (tL) { tL.classList.toggle("active", !isReg); tL.setAttribute("aria-selected", String(!isReg)); }
     if (tR) { tR.classList.toggle("active", isReg); tR.setAttribute("aria-selected", String(isReg)); }
-    if (nameWrap) nameWrap.style.display = isReg ? "block" : "none";
+    if (nameWrap) nameWrap.style.display = isReg ? "flex" : "none";
     if (loginBtn) loginBtn.style.display = isReg ? "none" : "inline-flex";
     if (regBtn) regBtn.style.display = isReg ? "inline-flex" : "none";
+    if (passInp) passInp.setAttribute("autocomplete", isReg ? "new-password" : "current-password");
     if (sub) {
       sub.setAttribute("data-i18n", isReg ? "auth_sub_register" : "auth_sub_login");
       sub.textContent = T(isReg ? "auth_sub_register" : "auth_sub_login");
@@ -1533,10 +1579,79 @@
     const msg = document.getElementById("authMsg");
     if (msg) msg.textContent = "";
   }
+
+  window.openAuthModal = (tab = "login", promptMsg = "") => {
+    setAuthTab(tab);
+    const pb = document.getElementById("authPromptBanner");
+    if (pb) {
+      if (promptMsg) { pb.textContent = promptMsg; pb.style.display = "block"; }
+      else { pb.style.display = "none"; }
+    }
+    const m = document.getElementById("authModal");
+    if (m) {
+      m.classList.add("open");
+      setTimeout(() => document.getElementById(tab === "register" ? "authName" : "authEmail")?.focus(), 40);
+    }
+  };
+
+  async function doAuth(endpoint) {
+    API_BASE = DEFAULT_API_BASE;
+    try { localStorage.setItem("jr_api_base", DEFAULT_API_BASE); } catch {}
+    const msg = document.getElementById("authMsg");
+    const email = (document.getElementById("authEmail")?.value || "").trim();
+    const password = document.getElementById("authPass")?.value || "";
+    const name = (document.getElementById("authName")?.value || "").trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (msg) msg.textContent = isEn() ? "Please enter a valid email address." : "אנא הזן כתובת אימייל תקינה.";
+      return;
+    }
+    if (password.length < 8 || password.length > 128) {
+      if (msg) msg.textContent = isEn() ? "Password must be 8–128 characters." : "הסיסמה חייבת להיות באורך 8 עד 128 תווים.";
+      return;
+    }
+    if (msg) msg.textContent = "";
+    const activeBtn = document.getElementById(endpoint.includes("register") ? "registerBtn" : "loginBtn");
+    if (activeBtn) activeBtn.disabled = true;
+    try {
+      const res = await api(endpoint, {
+        method: "POST",
+        body: JSON.stringify({
+          name,
+          email,
+          password,
+          invite_code: (document.getElementById("authInvite")?.value || "").trim(),
+        }),
+      });
+      TOKEN = res.token;
+      localStorage.setItem("jr_token", TOKEN);
+      closeModal("authModal");
+      await initApp();
+      toast(endpoint.includes("register")
+        ? (isEn() ? "✅ Account created! Welcome email sent." : "✅ החשבון נוצר בהצלחה! נשלח מייל אישור.")
+        : (isEn() ? "✅ Welcome back!" : "✅ התחברת בהצלחה!"));
+    } catch (e) {
+      if (msg) msg.textContent = e.message;
+    } finally {
+      if (activeBtn) activeBtn.disabled = false;
+    }
+  }
+
+  document.getElementById("authForm")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    doAuth(AUTH_TAB === "register" ? "/api/auth/register" : "/api/auth/login");
+  });
   document.getElementById("authTabLogin")?.addEventListener("click", () => setAuthTab("login"));
   document.getElementById("authTabRegister")?.addEventListener("click", () => setAuthTab("register"));
-  document.getElementById("authPass")?.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") doAuth(AUTH_TAB === "register" ? "/api/auth/register" : "/api/auth/login");
+  document.getElementById("openAuthBtn")?.addEventListener("click", () => window.openAuthModal("login"));
+  document.getElementById("guestAuthCta")?.addEventListener("click", () => window.openAuthModal("register"));
+  document.getElementById("demoModeBtn")?.addEventListener("click", () => initDemoMode());
+  document.getElementById("togglePassVisBtn")?.addEventListener("click", () => {
+    const p = document.getElementById("authPass");
+    const btn = document.getElementById("togglePassVisBtn");
+    if (!p) return;
+    const show = p.type === "password";
+    p.type = show ? "text" : "password";
+    if (btn) btn.textContent = show ? "🙈" : "👁️";
   });
 
   // v9.9 Optional CV Mode Toggle + Skip Button
@@ -1579,7 +1694,7 @@
     if (btn) btn.disabled = true;
     if (st) st.textContent = T("drive_importing");
     try {
-      const tGuess = window.JobRadarEngine.guessTrackFromFilename(customName || "Drive_CV.pdf");
+      const tGuess = detectTrackFromFilename(customName || "Drive_CV.pdf");
       if (DEMO_MODE) {
         const fakeName = customName || "GoogleDrive_CV_Demo.pdf";
         CVS.unshift({
@@ -1625,142 +1740,23 @@
     }
   });
 
-  // v9.9 Live System Telemetry, Sources & API Warnings Panel
-  function updateSyncBadgeFromHealth(h) {
-    const sb = document.getElementById("syncBadge");
-    if (!sb || !h) return;
-    const warns = (h.warnings || []).filter((w) => w.level === "error" || w.level === "warn");
-    const errs = warns.filter((w) => w.level === "error");
-    if (errs.length) {
-      sb.textContent = isEn() ? `🔴 API Alert (${errs.length})` : `🔴 אזהרת API (${errs.length})`;
-      sb.className = "pill pill-btn bad";
-    } else if (warns.length) {
-      sb.textContent = isEn() ? `🟡 API Notice (${warns.length}) • ${h.total_jobs || 0} jobs` : `🟡 התראה (${warns.length}) • ${h.total_jobs || 0} משרות`;
-      sb.className = "pill pill-btn warn";
-    } else {
-      sb.textContent = isEn() ? `🟢 API Healthy • ${h.total_jobs || 0} jobs` : `🟢 שרת תקין • ${h.total_jobs || 0} משרות`;
-      sb.className = "pill pill-btn ok";
-    }
-  }
-
-  function renderHealthModal(h) {
-    const body = document.getElementById("healthModalBody");
-    if (!body || !h) return;
-    const en = isEn();
-    const warns = h.warnings || [];
-    const sheetProbe = h.probes?.sheet;
-    const bridgeProbe = h.probes?.drive_bridge;
-    const apiCard = `
-      <div class="health-card ok">
-        <span class="health-card-lbl">Worker API</span>
-        <span class="health-card-val">🟢 ${esc(h.version || "9.9.0")}</span>
-        <span class="health-card-meta">D1: ${h.d1_latency_ms ?? "?"}ms • Cron: ${esc(h.cron_schedule || "*/15 * * * *")}</span>
-      </div>`;
-    const sheetOk = sheetProbe ? sheetProbe.ok : h.sheet_feed_configured;
-    const sheetCard = `
-      <div class="health-card ${sheetOk ? "ok" : "bad"}">
-        <span class="health-card-lbl">${en ? "Live Jobs Sheet" : "גיליון משרות חי"}</span>
-        <span class="health-card-val">${sheetOk ? "🟢 OK" : "🔴 Error"} (${h.total_jobs || 0})</span>
-        <span class="health-card-meta">${sheetProbe ? `HTTP ${sheetProbe.status || "?"} • ${sheetProbe.latency_ms}ms • ${sheetProbe.rows ?? 0} rows` : (en ? "Configured" : "מוגדר")}</span>
-      </div>`;
-    const bridgeOk = bridgeProbe ? bridgeProbe.ok : h.drive_bridge_configured;
-    const bridgeCard = `
-      <div class="health-card ${bridgeOk ? "ok" : "bad"}">
-        <span class="health-card-lbl">Drive Bridge & Mail</span>
-        <span class="health-card-val">${bridgeOk ? "🟢 Connected" : "🔴 Error"}</span>
-        <span class="health-card-meta">${bridgeProbe ? `${esc(bridgeProbe.service || bridgeProbe.error || "")} • ${bridgeProbe.latency_ms}ms` : (en ? "Configured" : "מוגדר")}</span>
-      </div>`;
-    const obsCard = `
-      <div class="health-card ok">
-        <span class="health-card-lbl">Observability & Logs</span>
-        <span class="health-card-val">${h.observability_enabled ? "🟢 Enabled" : "🟡 Standard"}</span>
-        <span class="health-card-meta">${en ? "Cloudflare Worker Logs" : "לוגי שרת Cloudflare"}</span>
-      </div>`;
-
-    const warnsHtml = warns.length
-      ? warns.map((w) => `<div class="health-warn-item ${esc(w.level || "info")}"><b>[${esc((w.level || "info").toUpperCase())}]</b> ${esc(en ? (w.message_en || w.message_he) : (w.message_he || w.message_en))}</div>`).join("")
-      : `<div class="health-warn-item">${esc(T("health_no_warnings"))}</div>`;
-
-    const srcHtml = (h.source_breakdown || []).length
-      ? `<div class="tags">${h.source_breakdown.map((s) => `<span class="tag src"><bdi dir="ltr">${esc(s.source)}</bdi>: <b>${s.count}</b></span>`).join("")}</div>`
-      : `<div style="font-size:12.5px;color:var(--muted)">${en ? "No sources yet." : "אין מקורות עדיין."}</div>`;
-
-    const runsRows = (h.sync_runs || []).slice(0, 8).map((r) => `
-      <tr>
-        <td>${esc(r.source)}</td>
-        <td><span class="tag ${r.status === "ok" ? "kw" : "gap"}">${esc(r.status)}</span></td>
-        <td class="mono">${r.fetched || 0} / +${r.inserted || 0} / ~${r.merged || 0}</td>
-        <td class="mono">${esc((r.ran_at || "").replace("T", " ").slice(0, 19))}Z</td>
-        <td style="color:var(--red-text)">${esc(r.error || "—")}</td>
-      </tr>`).join("");
-
-    body.innerHTML = `
-      <div class="health-grid">${apiCard}${sheetCard}${bridgeCard}${obsCard}</div>
-      <div class="health-section">
-        <h4>${esc(T("health_warnings_title"))}</h4>
-        ${warnsHtml}
-      </div>
-      <div class="health-section">
-        <h4>${esc(T("health_sources_title"))}</h4>
-        ${srcHtml}
-      </div>
-      <div class="health-section">
-        <h4>${esc(T("health_syncs_title"))}</h4>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead><tr><th>${en ? "Source" : "מקור"}</th><th>${en ? "Status" : "סטטוס"}</th><th>${en ? "Fetched/+New/Merged" : "נמשכו / חדשות / אוחדו"}</th><th>UTC</th><th>${en ? "Error" : "שגיאה"}</th></tr></thead>
-            <tbody>${runsRows || `<tr><td colspan="5">${en ? "No runs recorded" : "אין ריצות עדיין"}</td></tr>`}</tbody>
-          </table>
-        </div>
-      </div>
-      <div style="font-size:11.5px;color:var(--muted)">${esc(T("health_obs_note"))}</div>`;
-  }
-
-  async function refreshHealthBadge(deep = false) {
-    try {
-      const r = await fetch(`${DEFAULT_API_BASE}/api/health${deep ? "?deep=1" : ""}`);
-      const data = await r.json();
-      LAST_HEALTH_DATA = data;
-      updateSyncBadgeFromHealth(data);
-      return data;
-    } catch (e) {
-      const sb = document.getElementById("syncBadge");
-      if (sb) {
-        sb.textContent = isEn() ? "🔴 API Unreachable" : "🔴 השרת אינו זמין";
-        sb.className = "pill pill-btn bad";
-      }
-      throw e;
-    }
-  }
-
-  window.openHealthModal = async (deep = true) => {
-    const modal = document.getElementById("healthModal");
-    const body = document.getElementById("healthModalBody");
-    if (modal) modal.classList.add("open");
-    if (body) body.innerHTML = `<div class="health-section">${esc(T("health_loading"))}</div>`;
-    try {
-      const data = await refreshHealthBadge(deep);
-      renderHealthModal(data);
-    } catch (e) {
-      if (body) body.innerHTML = `<div class="health-warn-item error"><b>[ERROR]</b> ${esc(e.message || "Network error")}</div>`;
-    }
-  };
-
   window.onJobRadarLangChange = () => {
     setAuthTab(AUTH_TAB);
-    if (LAST_HEALTH_DATA) {
-      updateSyncBadgeFromHealth(LAST_HEALTH_DATA);
-      const hm = document.getElementById("healthModal");
-      if (hm && hm.classList.contains("open")) renderHealthModal(LAST_HEALTH_DATA);
-    }
-    if (USER) renderAll();
+    populateFilterDropdowns();
+    renderAll();
   };
-
-  refreshHealthBadge(false).catch(() => {});
 
   const apiInp = document.getElementById("apiBaseInput");
   if (apiInp) apiInp.value = DEFAULT_API_BASE;
-  if (API_BASE && TOKEN) initApp().catch(() => { localStorage.removeItem("jr_token"); });
+  if (TOKEN) {
+    initApp().catch(() => {
+      TOKEN = "";
+      localStorage.removeItem("jr_token");
+      initGuestMode();
+    });
+  } else {
+    initGuestMode();
+  }
 
   // v9.3 MisroTech-Inspired Post-Apply Return Prompt (tracks outbound ATS clicks & prompts on tab return)
   function trackOutboundApply(job, cv) {
