@@ -64,6 +64,53 @@
   const D = (v) => (window.JobRadarI18n?.domainLabel ? window.JobRadarI18n.domainLabel(v) : v);
   const isEn = () => (window.JobRadarI18n ? window.JobRadarI18n.getLang() === "en" : false);
 
+  function splitBullets(str) {
+    return String(str || "")
+      .split(/\s*\|\s*|\r?\n+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 2);
+  }
+
+  function trimPreview(s, maxLen = 78) {
+    const t = String(s || "").trim();
+    if (t.length <= maxLen) return t;
+    const cut = t.slice(0, maxLen - 1);
+    const sp = cut.lastIndexOf(" ");
+    return (sp > maxLen * 0.55 ? cut.slice(0, sp) : cut).trim() + "…";
+  }
+
+  function setProfileSubTab(subtab) {
+    const target = ["crm", "cvs", "profile", "analytics", "ai"].includes(subtab) ? subtab : "crm";
+    document.querySelectorAll(".ptab").forEach((b) => {
+      const act = b.dataset.ptab === target;
+      b.classList.toggle("active", act);
+      b.setAttribute("aria-selected", String(act));
+    });
+    document.querySelectorAll(".profile-panel").forEach((p) => {
+      p.classList.toggle("active", p.id === "tab-" + target);
+    });
+  }
+
+  window.openJobsView = () => {
+    document.getElementById("view-jobs")?.classList.add("active");
+    document.getElementById("view-profile")?.classList.remove("active");
+    document.getElementById("profileBtn")?.classList.remove("active");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  window.openProfileView = (subtab = "crm") => {
+    if (GUEST_MODE && !DEMO_MODE) {
+      const msgKey = subtab === "cvs" ? "auth_prompt_cvs" : (subtab === "profile" ? "auth_prompt_profile" : "auth_prompt_save");
+      window.openAuthModal("login", T(msgKey));
+      return;
+    }
+    document.getElementById("view-jobs")?.classList.remove("active");
+    document.getElementById("view-profile")?.classList.add("active");
+    document.getElementById("profileBtn")?.classList.add("active");
+    setProfileSubTab(subtab);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   function getCategoryVisual(domain, job) {
     if (job && (job.is_global_il || /samsung|via|taboola|microsoft|google|nvidia|amazon|meta|palo alto|crowdstrike|hibob|at-bay|wiz|monday|wix|check point/i.test(String(job.company || "")))) {
       return { img: "assets/cat_global.jpg", label: "חברה גלובלית בישראל", group: "global_il" };
@@ -162,11 +209,11 @@
       btn.classList.toggle("active", isAct);
       btn.setAttribute("aria-pressed", String(isAct));
     });
-    // If user is on an advanced-only tab and switches to simple, return cleanly to Jobs
+    // If user is on an advanced-only profile subtab and switches to simple, return cleanly to CRM
     if (UI_MODE === "simple") {
-      const activeTab = document.querySelector(".tab.active");
-      if (activeTab && activeTab.classList.contains("adv-only")) {
-        document.querySelector('.tab[data-tab="jobs"]')?.click();
+      const activePtab = document.querySelector(".ptab.active");
+      if (activePtab && activePtab.classList.contains("adv-only")) {
+        setProfileSubTab("crm");
       }
     }
     if (typeof renderJobs === "function" && JOBS.length) renderJobs();
@@ -275,14 +322,18 @@
     const isGuest = GUEST_MODE && !DEMO_MODE;
     const gb = document.getElementById("guestBanner");
     const openAuth = document.getElementById("openAuthBtn");
-    const userBadge = document.getElementById("userBadge");
+    const profileBtn = document.getElementById("profileBtn");
     const logoutBtn = document.getElementById("logoutBtn");
     const topWrap = document.getElementById("heroTopWrap");
     if (gb) gb.style.display = isGuest ? "flex" : "none";
     if (openAuth) openAuth.style.display = isGuest ? "inline-flex" : "none";
-    if (userBadge) userBadge.style.display = isGuest ? "none" : "inline-flex";
+    if (profileBtn) profileBtn.style.display = isGuest ? "none" : "inline-flex";
     if (logoutBtn) logoutBtn.style.display = isGuest ? "none" : "inline-flex";
     if (topWrap) topWrap.style.display = (isGuest || CV_DISABLED) ? "none" : "flex";
+    if (isGuest) {
+      document.getElementById("view-jobs")?.classList.add("active");
+      document.getElementById("view-profile")?.classList.remove("active");
+    }
   }
 
   async function initGuestMode() {
@@ -313,8 +364,8 @@
     JOBS = window.smartDeduplicateJobs ? window.smartDeduplicateJobs(JSON.parse(JSON.stringify(d.DEMO_JOBS))) : JSON.parse(JSON.stringify(d.DEMO_JOBS));
     HIDE_RULES = [];
     showAppChrome();
-    const ub = document.getElementById("userBadge");
-    if (ub) ub.textContent = "🧪 " + USER.name;
+    const pl = document.getElementById("profileBtnLabel");
+    if (pl) pl.textContent = USER.name;
     fillProfileForm(USER.profile);
     updateAiStatusBadge();
     populateFilterDropdowns();
@@ -328,8 +379,8 @@
     showAppChrome();
     const me = await api("/api/auth/me");
     USER = me.user;
-    const ub = document.getElementById("userBadge");
-    if (ub) ub.textContent = "👤 " + USER.name;
+    const pl = document.getElementById("profileBtnLabel");
+    if (pl) pl.textContent = USER.name;
     fillProfileForm(USER.profile || {});
     updateAiStatusBadge();
     await Promise.all([loadCvs(), loadJobs()]);
@@ -534,11 +585,15 @@
     if (fdEl) { const _d = new Date(); fdEl.textContent = `עודכן לאחרונה: ${String(_d.getDate()).padStart(2,"0")}/${String(_d.getMonth()+1).padStart(2,"0")}/${_d.getFullYear()}`; }
     if (dsEl) { const _ss = new Set(); JOBS.forEach(j => (j.sources || []).forEach(s => _ss.add(s))); dsEl.textContent = `${_ss.size} מקורות פעילים • ${activeCount} משרות ייחודיות (אחרי ניקוי כפילויות 3-שכבתי)`; }
 
-    document.getElementById("jobsCountTab").textContent = activeCount;
-    document.getElementById("crmCountTab").textContent = analytics.funnel.saved + analytics.funnel.applied;
+    const jobsTabEl = document.getElementById("jobsCountTab");
+    if (jobsTabEl) jobsTabEl.textContent = activeCount;
+    const crmTabEl = document.getElementById("crmCountTab");
+    if (crmTabEl) crmTabEl.textContent = analytics.funnel.saved + analytics.funnel.applied;
     const overdueDot = document.getElementById("crmOverdueDot");
-    overdueDot.textContent = analytics.overdueFollowUps.length;
-    overdueDot.classList.toggle("show", analytics.overdueFollowUps.length > 0);
+    if (overdueDot) {
+      overdueDot.textContent = analytics.overdueFollowUps.length;
+      overdueDot.classList.toggle("show", analytics.overdueFollowUps.length > 0);
+    }
 
     document.getElementById("stTotal").textContent = activeCount;
     document.getElementById("stTopMatch").textContent = scored.filter((j) => !j.hidden && j._m.score >= 80).length;
@@ -559,7 +614,7 @@
       if (j._m.score < minScore) return false;
       if (q) {
         const searchHay = searchFullText
-          ? `${j.title} ${j.company} ${j.location} ${j.domain} ${j.required_skills || ""} ${j.nice_to_have_skills || ""} ${j.summary_he || ""}`
+          ? `${j.title} ${j.company} ${j.location} ${j.domain} ${j.required_skills || ""} ${j.nice_to_have_skills || ""} ${j.summary_he || ""} ${j.role_overview || ""} ${j.requirements_must || ""} ${j.requirements_nice || ""}`
           : `${j.title} ${j.company} ${j.location} ${j.domain} ${j.required_skills || ""} ${j.nice_to_have_skills || ""}`;
         if (!searchHay.toLowerCase().includes(q)) return false;
       }
@@ -645,13 +700,22 @@
         const v97 = buildV97IntelBadges(j, activeCv);
         const dKm = computeDistanceKm(radiusCity, j.location);
         const sc = detectJobScope(j);
-        const sal = getSalaryBenchmark(j.domain, j.level);
-        const salShort = sal.primary.replace(/\s*\(GotFriends 2027\)/i, "").replace(/ \/ חודש/g, "");
         const scoreCls = m.score >= 80 ? "hi" : (m.score >= 60 ? "mid" : "");
         const hideMatchScore = CV_DISABLED || (GUEST_MODE && !DEMO_MODE);
         const scoreBadgeHtml = hideMatchScore
           ? `<span class="simple-score-pill">${esc(T("cv_mode_off_badge"))}</span>`
           : `<span class="simple-score-pill ${scoreCls}">✨ <bdi dir="ltr">${m.score}%</bdi> ${esc(T("match_label"))}</span>`;
+        const overviewBullets = splitBullets(j.role_overview);
+        const shortDesc = overviewBullets[0] || j.summary_he || "";
+        const mustBullets = splitBullets(j.requirements_must).slice(0, 3);
+        const fallbackSkillChips = !mustBullets.length
+          ? String(j.required_skills || "").split(/[,;|]+/).map((s) => s.trim()).filter(Boolean).slice(0, 4)
+          : [];
+        const reqsPreviewHtml = mustBullets.length
+          ? `<div class="card-reqs-preview"><div class="card-reqs-title">✅ ${esc(T("card_must_label"))}</div><ul class="card-reqs-list">${mustBullets.map((r) => `<li><bdi dir="auto">${esc(trimPreview(r, 82))}</bdi></li>`).join("")}</ul></div>`
+          : (fallbackSkillChips.length
+            ? `<div class="card-reqs-preview"><div class="card-reqs-title">✅ ${esc(T("card_must_label"))}</div><div class="tags">${fallbackSkillChips.map((sk) => `<span class="tag kw"><bdi dir="ltr">${esc(sk)}</bdi></span>`).join("")}</div></div>`
+            : "");
         return `
           <article class="job-card simple-card ${j.applied ? "applied" : ""}" data-job-idx="${idx}" onclick="openApply('${esc(j.id)}')">
             <div class="simple-card-cover">
@@ -667,19 +731,18 @@
                 <h3><bdi dir="auto">${esc(j.title)}</bdi></h3>
                 <div class="simple-card-comp"><bdi dir="auto">${esc(j.company)}</bdi> • ${esc(j.location || (isEn() ? "Israel" : "ישראל"))}</div>
               </div>
-              ${j.summary_he ? `<p class="simple-card-summary">${esc(j.summary_he)}</p>` : ""}
+              ${shortDesc ? `<p class="simple-card-summary"><bdi dir="auto">${esc(shortDesc)}</bdi></p>` : ""}
               <div class="tags">
                 ${dKm !== null ? `<span class="tag dist-tag">📍 ~${dKm} ${isEn() ? "km" : 'ק"מ'}</span>` : ""}
                 ${j.work_mode ? `<span class="tag cv">🏠 ${esc(j.work_mode)}</span>` : ""}
                 ${sc.id !== "full" ? `<span class="tag scope-tag">⏱️ ${esc(sc.label)}</span>` : ""}
-                <span class="tag sal-tag" title="Salary benchmark">💰 ${esc(salShort)}</span>
               </div>
+              ${reqsPreviewHtml}
               ${!CV_DISABLED && activeCv ? `<div class="simple-cv-pill"><span>📄 ${isEn() ? "Best CV:" : 'קו"ח מומלץ:'}</span><bdi class="mono" dir="ltr">${esc(activeCv.filename)}</bdi></div>` : ""}
               ${buildSourceAttributionHtml(j, true)}
               <div class="simple-card-foot" onclick="event.stopPropagation()">
                 <button type="button" class="btn green" onclick="openApply('${esc(j.id)}')">⚡ ${esc(T("open_details"))}</button>
                 <a class="btn sec sm" href="${esc(/^https?:\/\//i.test(String(j.url || "")) ? j.url : "#")}" target="_blank" rel="noopener noreferrer" title="${esc(T("direct_apply"))}" aria-label="${esc(T("direct_apply"))}">↗</a>
-                <button type="button" class="btn sec sm" onclick="openApply('${esc(j.id)}','intel')">🔍 ${isEn() ? "Salary & Info" : "שכר ופרטים"}</button>
                 <button type="button" class="btn sec sm" title="${esc(T("save_job"))}" aria-label="${esc(T("save_job"))}" onclick="quickPatchJob('${esc(j.id)}',{stage:'${j.stage === "saved" ? "new" : "saved"}'})">${j.stage === "saved" ? "📌" : "🔖"}</button>
                 <button type="button" class="btn sec sm" title="${esc(T("hide_job"))}" aria-label="${esc(T("hide_job"))}" onclick="openHideModal('${esc(j.id)}')">🙈</button>
               </div>
@@ -794,7 +857,15 @@
               <div class="bar-seg" style="width:${b.locPts + b.freshPts + b.titlePts}%;background:#f59e0b"></div>
             </div>
             <div>תחום <b>+${b.domainPts}</b> • מיומנויות <b>+${b.skillPts}</b>${m.reqTotal ? ` (<bdi class="mono" dir="ltr">${m.reqMatched}/${m.reqTotal}</bdi> חובה)` : ""} • רמה <b>+${b.levelPts}</b>${b.penalty ? ` • <span style="color:var(--red-text)">קנס -${b.penalty}</span>` : ""}</div>
-            ${j.summary_he ? `<div style="color:var(--text)">💡 ${esc(j.summary_he)}</div>` : ""}
+            ${(() => {
+              const ov = splitBullets(j.role_overview).slice(0, 2);
+              const mb = splitBullets(j.requirements_must).slice(0, 3);
+              if (ov.length || mb.length) {
+                return (ov.length ? `<div style="color:var(--text);margin-top:4px">${ov.map((x) => `• <bdi dir="auto">${esc(trimPreview(x, 96))}</bdi>`).join("<br/>")}</div>` : "") +
+                  (mb.length ? `<div class="card-reqs-preview" style="margin-top:6px"><div class="card-reqs-title">✅ ${esc(T("card_must_label"))}</div><ul class="card-reqs-list">${mb.map((x) => `<li><bdi dir="auto">${esc(trimPreview(x, 82))}</bdi></li>`).join("")}</ul></div>` : "");
+              }
+              return j.summary_he ? `<div style="color:var(--text)">💡 ${esc(j.summary_he)}</div>` : "";
+            })()}
           </div>
 
           <div class="tags">
@@ -1072,41 +1143,132 @@
       </table>`;
   }
 
-  // Enhanced 3-Tab Quick Apply, Outreach & Intel Modal
-  function switchModalTab(name) {
-    document.querySelectorAll(".modal-tab").forEach((b) => b.classList.toggle("active", b.dataset.mtab === name));
-    ["apply", "outreach", "intel"].forEach((k) => {
-      document.getElementById("mpanel-" + k).style.display = (k === name) ? "block" : "none";
-    });
+  // Focused v11.0 Job Brief Modal with 2 Subtle Collapsible Circular Tool Buttons
+  function setModalDrawer(which) {
+    const dOut = document.getElementById("mDrawerOutreach");
+    const dNotes = document.getElementById("mDrawerNotes");
+    const bOut = document.getElementById("mToggleOutreachBtn");
+    const bNotes = document.getElementById("mToggleNotesBtn");
+    const showOut = which === "outreach";
+    const showNotes = which === "intel" || which === "notes";
+    if (dOut) dOut.style.display = showOut ? "block" : "none";
+    if (dNotes) dNotes.style.display = showNotes ? "block" : "none";
+    if (bOut) { bOut.classList.toggle("active", showOut); bOut.setAttribute("aria-expanded", String(showOut)); }
+    if (bNotes) { bNotes.classList.toggle("active", showNotes); bNotes.setAttribute("aria-expanded", String(showNotes)); }
   }
-  document.querySelectorAll(".modal-tab").forEach((b) => { b.onclick = () => switchModalTab(b.dataset.mtab); });
+  function toggleModalDrawer(which) {
+    const dOut = document.getElementById("mDrawerOutreach");
+    const dNotes = document.getElementById("mDrawerNotes");
+    const isOpen = (which === "outreach" && dOut && dOut.style.display === "block")
+      || ((which === "notes" || which === "intel") && dNotes && dNotes.style.display === "block");
+    setModalDrawer(isOpen ? "" : which);
+  }
+  document.getElementById("mToggleOutreachBtn")?.addEventListener("click", () => toggleModalDrawer("outreach"));
+  document.getElementById("mToggleNotesBtn")?.addEventListener("click", () => toggleModalDrawer("notes"));
 
-  window.openApply = (id, initialTab = "apply") => {
+  window.openApply = (id, initialDrawer = "") => {
     const j = JOBS.find((x) => x.id === id);
     if (!j) return;
     LAST_MODAL_TRIGGER = document.activeElement;
-    const m = scoreJob(j, USER?.ai_profile, CVS);
+    const m = scoreJob(j, CV_DISABLED ? null : USER?.ai_profile, CV_DISABLED ? [] : CVS);
     const p = USER?.profile || {};
     const overrideCvId = CARD_CV_OVERRIDE[j.id];
-    let selectedCv = (overrideCvId && CVS.find((c) => c.id === overrideCvId)) || m.bestCv;
+    let selectedCv = CV_DISABLED ? null : ((overrideCvId && CVS.find((c) => c.id === overrideCvId)) || m.bestCv);
 
     const intro = (p.intro_template || "").replace(/\{company\}/g, j.company).replace(/\{title\}/g, j.title);
-    document.getElementById("mTitle").textContent = `${j.title} (${m.score}% התאמה)`;
-    document.getElementById("mSub").textContent = `${j.company} • ${j.location} • אמינות ${m.quality.qualityScore}/100 (${m.quality.lightLabel})`;
+    const radiusCity = document.getElementById("fRadiusCity")?.value || getUserCity();
+    const dKm = computeDistanceKm(radiusCity, j.location);
+    const sc = detectJobScope(j);
+    const hideMatchScore = CV_DISABLED || (GUEST_MODE && !DEMO_MODE);
 
-    const b = m.breakdown;
-    document.getElementById("mMatchBox").innerHTML =
-      `<b>פירוט ניקוד שקוף:</b> תחום +${b.domainPts}/22 | מיומנויות +${b.skillPts}/34 | רמה +${b.levelPts}/16 | מיקום +${b.locPts}/10 | טריות +${b.freshPts}/10 | כותרת +${b.titlePts}/8 | קנס -${b.penalty}` +
-      (j.required_skills ? `<div style="margin-top:4px"><b>📌 חובה:</b> <bdi dir="ltr">${esc(j.required_skills)}</bdi></div>` : "") +
-      (j.nice_to_have_skills ? `<div style="margin-top:2px;color:var(--muted)"><b>✨ יתרון:</b> <bdi dir="ltr">${esc(j.nice_to_have_skills)}</bdi></div>` : "") +
-      buildModalSourcesHtml(j);
+    document.getElementById("mTitle").textContent = j.title;
+    document.getElementById("mSub").textContent = `${j.company} • ${j.location || (isEn() ? "Israel" : "ישראל")}`;
+
+    const metaPillsEl = document.getElementById("mMetaPills");
+    if (metaPillsEl) {
+      metaPillsEl.innerHTML = [
+        !hideMatchScore ? `<span class="tag ${m.score >= 80 ? "kw" : (m.score >= 60 ? "hot" : "")}">✨ <bdi dir="ltr">${m.score}%</bdi> ${esc(T("match_label"))}</span>` : "",
+        dKm !== null ? `<span class="tag dist-tag">📍 ~${dKm} ${isEn() ? "km" : 'ק"מ'}</span>` : "",
+        j.work_mode ? `<span class="tag cv">🏠 ${esc(j.work_mode)}</span>` : "",
+        sc.id !== "full" ? `<span class="tag scope-tag">⏱️ ${esc(sc.label)}</span>` : "",
+        j.domain ? `<span class="tag">${esc(D(j.domain))}</span>` : "",
+      ].filter(Boolean).join("");
+    }
+
+    const srcBox = document.getElementById("mSourcesBox");
+    if (srcBox) srcBox.innerHTML = buildModalSourcesHtml(j);
+
+    // 1. What the role actually includes ("תכל'ס")
+    const ovListEl = document.getElementById("mOverviewList");
+    if (ovListEl) {
+      const ovBullets = splitBullets(j.role_overview);
+      const ovItems = ovBullets.length ? ovBullets : (j.summary_he ? [j.summary_he] : [T("modal_no_details")]);
+      ovListEl.innerHTML = ovItems.map((item) => `<li><bdi dir="auto">${esc(item)}</bdi></li>`).join("");
+    }
+
+    // 2. Mandatory requirements ("דרישות חובה")
+    const mustListEl = document.getElementById("mMustList");
+    const mustFallbackEl = document.getElementById("mMustFallbackChips");
+    const mustBullets = splitBullets(j.requirements_must);
+    const reqSkills = String(j.required_skills || "").split(/[,;|]+/).map((s) => s.trim()).filter(Boolean);
+    if (mustListEl && mustFallbackEl) {
+      if (mustBullets.length) {
+        mustListEl.style.display = "flex";
+        mustListEl.innerHTML = mustBullets.map((item) => `<li><bdi dir="auto">${esc(item)}</bdi></li>`).join("");
+        if (reqSkills.length) {
+          mustFallbackEl.style.display = "flex";
+          mustFallbackEl.innerHTML = reqSkills.map((sk) => `<span class="tag kw"><bdi dir="ltr">${esc(sk)}</bdi></span>`).join("");
+        } else {
+          mustFallbackEl.style.display = "none";
+          mustFallbackEl.innerHTML = "";
+        }
+      } else if (reqSkills.length) {
+        mustListEl.style.display = "none";
+        mustListEl.innerHTML = "";
+        mustFallbackEl.style.display = "flex";
+        mustFallbackEl.innerHTML = reqSkills.map((sk) => `<span class="tag kw"><bdi dir="ltr">${esc(sk)}</bdi></span>`).join("");
+      } else {
+        mustListEl.style.display = "flex";
+        mustListEl.innerHTML = `<li class="brief-muted">${esc(T("modal_no_details"))}</li>`;
+        mustFallbackEl.style.display = "none";
+        mustFallbackEl.innerHTML = "";
+      }
+    }
+
+    // 3. Nice to have ("יתרון")
+    const niceSecEl = document.getElementById("mNiceSection");
+    const niceListEl = document.getElementById("mNiceList");
+    const niceFallbackEl = document.getElementById("mNiceFallbackChips");
+    const niceBullets = splitBullets(j.requirements_nice);
+    const niceSkills = String(j.nice_to_have_skills || "").split(/[,;|]+/).map((s) => s.trim()).filter(Boolean);
+    if (niceSecEl && niceListEl && niceFallbackEl) {
+      if (niceBullets.length || niceSkills.length) {
+        niceSecEl.style.display = "block";
+        if (niceBullets.length) {
+          niceListEl.style.display = "flex";
+          niceListEl.innerHTML = niceBullets.map((item) => `<li><bdi dir="auto">${esc(item)}</bdi></li>`).join("");
+        } else {
+          niceListEl.style.display = "none";
+          niceListEl.innerHTML = "";
+        }
+        if (niceSkills.length) {
+          niceFallbackEl.style.display = "flex";
+          niceFallbackEl.innerHTML = niceSkills.map((sk) => `<span class="tag nice-tag"><bdi dir="ltr">${esc(sk)}</bdi></span>`).join("");
+        } else {
+          niceFallbackEl.style.display = "none";
+          niceFallbackEl.innerHTML = "";
+        }
+      } else {
+        niceSecEl.style.display = "none";
+      }
+    }
 
     const renderOutreachPanel = () => {
       const out = generateOutreach(j, selectedCv, p, m);
       document.getElementById("mOutreachContent").innerHTML = `
         <div class="box" style="padding:12px;margin-bottom:10px">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap">
-            <b>💼 LinkedIn DM למגייס (מותאם ל-<bdi dir="ltr">${esc(selectedCv?.filename || "קו\"ח")}</bdi>)</b>
+            <b>💼 LinkedIn DM למגייס</b>
             <button class="btn sm" onclick="copyText(document.getElementById('outDm').value,'LinkedIn DM')">📋 העתק DM</button>
           </div>
           <textarea id="outDm" rows="3" dir="ltr" aria-label="הודעת LinkedIn DM">${esc(out.linkedinDm)}</textarea>
@@ -1117,7 +1279,7 @@
             <button class="btn sm" onclick="copyText('Subject: '+document.getElementById('outSubj').value+'\\n\\n'+document.getElementById('outBody').value,'מייל מלא')">📋 העתק מייל</button>
           </div>
           <input id="outSubj" dir="ltr" value="${esc(out.coldEmailSubject)}" style="margin-bottom:6px" aria-label="נושא המייל" />
-          <textarea id="outBody" rows="5" dir="ltr" aria-label="גוף המייל">${esc(out.coldEmailBody)}</textarea>
+          <textarea id="outBody" rows="4" dir="ltr" aria-label="גוף המייל">${esc(out.coldEmailBody)}</textarea>
         </div>
         <div class="box" style="padding:12px;margin-bottom:0">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap">
@@ -1127,17 +1289,34 @@
           <textarea id="outFit" rows="3" dir="ltr" aria-label="פסקת התאמה">${esc(out.whyFit)}</textarea>
         </div>`;
 
+      const qcWrap = document.getElementById("mQuickCopyWrap");
+      if (qcWrap) {
+        const snippets = [
+          ["שם מלא", p.full_name || ""],
+          ["אימייל", p.email || ""],
+          ["טלפון", p.phone || ""],
+          ["LinkedIn", p.linkedin || ""],
+          ["GitHub", p.github || ""],
+        ].filter(([, val]) => Boolean(String(val || "").trim()));
+        if (snippets.length) {
+          qcWrap.style.display = "block";
+          qcWrap.innerHTML = `<div class="field-label" style="margin-bottom:6px">${esc(T("modal_quick_copy_title"))}</div><div class="tags">${snippets.map(([lbl, val], i) => `<button type="button" class="btn sec sm" data-qc-idx="${i}" onclick="copyText(this.dataset.qcVal,'${esc(lbl)}')" data-qc-val="${esc(val)}">📋 ${esc(lbl)}</button>`).join("")}</div>`;
+        } else {
+          qcWrap.style.display = "none";
+          qcWrap.innerHTML = "";
+        }
+      }
+
       const sal = getSalaryBenchmark(j.domain, j.level);
       const salBox = document.getElementById("mSalaryBox");
       if (salBox) {
         salBox.innerHTML = `
-          <div><b>💰 טווח שכר שוק משוער 2026–2027 (${esc(j.domain || "הייטק")}):</b> <span style="color:var(--green-text);font-weight:700">${esc(sal.primary)}</span></div>
-          <div style="font-size:11.5px;color:var(--muted);margin-top:2px">סטודנט: ${esc(sal.student)} • ג'וניור (0–2 שנים): ${esc(sal.junior)} (מכויל לפי GotFriends 2027 + דרושים IL)</div>`;
+          <div><b>💰 טווח שכר שוק משוער 2026–2027 (${esc(D(j.domain) || "הייטק")}):</b> <span style="color:var(--green-text);font-weight:700">${esc(sal.primary)}</span></div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:2px">סטודנט: ${esc(sal.student)} • ג'וניור (0–2 שנים): ${esc(sal.junior)}</div>`;
       }
       const extraSalaryLinks = [
         { label: "📈 טבלאות שכר 2027 (GotFriends)", url: "https://www.gotfriends.co.il/%D7%91%D7%9C%D7%95%D7%92%D7%99%D7%9D/high-tech-salary-tables/" },
         { label: "📊 טבלאות שכר 2026 (דרושים IL)", url: "https://www.drushim.co.il/article/87/" },
-        { label: "🧮 מחשבון שכר נטו-ברוטו", url: "https://www.drushim.co.il/calculator/" }
       ];
       document.getElementById("mResearchLinks").innerHTML = [...out.researchLinks, ...extraSalaryLinks]
         .map((l) => `<a class="btn sec sm" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>`)
@@ -1145,19 +1324,28 @@
     };
 
     const renderModalCv = () => {
-      if (GUEST_MODE && !DEMO_MODE) {
-        document.getElementById("mCvBox").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>${esc(T("cv_empty_guest"))}</span><button type="button" class="btn sm" onclick="closeModal('applyModal');openAuthModal('register',T('auth_prompt_cvs'))">${esc(T("btn_open_auth"))}</button></div>`;
+      const cvBox = document.getElementById("mCvBox");
+      if (!cvBox) return;
+      if (CV_DISABLED) {
+        cvBox.style.display = "none";
         return;
       }
-      document.getElementById("mCvBox").innerHTML = CVS.length
-        ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-             <div style="flex:1">
-               <div style="font-size:12px;color:var(--muted);margin-bottom:4px">${m.isDefaultFallback ? "★ נבחר אוטומטית (ברירת מחדל)" : `🏆 מומלץ מתוך ${CVS.length} קבצים (${m.cvConfidence}% התאמה)`}</div>
-               <select id="mCvSelect" aria-label="בחירת קובץ קורות חיים">${CVS.map((c) => `<option value="${esc(c.id)}" ${selectedCv && c.id === selectedCv.id ? "selected" : ""}>${Number(c.is_default) === 1 ? "★ " : ""}${esc(c.filename)} (${esc(D(c.track_id || c.track_label))})</option>`).join("")}</select>
-             </div>
-             <button class="btn sm" id="mDlCvBtn">⬇️ הורד PDF</button>
-           </div>`
-        : `<div>${isEn() ? "No CVs uploaded yet — you can apply directly or add a CV in the My CVs tab." : "עדיין לא העלית קורות חיים — אפשר לגשת ישירות למשרה או להוסיף קו\"ח בלשונית קורות חיים."}</div>`;
+      cvBox.style.display = "block";
+      if (GUEST_MODE && !DEMO_MODE) {
+        cvBox.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:13px;color:var(--muted)">${esc(T("cv_empty_guest"))}</span><button type="button" class="btn sec sm" onclick="closeModal('applyModal');openAuthModal('register',T('auth_prompt_cvs'))">${esc(T("btn_open_auth"))}</button></div>`;
+        return;
+      }
+      if (!CVS.length) {
+        cvBox.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:13px;color:var(--muted)">${isEn() ? "No CVs uploaded yet — add one in your Profile." : 'אין עדיין קורות חיים — אפשר להוסיף מתוך הפרופיל שלך.'}</span><button type="button" class="btn sec sm" onclick="closeModal('applyModal');openProfileView('cvs')">📄 ${esc(T("ptab_cvs"))}</button></div>`;
+        return;
+      }
+      cvBox.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+           <div style="flex:1;min-width:220px">
+             <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:5px">${esc(T("modal_cv_title"))} ${m.isDefaultFallback ? (isEn() ? "(Default)" : "(ברירת מחדל)") : `(${m.cvConfidence}% ${esc(T("match_label"))})`}</div>
+             <select id="mCvSelect" aria-label="בחירת קובץ קורות חיים">${CVS.map((c) => `<option value="${esc(c.id)}" ${selectedCv && c.id === selectedCv.id ? "selected" : ""}>${Number(c.is_default) === 1 ? "★ " : ""}${esc(c.filename)} (${esc(D(c.track_id || c.track_label))})</option>`).join("")}</select>
+           </div>
+           <button type="button" class="btn sec sm" id="mDlCvBtn">⬇️ PDF</button>
+         </div>`;
       const sel = document.getElementById("mCvSelect");
       if (sel) sel.onchange = () => { selectedCv = CVS.find((c) => c.id === sel.value); renderOutreachPanel(); };
       const dl = document.getElementById("mDlCvBtn");
@@ -1165,16 +1353,6 @@
     };
     renderModalCv();
     renderOutreachPanel();
-
-    const fields = [
-      ["שם מלא", p.full_name || ""], ["אימייל", p.email || ""], ["טלפון", p.phone || ""],
-      ["LinkedIn", p.linkedin || ""], ["GitHub", p.github || ""], ["פסקת פתיחה", intro]
-    ];
-    document.getElementById("mCopyFields").innerHTML = fields.map(([lbl, val], idx) => `
-      <div class="copy-row">
-        <input id="cf_${idx}" value="${esc(val)}" readonly aria-label="${esc(lbl)}" />
-        <button class="btn sec sm" onclick="copyText(document.getElementById('cf_${idx}').value,'${esc(lbl)}')">העתק ${esc(lbl)}</button>
-      </div>`).join("");
 
     document.getElementById("mGoApply").onclick = () => {
       window.postMessage({ type: "JOB_RADAR_PREPARE_APPLY", applyCtx: { company: j.company, title: j.title, intro, cv_filename: selectedCv?.filename || "" } }, "*");
@@ -1200,10 +1378,11 @@
       closeModal("applyModal");
     };
 
-    switchModalTab(initialTab);
+    // By default BOTH circular drawers are collapsed so the popup opens straight to the job brief
+    setModalDrawer(initialDrawer === "outreach" || initialDrawer === "intel" || initialDrawer === "notes" ? initialDrawer : "");
     const modal = document.getElementById("applyModal");
     modal.classList.add("open");
-    modal.querySelector(".modal-tab.active")?.focus();
+    document.getElementById("mGoApply")?.focus();
   };
 
   window.closeModal = (id) => {
@@ -1245,7 +1424,7 @@
       km.querySelector("button")?.focus();
       return;
     }
-    if (!document.getElementById("tab-jobs").classList.contains("active")) return;
+    if (!document.getElementById("view-jobs")?.classList.contains("active")) return;
     if (!FILTERED_JOBS.length) return;
 
     if (k === "j") {
@@ -1434,21 +1613,15 @@
     renderAll();
   }
 
-  // Tabs & Filters (with Guest Mode guard on personal tabs)
-  document.querySelectorAll(".tab").forEach((btn) => {
-    btn.onclick = () => {
-      const target = btn.dataset.tab;
-      if (GUEST_MODE && !DEMO_MODE && target !== "jobs") {
-        const msgKey = target === "cvs" ? "auth_prompt_cvs" : (target === "profile" ? "auth_prompt_profile" : "auth_prompt_save");
-        window.openAuthModal("login", T(msgKey));
-        return;
-      }
-      document.querySelectorAll(".tab").forEach((b) => { b.classList.remove("active"); b.setAttribute("aria-selected", "false"); });
-      document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
-      btn.classList.add("active");
-      btn.setAttribute("aria-selected", "true");
-      document.getElementById("tab-" + target)?.classList.add("active");
-    };
+  // Profile View Navigation & Internal Sub-Tabs (v11.0)
+  document.getElementById("profileBtn")?.addEventListener("click", () => window.openProfileView("crm"));
+  document.getElementById("backToJobsBtn")?.addEventListener("click", () => window.openJobsView());
+  document.getElementById("brandHomeBtn")?.addEventListener("click", () => window.openJobsView());
+  document.getElementById("brandHomeBtn")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); window.openJobsView(); }
+  });
+  document.querySelectorAll(".ptab").forEach((btn) => {
+    btn.onclick = () => setProfileSubTab(btn.dataset.ptab);
   });
 
   ["fSearch", "fSort", "fMinScore", "fDomain", "fLevel", "fStage", "fLocation", "fRadiusCity", "fRadiusKm", "fScope", "fWorkMode", "fSource", "fCompany", "fMaxAge", "fLang", "tDirectOnly", "tHideAgency", "tHideGhosts", "tSearchFullText", "tNoGpaGate"].forEach((id) => {
@@ -1670,8 +1843,7 @@
     toast(CV_DISABLED ? T("cv_disabled_toast") : T("cv_enabled_toast"));
   });
   document.getElementById("cvSkipToJobsBtn")?.addEventListener("click", () => {
-    const jobsTab = document.querySelector('.tab[data-tab="jobs"]');
-    if (jobsTab) jobsTab.click();
+    window.openJobsView();
   });
 
   // v9.9 Direct Google Drive PDF Import

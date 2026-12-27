@@ -81,13 +81,35 @@
       auth_prompt_profile: "התחבר כדי לשמור את פרטי הפרופיל שלך למילוי מהיר.",
       auth_or: "או",
 
-      // Main Tabs
+      // Main Tabs / Profile Workspace (v11.0)
       tab_jobs: "🎯 משרות",
       tab_crm: "📋 המעקב שלי",
       tab_analytics: "📊 סטטיסטיקת קו\"ח",
       tab_cvs: "📄 קורות חיים",
       tab_ai: "🧠 פרופיל AI",
       tab_profile: "⚡ הפרופיל שלי",
+      nav_profile: "הפרופיל שלי",
+      back_to_jobs: "← חזרה לחיפוש משרות",
+      profile_hub_title: "הפרופיל שלי",
+      profile_hub_sub: "ניהול המעקב אחרי הגשות, קורות החיים והפרטים האישיים במקום אחד.",
+      ptab_crm: "📋 המעקב שלי",
+      ptab_cvs: "📄 קורות החיים שלי",
+      ptab_details: "⚡ פרטים אישיים ותוסף",
+      ptab_analytics: "📊 סטטיסטיקת קו\"ח",
+      ptab_ai: "🧠 פרופיל AI",
+
+      // Focused Card & Job Details Popup (v11.0)
+      card_must_label: "דרישות חובה:",
+      modal_overview_title: "🎯 מה כוללת המשרה (תכל'ס)",
+      modal_must_title: "✅ דרישות חובה",
+      modal_nice_title: "✨ יתרון / כדאי שיהיה",
+      modal_cv_title: "📄 קורות החיים המומלצים",
+      modal_btn_outreach_tip: "הודעות למגייס וטקסטים להדבקה",
+      modal_btn_notes_tip: "הערות אישיות, שלב מעקב ושכר משוער",
+      modal_apply_btn: "🚀 פתח להגשה ↗",
+      modal_mark_applied: "✅ סמן כ\"הגשתי\"",
+      modal_no_details: "לצפייה בפירוט המלא פתח את קישור המשרה הישיר באתר המעסיק.",
+      modal_quick_copy_title: "⚡ העתקה מהירה (פרטים אישיים)",
 
       // Search & Filters
       search_label: "מצא את המשרה הבאה שלך",
@@ -205,13 +227,35 @@
       auth_prompt_profile: "Sign in to save your quick-apply profile details.",
       auth_or: "or",
 
-      // Main Tabs
+      // Main Tabs / Profile Workspace (v11.0)
       tab_jobs: "🎯 Jobs",
       tab_crm: "📋 My Tracker",
       tab_analytics: "📊 CV Stats",
       tab_cvs: "📄 My CVs",
       tab_ai: "🧠 AI Profile",
       tab_profile: "⚡ My Profile",
+      nav_profile: "My Profile",
+      back_to_jobs: "← Back to Job Search",
+      profile_hub_title: "My Profile",
+      profile_hub_sub: "Manage your application tracker, CVs, and personal details in one place.",
+      ptab_crm: "📋 My Tracker",
+      ptab_cvs: "📄 My CVs",
+      ptab_details: "⚡ Details & Extension",
+      ptab_analytics: "📊 CV Stats",
+      ptab_ai: "🧠 AI Profile",
+
+      // Focused Card & Job Details Popup (v11.0)
+      card_must_label: "Must-have:",
+      modal_overview_title: "🎯 What You'll Actually Do",
+      modal_must_title: "✅ Must-Have Requirements",
+      modal_nice_title: "✨ Nice to Have",
+      modal_cv_title: "📄 Recommended CV",
+      modal_btn_outreach_tip: "Recruiter messages & copy snippets",
+      modal_btn_notes_tip: "Personal notes, tracker & salary",
+      modal_apply_btn: "🚀 Open to Apply ↗",
+      modal_mark_applied: "✅ Mark as Applied",
+      modal_no_details: "Open the direct job link to see full details on the employer's site.",
+      modal_quick_copy_title: "⚡ Quick Copy (Personal Details)",
 
       // Search & Filters
       search_label: "Find your next role",

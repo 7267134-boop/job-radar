@@ -435,6 +435,20 @@ function addDaysIso(isoStr, days) {
   return d.toISOString();
 }
 
+function hasHebrew(s) {
+  return /[\u0590-\u05ff]/.test(String(s || ""));
+}
+
+function pickBestStructuredText(incoming, existing) {
+  const inc = String(incoming || "").trim();
+  const ext = String(existing || "").trim();
+  if (!inc) return ext;
+  if (!ext) return inc;
+  if (hasHebrew(ext) && !hasHebrew(inc)) return ext; // Protect Gemini Hebrew distillation from English ATS overwrite
+  if (hasHebrew(inc) && !hasHebrew(ext)) return inc;
+  return inc.length >= Math.floor(ext.length * 0.7) ? inc : ext;
+}
+
 async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") {
   let inserted = 0, merged = 0;
   const now = new Date().toISOString();
@@ -452,6 +466,9 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
     const niceSkills = (raw.nice_to_have_skills || "").trim();
     const minYears = parseMinYears(raw.min_years_exp);
     const summaryHe = (raw.summary_he || "").trim();
+    const roleOverview = (raw.role_overview || "").trim();
+    const reqMust = (raw.requirements_must || "").trim();
+    const reqNice = (raw.requirements_nice || "").trim();
     const agencyFlag = detectAgencyFlag({ company, title, summary_he: summaryHe, url });
     const simhash = computeSimpleSimhash(`${company} ${title} ${reqSkills}`);
     const normDate = normalizeIsoDate(raw.published_date);
@@ -462,7 +479,7 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
     const directAts = incomingRank.tier <= 2 ? 1 : (isDirectAtsUrl(url) ? 1 : 0);
 
     const existing = await env.DB.prepare(
-      "SELECT id, url, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, updated_at FROM jobs WHERE canonical_key = ? OR canonical_url = ? ORDER BY updated_at DESC LIMIT 1"
+      "SELECT id, url, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, updated_at FROM jobs WHERE canonical_key = ? OR canonical_url = ? ORDER BY updated_at DESC LIMIT 1"
     ).bind(cKey, cUrl).first();
 
     if (existing) {
@@ -489,7 +506,10 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
       const bestReq = reqSkills || existing.required_skills || "";
       const bestNice = niceSkills || existing.nice_to_have_skills || "";
       const bestMinYrs = (raw.min_years_exp !== undefined && raw.min_years_exp !== "") ? minYears : (existing.min_years_exp || 0);
-      const bestSummary = summaryHe || existing.summary_he || "";
+      const bestSummary = pickBestStructuredText(summaryHe, existing.summary_he);
+      const bestOverview = pickBestStructuredText(roleOverview, existing.role_overview);
+      const bestMust = pickBestStructuredText(reqMust, existing.requirements_must);
+      const bestNiceReq = pickBestStructuredText(reqNice, existing.requirements_nice);
 
       let repostCount = Number(existing.repost_count || 1);
       const prevUpd = existing.updated_at ? Date.parse(existing.updated_at) : 0;
@@ -499,22 +519,22 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
       }
 
       await env.DB.prepare(
-        "UPDATE jobs SET url = ?, sources_json = ?, source_urls_json = ?, primary_source = ?, access_tier = ?, published_date = ?, freshness = ?, repost_count = ?, simhash = ?, is_direct_ats = ?, agency_flag = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, summary_he = ?, updated_at = ? WHERE id = ?"
-      ).bind(bestUrl, JSON.stringify(sources), JSON.stringify(sourceUrls), bestPrimarySource, bestTier, bestDate, bestFreshness, repostCount, simhash, bestDirect, bestAgency, bestReq, bestNice, bestMinYrs, bestSummary, now, existing.id).run();
+        "UPDATE jobs SET url = ?, sources_json = ?, source_urls_json = ?, primary_source = ?, access_tier = ?, published_date = ?, freshness = ?, repost_count = ?, simhash = ?, is_direct_ats = ?, agency_flag = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, updated_at = ? WHERE id = ?"
+      ).bind(bestUrl, JSON.stringify(sources), JSON.stringify(sourceUrls), bestPrimarySource, bestTier, bestDate, bestFreshness, repostCount, simhash, bestDirect, bestAgency, bestReq, bestNice, bestMinYrs, bestSummary, bestOverview, bestMust, bestNiceReq, now, existing.id).run();
       merged++;
     } else {
       const id = crypto.randomUUID();
       const sourceUrls = { [srcName]: url };
       await env.DB.prepare(
-        `INSERT INTO jobs (id, canonical_key, canonical_url, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, simhash, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, sources_json, source_urls_json, primary_source, access_tier, priority, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO jobs (id, canonical_key, canonical_url, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, simhash, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, sources_json, source_urls_json, primary_source, access_tier, priority, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).bind(
         id, cKey, cUrl, title, company, url,
         raw.location || "Israel", raw.work_mode || "Hybrid", levelVal,
         raw.scope || "Flexible", domainVal,
         raw.freshness || "עדכני: 3-7 ימים", normDate || now.slice(0, 10),
         raw.first_seen_at || now, simhash, directAts, agencyFlag,
-        reqSkills, niceSkills, minYears, summaryHe,
+        reqSkills, niceSkills, minYears, summaryHe, roleOverview, reqMust, reqNice,
         JSON.stringify([srcName]), JSON.stringify(sourceUrls), srcName, incomingRank.tier,
         raw.priority || "בינונית", now, now
       ).run();
@@ -594,10 +614,191 @@ const HARVEST_SKILLS_LIST = [
 function stripHtmlBasic(html) {
   return String(html || "")
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#x27;/gi, "'").replace(/&nbsp;/g, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function decodeHtmlEntities(str) {
+  return String(str || "")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;|&#x27;/gi, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&bull;|&#8226;/gi, "•")
+    .replace(/&mdash;|&#8212;/gi, "—")
+    .replace(/&ndash;|&#8211;/gi, "–")
+    .replace(/&#(\d+);/g, (_, n) => {
+      const code = parseInt(n, 10);
+      return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCodePoint(code) : " ";
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => {
+      const code = parseInt(h, 16);
+      return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCodePoint(code) : " ";
+    })
+    .replace(/&amp;/g, "&");
+}
+
+function cleanBullet(s) {
+  let txt = decodeHtmlEntities(String(s || ""))
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s•\-*·–—▪▸►✓✔\d.)]+(?=\s|\p{L})/u, "")
+    .trim();
+  if (txt.length < 10) return "";
+  if (/equal opportunity|without regard to race|we are an equal|all qualified applicants|great benefits|competitive salary|cibus|ten bis|happy hour|dog[- ]friendly|gym membership|snacks|stocked kitchen|privacy policy|applicant privacy|gdpr|data protection notice/i.test(txt)) {
+    return "";
+  }
+  if (/^[\s:;,.!?]+$/.test(txt)) return "";
+  if (txt.length > 165) {
+    const cut = txt.slice(0, 162);
+    const sp = cut.lastIndexOf(" ");
+    txt = (sp > 90 ? cut.slice(0, sp) : cut).trim() + "…";
+  }
+  return txt;
+}
+
+function classifyHeading(h) {
+  const s = decodeHtmlEntities(String(h || "")).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  if (!s || s.length > 85) return null;
+  if (/about us|who we are|our mission|our story|our culture|our values|why join|benefits|perks|what we offer|compensation|equal opportunity|diversity|equity|inclusion|the company|about\s+[a-z0-9& .'-]{2,35}$|אודות החברה|קצת עלינו|מה אנחנו מציעים|הטבות/i.test(s) && !/about the role|about you|about the team|about the position/i.test(s)) {
+    return "ignore";
+  }
+  if (/nice to have|nice-to-have|bonus|advantage|preferred|is a plus|are a plus|plus:|extra credit|not required|good to have|big plus|יתרון|יתרונות|כדאי שיהיה/i.test(s)) {
+    return "nice";
+  }
+  if (/requirement|qualification|what you(?:'ll| will)? bring|what you need|must have|must-have|who you are|you have|skills|experience|your profile|what it takes|about you|what we(?:'re| are) looking for|דרישות חובה|דרישות התפקיד|דרישות|מה נדרש|מה צריך|פרופיל/i.test(s)) {
+    return "must";
+  }
+  if (/about the role|about the position|the role|what you(?:'ll| will)? do|what will you|responsibilit|your impact|in this role|day[- ]to[- ]day|job description|key duties|mission of the role|what you(?:'ll| will) be working on|you will|your mission|how you(?:'ll| will) contribute|מה כוללת המשרה|תיאור התפקיד|מה תעש|תחומי אחריות/i.test(s)) {
+    return "overview";
+  }
+  return null;
+}
+
+function isMarketingFluffSentence(s) {
+  return /\b(is on a mission|on a mission to|is transforming|was founded|leading provider|world'?s leading|we are a|is the leading|our platform helps|we believe that|join our team of|fast-growing|valued at|raised \$|series [a-f]|million users|billion)\b/i.test(String(s || ""));
+}
+
+function pushUniqueBullet(arr, raw, maxLen) {
+  if (arr.length >= maxLen) return;
+  const cleaned = cleanBullet(raw);
+  if (!cleaned) return;
+  const key = cleaned.toLowerCase().slice(0, 48);
+  if (arr.some((x) => x.toLowerCase().slice(0, 48) === key)) return;
+  arr.push(cleaned);
+}
+
+function parseStructuredJobSections(rawHtmlOrText, leverLists = null) {
+  const overview = [];
+  const must = [];
+  const nice = [];
+
+  // Path A: Lever native structured lists[]
+  if (Array.isArray(leverLists) && leverLists.length) {
+    let unclassifiedIdx = 0;
+    for (const item of leverLists) {
+      let bucket = classifyHeading(item.text || "");
+      if (!bucket) {
+        bucket = unclassifiedIdx === 0 ? "overview" : (unclassifiedIdx === 1 ? "must" : "ignore");
+        unclassifiedIdx++;
+      }
+      if (bucket === "ignore") continue;
+      const content = decodeHtmlEntities(String(item.content || ""));
+      const liMatches = content.match(/<li[^>]*>([\s\S]*?)<\/li>/gi);
+      const pieces = liMatches && liMatches.length
+        ? liMatches.map((x) => x.replace(/<\/?li[^>]*>/gi, ""))
+        : content.replace(/<\/?(?:ul|ol|p|div|br)[^>]*>/gi, "\n").split(/\r?\n/);
+      for (const p of pieces) {
+        if (bucket === "overview") pushUniqueBullet(overview, p, 4);
+        else if (bucket === "must") pushUniqueBullet(must, p, 6);
+        else if (bucket === "nice") pushUniqueBullet(nice, p, 4);
+      }
+    }
+  }
+
+  // Path B: HTML / Plain Text (Greenhouse, Ashby, Secret Tel Aviv, Remotive)
+  const rawStr = String(rawHtmlOrText || "");
+  if (rawStr && (overview.length < 2 || must.length < 2)) {
+    let norm = decodeHtmlEntities(rawStr)
+      // Decode twice in case of double-encoded entities inside Greenhouse/RSS
+      .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+    norm = norm
+      .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/gi, "\n@@HEADING@@$1@@ENDHEADING@@\n")
+      .replace(/<(?:p|div)[^>]*>\s*(?:<(?:strong|b|u|span)[^>]*>\s*)+([\s\S]{3,85}?)(?:\s*<\/(?:strong|b|u|span)>)+[\s:]*<\/(?:p|div)>/gi, "\n@@HEADING@@$1@@ENDHEADING@@\n")
+      .replace(/<li[^>]*>/gi, "\n@@BULLET@@ ")
+      .replace(/<\/li>|<\/p>|<\/div>|<\/ul>|<\/ol>|<br\s*\/?>/gi, "\n")
+      .replace(/<[^>]+>/g, " ");
+
+    const lines = norm.split(/\r?\n/).map((l) => l.replace(/[ \t]+/g, " ").trim()).filter(Boolean);
+    let section = "intro";
+
+    for (const line of lines) {
+      const hm = line.match(/^@@HEADING@@([\s\S]*?)@@ENDHEADING@@$/);
+      if (hm) {
+        const cls = classifyHeading(hm[1]);
+        if (cls) section = cls;
+        continue;
+      }
+      const isBullet = line.startsWith("@@BULLET@@");
+      const content = isBullet ? line.slice(10).trim() : line;
+
+      // Standalone short heading ending in ":" (e.g., "What you'll bring:")
+      if (!isBullet && content.length <= 68 && (content.endsWith(":") || classifyHeading(content))) {
+        const cls = classifyHeading(content);
+        if (cls) {
+          section = cls;
+          continue;
+        }
+      }
+
+      if (section === "ignore") continue;
+      if (section === "overview") {
+        if (isBullet || !isMarketingFluffSentence(content)) pushUniqueBullet(overview, content, 4);
+      } else if (section === "must") {
+        pushUniqueBullet(must, content, 6);
+      } else if (section === "nice") {
+        pushUniqueBullet(nice, content, 4);
+      }
+    }
+  }
+
+  // Path C: Fallback sentence extraction when headings/lists are missing
+  if (overview.length === 0 || must.length === 0) {
+    const plain = stripHtmlBasic(decodeHtmlEntities(rawStr));
+    const sentences = plain.split(/(?<=[.!?])\s+|\s*[•·▪]\s*/).map((s) => s.trim()).filter((s) => s.length >= 18);
+    for (const sent of sentences) {
+      if (isMarketingFluffSentence(sent)) continue;
+      if (must.length < 5 && /\b(experience|knowledge|degree|b\.?sc|studying|student|semesters?|days? (a|per) week|proficien|familiar|fluent|hands[- ]on|strong understanding|ability to|background in|pursuing)\b|ניסיון|סטודנט|סמסטר|ימים בשבוע|ידע ב|שליטה ב|תואר/i.test(sent)) {
+        pushUniqueBullet(must, sent, 5);
+      } else if (overview.length < 3 && /\b(you will|you'll|build|develop|design|maintain|analyze|monitor|test|automate|collaborate|support|investigate|write|deploy|work with|responsible for|join.*team to)\b|פיתוח|בדיקות|תמיכה|ניטור|אחריות|עבודה עם/i.test(sent)) {
+        pushUniqueBullet(overview, sent, 3);
+      }
+    }
+  }
+
+  let shortSummary = overview[0] || "";
+  if (!shortSummary) {
+    const plain = stripHtmlBasic(decodeHtmlEntities(rawStr));
+    const nonFluff = plain.split(/(?<=[.!?])\s+/).find((s) => s.length >= 25 && !isMarketingFluffSentence(s));
+    shortSummary = nonFluff || "";
+  }
+  if (shortSummary.length > 150) {
+    const cut = shortSummary.slice(0, 147);
+    const sp = cut.lastIndexOf(" ");
+    shortSummary = (sp > 80 ? cut.slice(0, sp) : cut).trim() + "…";
+  }
+
+  return {
+    role_overview: overview.join(" | "),
+    requirements_must: must.join(" | "),
+    requirements_nice: nice.join(" | "),
+    short_summary: shortSummary,
+  };
 }
 
 function isIsraelLoc(loc) {
@@ -713,7 +914,8 @@ function evaluateDirectJob(raw, allowGlobalRemote = false) {
   const freshness = ageDays <= 1 ? "חדש: 24 שעות" : (ageDays <= 7 ? "טרי: 2-7 ימים" : (ageDays <= 14 ? "סביר: 8-14 ימים" : "ישן: 15+ ימים"));
   const priority = (minYears === 0 && ageDays <= 7) ? "גבוהה" : (minYears >= 2 || ageDays > 21 ? "נמוכה" : "בינונית");
   const normLoc = allowGlobalRemote ? "Remote Israel" : normalizeIsraelLoc(locRaw, "Tel Aviv");
-  const snippet = body ? body.slice(0, 220).trim() + (body.length > 220 ? "..." : "") : `${title} at ${company} (${normLoc})`;
+  const parsedSections = parseStructuredJobSections(raw.body || raw.raw_body || "", raw.lever_lists || null);
+  const snippet = parsedSections.short_summary || `${title} at ${company} (${normLoc})`;
 
   return {
     canonical_key: raw.canonical_key || "",
@@ -732,6 +934,9 @@ function evaluateDirectJob(raw, allowGlobalRemote = false) {
     min_years_exp: minYears,
     source: raw.source,
     summary_he: snippet,
+    role_overview: parsedSections.role_overview,
+    requirements_must: parsedSections.requirements_must,
+    requirements_nice: parsedSections.requirements_nice,
     priority,
   };
 }
@@ -791,7 +996,7 @@ async function harvestSingleSource(src) {
         company: src.name,
         url: j.jobUrl || j.applyUrl,
         location: loc,
-        body: j.descriptionPlain || j.descriptionHtml || "",
+        body: j.descriptionHtml || j.descriptionPlain || "",
         published_date: j.publishedAt || "",
         source: "Ashby",
       });
@@ -809,6 +1014,8 @@ async function harvestSingleSource(src) {
         url: j.hostedUrl || j.applyUrl,
         location: loc,
         body,
+        raw_body: j.descriptionPlain || "",
+        lever_lists: j.lists || [],
         published_date: j.createdAt ? new Date(j.createdAt).toISOString() : "",
         source: "Lever",
       });
@@ -834,13 +1041,14 @@ async function harvestSingleSource(src) {
     const xml = await fetchTextSafe(src.url);
     const items = xml.match(/<item>[\s\S]*?<\/item>/gi) || [];
     for (const it of items) {
-      const getTag = (t) => {
+      const getRawTag = (t) => {
         const m = it.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)<\\/${t}>`, "i"));
-        return m ? stripHtmlBasic(m[1]) : "";
+        return m ? m[1] : "";
       };
+      const getTag = (t) => stripHtmlBasic(getRawTag(t));
       const title = getTag("title");
       const link = getTag("link");
-      const desc = getTag("description");
+      const descRaw = getRawTag("description");
       const pubDate = getTag("pubDate");
       const comp = getTag("company_name") || "Tel Aviv Tech";
       const city = getTag("company_city") || "Tel Aviv, Israel";
@@ -850,7 +1058,7 @@ async function harvestSingleSource(src) {
         company: comp,
         url: link,
         location: `${city}, Israel`,
-        body: desc,
+        body: descRaw,
         published_date: pubDate,
         source: "Secret Tel Aviv",
       });
@@ -1184,7 +1392,7 @@ export default {
 
         return json({
           ok: true,
-          version: "10.0.0-guest-hardened",
+          version: "11.0.0-structured-requirements",
           observability_enabled: true,
           cron_schedule: "*/15 * * * *",
           direct_harvester_batches: DIRECT_HARVEST_BATCHES.length,
@@ -1605,7 +1813,7 @@ export default {
           return json({ error: "Too many requests" }, 429, request, env);
         }
         const jobsRes = await env.DB.prepare(
-          "SELECT id, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs ORDER BY updated_at DESC LIMIT 500"
+          "SELECT id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs ORDER BY updated_at DESC LIMIT 500"
         ).all();
         const enriched = (jobsRes.results || []).map((j) => {
           const sources = safeJsonParse(j.sources_json, []);

@@ -12,7 +12,7 @@
 </head>
 <body class="mode-simple">
 <header>
-  <div class="brand">
+  <div class="brand" id="brandHomeBtn" role="button" tabindex="0" aria-label="Job Radar — חזרה לחיפוש משרות">
     <div class="logo-mark" aria-hidden="true">🎯</div>
     <div>
       <h1>Job Radar</h1>
@@ -32,25 +32,21 @@
       <button type="button" id="langEnBtn" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
     </div>
     <button id="themeBtn" class="btn sec sm icon-circle" title="החלף מצב בהיר/כהה" aria-label="החלף מצב בהיר או כהה">🌙</button>
-    <span id="userBadge" class="pill" style="display:none" data-i18n="guest_badge">אורח</span>
+    <button type="button" id="profileBtn" class="profile-header-btn" style="display:none" aria-label="הפרופיל שלי">
+      <span class="profile-avatar" aria-hidden="true">👤</span>
+      <span id="profileBtnLabel" data-i18n="nav_profile">הפרופיל שלי</span>
+      <span id="crmOverdueDot" class="overdue-dot" title="משרות ממתינות ל-Follow-Up">0</span>
+    </button>
     <button type="button" id="openAuthBtn" class="btn" data-i18n="btn_open_auth">כניסה / הרשמה</button>
     <button type="button" id="logoutBtn" class="btn sec sm" style="display:none" data-i18n="logout">התנתק</button>
   </div>
 </header>
 
 <div id="appSection">
-  <nav class="tabs" role="tablist" aria-label="לשוניות ראשיות">
-    <button class="tab active" data-tab="jobs" role="tab" aria-selected="true" aria-controls="tab-jobs"><span data-i18n="tab_jobs">🎯 משרות</span> (<span id="jobsCountTab">0</span>)</button>
-    <button class="tab" data-tab="crm" role="tab" aria-selected="false" aria-controls="tab-crm"><span data-i18n="tab_crm">📋 המעקב שלי</span> (<span id="crmCountTab">0</span>) <span id="crmOverdueDot" class="overdue-dot" title="משרות ממתינות ל-Follow-Up">0</span></button>
-    <button class="tab adv-only" data-tab="analytics" role="tab" aria-selected="false" aria-controls="tab-analytics" data-i18n="tab_analytics">📊 סטטיסטיקת קו"ח</button>
-    <button class="tab" data-tab="cvs" role="tab" aria-selected="false" aria-controls="tab-cvs"><span data-i18n="tab_cvs">📄 קורות חיים</span> (<span id="cvsCountTab">0</span>)</button>
-    <button class="tab adv-only" data-tab="ai" role="tab" aria-selected="false" aria-controls="tab-ai" data-i18n="tab_ai">🧠 פרופיל AI</button>
-    <button class="tab" data-tab="profile" role="tab" aria-selected="false" aria-controls="tab-profile" data-i18n="tab_profile">⚡ הפרופיל שלי</button>
-  </nav>
-
   <main>
-    <!-- TAB 1: JOBS (GUEST-FIRST, AIRY & CLEAN) -->
-    <section id="tab-jobs" class="panel active" role="tabpanel">
+    <!-- VIEW 1: PURE JOB SEARCH & FILTERS -->
+    <div id="view-jobs" class="app-view active">
+    <section id="tab-jobs" class="panel active" role="region" aria-label="חיפוש משרות">
 
       <!-- Guest Welcome Banner (hidden once logged in) -->
       <div id="guestBanner" class="guest-banner" role="region" aria-label="ברוך הבא">
@@ -217,9 +213,29 @@
 
       <div id="jobsGrid" class="jobs-grid"></div>
     </section>
+    </div>
 
-    <!-- TAB 2: APPLICATION CRM KANBAN -->
-    <section id="tab-crm" class="panel" role="tabpanel">
+    <!-- VIEW 2: FULL-PAGE PROFILE WORKSPACE (CRM + CVS + DETAILS + ADVANCED) -->
+    <div id="view-profile" class="app-view" aria-label="אזור הפרופיל האישי">
+      <div class="profile-top-bar">
+        <div class="profile-top-info">
+          <button type="button" id="backToJobsBtn" class="btn sec" data-i18n="back_to_jobs">← חזרה לחיפוש משרות</button>
+          <div>
+            <h2 class="profile-hub-title" data-i18n="profile_hub_title">הפרופיל שלי</h2>
+            <p class="profile-hub-sub" data-i18n="profile_hub_sub">ניהול המעקב אחרי הגשות, קורות החיים והפרטים האישיים במקום אחד.</p>
+          </div>
+        </div>
+        <div class="profile-subtabs" role="tablist" aria-label="לשוניות פרופיל">
+          <button type="button" class="ptab active" data-ptab="crm" role="tab" aria-selected="true" aria-controls="tab-crm"><span data-i18n="ptab_crm">📋 המעקב שלי</span> (<span id="crmCountTab">0</span>)</button>
+          <button type="button" class="ptab" data-ptab="cvs" role="tab" aria-selected="false" aria-controls="tab-cvs"><span data-i18n="ptab_cvs">📄 קורות החיים שלי</span> (<span id="cvsCountTab">0</span>)</button>
+          <button type="button" class="ptab" data-ptab="profile" role="tab" aria-selected="false" aria-controls="tab-profile" data-i18n="ptab_details">⚡ פרטים אישיים ותוסף</button>
+          <button type="button" class="ptab adv-only" data-ptab="analytics" role="tab" aria-selected="false" aria-controls="tab-analytics" data-i18n="ptab_analytics">📊 סטטיסטיקת קו"ח</button>
+          <button type="button" class="ptab adv-only" data-ptab="ai" role="tab" aria-selected="false" aria-controls="tab-ai" data-i18n="ptab_ai">🧠 פרופיל AI</button>
+        </div>
+      </div>
+
+    <!-- PROFILE SUB-TAB: APPLICATION CRM KANBAN -->
+    <section id="tab-crm" class="profile-panel active" role="tabpanel">
       <div class="box" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
         <div>
           <h2 style="margin:0 0 4px" data-i18n="crm_title">📋 המעקב שלי</h2>
@@ -231,8 +247,8 @@
       <div id="kanbanBoard" class="kanban-wrap"></div>
     </section>
 
-    <!-- TAB 3: CV CONVERSION STATS (ADVANCED) -->
-    <section id="tab-analytics" class="panel" role="tabpanel">
+    <!-- PROFILE SUB-TAB: CV CONVERSION STATS (ADVANCED) -->
+    <section id="tab-analytics" class="profile-panel" role="tabpanel">
       <div class="box">
         <h2 style="margin:0 0 6px">📊 משפך המרה וביצועי קורות חיים</h2>
         <p style="margin:0 0 14px;font-size:13px;color:var(--muted)">איזה אחוז מההגשות עובר לשיחה טלפונית ולראיון טכני — ואילו גרסאות קו"ח ממירות הכי טוב.</p>
@@ -244,8 +260,8 @@
       </div>
     </section>
 
-    <!-- TAB 4: OPTIONAL CV VAULT (COMPUTER + GOOGLE DRIVE) -->
-    <section id="tab-cvs" class="panel" role="tabpanel">
+    <!-- PROFILE SUB-TAB: OPTIONAL CV VAULT (COMPUTER + GOOGLE DRIVE) -->
+    <section id="tab-cvs" class="profile-panel" role="tabpanel">
       <div class="box cv-optional-bar">
         <div class="cv-optional-copy">
           <strong data-i18n="cv_optional_title">קורות חיים — אופציונלי לגמרי</strong>
@@ -295,8 +311,8 @@
       </div>
     </section>
 
-    <!-- TAB 5: AI PROFILE WIZARD (ADVANCED) -->
-    <section id="tab-ai" class="panel" role="tabpanel">
+    <!-- PROFILE SUB-TAB: AI PROFILE WIZARD (ADVANCED) -->
+    <section id="tab-ai" class="profile-panel" role="tabpanel">
       <div class="box">
         <h2 style="margin-top:0">🧠 פרופיל התאמה אישי (AI)</h2>
         <p style="font-size:13.5px;color:var(--muted)">אופציונלי: אפשר להדביק או להעלות קובץ פרופיל שהופק מ-Gemini כדי לדייק את ההתאמה בין המשרות לקורות החיים שלך.</p>
@@ -333,8 +349,8 @@
       </div>
     </section>
 
-    <!-- TAB 6: USER PROFILE & OPTIONAL CHROME EXTENSION -->
-    <section id="tab-profile" class="panel" role="tabpanel">
+    <!-- PROFILE SUB-TAB: USER PROFILE & OPTIONAL CHROME EXTENSION -->
+    <section id="tab-profile" class="profile-panel" role="tabpanel">
       <div class="box">
         <h2 style="margin-top:0" data-i18n="profile_title">⚡ פרופיל למילוי מהיר</h2>
         <p style="font-size:13.5px;color:var(--muted);margin-top:-6px" data-i18n="profile_desc">הפרטים כאן משמשים להעתקה מהירה בטפסי הגשה ובתוסף הכרום האופציונלי.</p>
@@ -356,6 +372,7 @@
         </div>
       </div>
     </section>
+    </div>
   </main>
 </div>
 
@@ -412,48 +429,69 @@
   </div>
 </div>
 
-<!-- ENHANCED 3-TAB QUICK APPLY, OUTREACH & INTEL MODAL -->
+<!-- FOCUSED v11.0 JOB BRIEF & QUICK-APPLY MODAL -->
 <div id="applyModal" class="modal-bg" role="dialog" aria-modal="true" aria-labelledby="mTitle">
-  <div class="modal">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-      <div>
-        <h3 id="mTitle" style="margin:0">פרטי משרה והגשה</h3>
-        <div id="mSub" style="color:var(--accent-text);font-size:13px;margin-top:3px"></div>
+  <div class="modal job-brief-modal">
+    <div class="modal-head-row">
+      <div class="modal-head-main">
+        <h3 id="mTitle" style="margin:0;font-size:20px;line-height:1.28">פרטי משרה</h3>
+        <div id="mSub" style="color:var(--accent-text);font-size:13.5px;font-weight:700;margin-top:4px"></div>
+        <div id="mMetaPills" class="tags" style="margin-top:8px"></div>
       </div>
-      <button class="btn sec sm icon-circle" onclick="closeModal('applyModal')" aria-label="סגור">✕</button>
-    </div>
-
-    <div class="modal-tabs" style="margin-top:14px" role="tablist">
-      <button class="modal-tab active" data-mtab="apply" role="tab">📄 פרטים והגשה</button>
-      <button class="modal-tab" data-mtab="outreach" role="tab">💬 הודעות למגייס</button>
-      <button class="modal-tab" data-mtab="intel" role="tab">💰 שכר והערות</button>
-    </div>
-
-    <div id="mpanel-apply">
-      <div id="mMatchBox" class="bars-box" style="margin-bottom:12px"></div>
-      <div id="mCvBox" class="box" style="padding:14px;margin-bottom:12px"></div>
-      <div id="mCopyFields"></div>
-      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">
-        <button id="mGoApply" class="btn green" style="flex:1">🚀 פתח את המשרה להגשה</button>
-        <button id="mMarkApplied" class="btn" style="flex:1">✅ סמן כ"הגשתי"</button>
+      <div class="modal-head-actions">
+        <button type="button" id="mToggleOutreachBtn" class="modal-circle-tool" data-i18n-title="modal_btn_outreach_tip" title="הודעות למגייס וטקסטים להדבקה" aria-label="הודעות למגייס וטקסטים להדבקה" aria-expanded="false">💬</button>
+        <button type="button" id="mToggleNotesBtn" class="modal-circle-tool" data-i18n-title="modal_btn_notes_tip" title="הערות אישיות, שלב מעקב ושכר משוער" aria-label="הערות אישיות, שלב מעקב ושכר משוער" aria-expanded="false">📝</button>
+        <button type="button" class="btn sec sm icon-circle" onclick="closeModal('applyModal')" aria-label="סגור">✕</button>
       </div>
     </div>
 
-    <div id="mpanel-outreach" style="display:none">
+    <!-- Collapsible Circular Drawer 1: Recruiter Messages & Quick Copy Snippets (hidden by default) -->
+    <div id="mDrawerOutreach" class="modal-tool-drawer" style="display:none">
       <div id="mOutreachContent"></div>
+      <div id="mQuickCopyWrap" class="quick-copy-drawer-box" style="display:none"></div>
     </div>
 
-    <div id="mpanel-intel" style="display:none">
-      <div id="mSalaryBox" class="salary-bench-box" style="margin-bottom:12px"></div>
-      <div id="mResearchLinks" class="tags" style="margin-bottom:14px"></div>
+    <!-- Collapsible Circular Drawer 2: Personal Notes, CRM Stage & Salary Benchmark (hidden by default) -->
+    <div id="mDrawerNotes" class="modal-tool-drawer" style="display:none">
+      <div id="mSalaryBox" class="salary-bench-box" style="margin-bottom:10px"></div>
+      <div id="mResearchLinks" class="tags" style="margin-bottom:12px"></div>
       <label class="field-label" style="display:block;margin-bottom:4px">שלב במעקב + תאריך תזכורת:</label>
-      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+      <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
         <select id="mStageSelect" style="flex:1" aria-label="שלב במעקב"></select>
         <input id="mFollowUpInput" type="date" style="flex:1" aria-label="תאריך תזכורת" />
       </div>
       <label class="field-label" style="display:block;margin-bottom:4px">הערות אישיות וראיונות:</label>
-      <textarea id="mInterviewNotes" rows="5" placeholder="רשום כאן שאלות מהראיון, שמות מראיינים או הערות..." aria-label="הערות ראיון"></textarea>
-      <button id="mSaveIntelBtn" class="btn green" style="margin-top:12px;width:100%">💾 שמור שינויים</button>
+      <textarea id="mInterviewNotes" rows="4" placeholder="רשום כאן שאלות מהראיון, שמות מראיינים או הערות..." aria-label="הערות ראיון"></textarea>
+      <button id="mSaveIntelBtn" class="btn green" style="margin-top:10px;width:100%">💾 שמור שינויים</button>
+    </div>
+
+    <!-- Main Straight-to-the-Point Job Brief -->
+    <div id="mMainBrief" class="job-brief-body">
+      <div id="mSourcesBox"></div>
+
+      <section id="mOverviewSection" class="brief-section">
+        <h4 class="brief-title" data-i18n="modal_overview_title">🎯 מה כוללת המשרה (תכל'ס)</h4>
+        <ul id="mOverviewList" class="brief-list"></ul>
+      </section>
+
+      <section id="mMustSection" class="brief-section brief-must">
+        <h4 class="brief-title" data-i18n="modal_must_title">✅ דרישות חובה</h4>
+        <ul id="mMustList" class="brief-list"></ul>
+        <div id="mMustFallbackChips" class="tags" style="display:none;margin-top:4px"></div>
+      </section>
+
+      <section id="mNiceSection" class="brief-section brief-nice" style="display:none">
+        <h4 class="brief-title" data-i18n="modal_nice_title">✨ יתרון / כדאי שיהיה</h4>
+        <ul id="mNiceList" class="brief-list"></ul>
+        <div id="mNiceFallbackChips" class="tags" style="display:none;margin-top:4px"></div>
+      </section>
+
+      <div id="mCvBox" class="brief-cv-box"></div>
+    </div>
+
+    <div class="modal-cta-bar">
+      <button id="mGoApply" class="btn green" style="flex:1" data-i18n="modal_apply_btn">🚀 פתח להגשה ↗</button>
+      <button id="mMarkApplied" class="btn" style="flex:1" data-i18n="modal_mark_applied">✅ סמן כ"הגשתי"</button>
     </div>
   </div>
 </div>

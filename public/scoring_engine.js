@@ -188,7 +188,7 @@
   function analyzeJobQuality(job) {
     let score = 88;
     const flags = [];
-    const fullText = `${job.title || ""} ${job.company || ""} ${job.summary_he || ""} ${job.required_skills || ""}`;
+    const fullText = `${job.title || ""} ${job.company || ""} ${job.summary_he || ""} ${job.role_overview || ""} ${job.requirements_must || ""} ${job.requirements_nice || ""} ${job.required_skills || ""}`;
     const titleLow = `${job.title || ""} ${job.level || ""}`.toLowerCase();
 
     const isDirectAts = Boolean(job.is_direct_ats) || isDirectAtsUrl(job.url);
@@ -254,7 +254,7 @@
   function matchesHideRules(job, hideRules) {
     if (!Array.isArray(hideRules) || !hideRules.length) return null;
     const compLow = (job.company || "").toLowerCase();
-    const hayLow = `${job.title || ""} ${job.company || ""} ${job.summary_he || ""} ${job.required_skills || ""}`.toLowerCase();
+    const hayLow = `${job.title || ""} ${job.company || ""} ${job.summary_he || ""} ${job.role_overview || ""} ${job.requirements_must || ""} ${job.requirements_nice || ""} ${job.required_skills || ""}`.toLowerCase();
     for (const r of hideRules) {
       const val = (r.value || "").trim().toLowerCase();
       if (!val) continue;
@@ -268,7 +268,7 @@
   function scoreJob(job, aiProfile, userCvs) {
     const reqList = splitSkillList(job.required_skills);
     const niceList = splitSkillList(job.nice_to_have_skills);
-    const hay = `${job.title || ""} ${job.company || ""} ${job.domain || ""} ${job.location || ""} ${job.required_skills || ""} ${job.nice_to_have_skills || ""} ${job.summary_he || ""}`;
+    const hay = `${job.title || ""} ${job.company || ""} ${job.domain || ""} ${job.location || ""} ${job.required_skills || ""} ${job.nice_to_have_skills || ""} ${job.summary_he || ""} ${job.role_overview || ""} ${job.requirements_must || ""} ${job.requirements_nice || ""}`;
     const lowHay = hay.toLowerCase();
     const prof = aiProfile && Object.keys(aiProfile).length ? aiProfile : null;
     const quality = analyzeJobQuality(job);
@@ -400,7 +400,7 @@
       ...((prof && Array.isArray(prof.missing_skills_or_dealbreakers)) ? prof.missing_skills_or_dealbreakers : []),
       ...((prof && Array.isArray(prof.hard_exclusions)) ? prof.hard_exclusions : []),
     ];
-    const warnHay = `${job.title || ""} ${job.required_skills || ""} ${job.summary_he || ""}`.toLowerCase();
+    const warnHay = `${job.title || ""} ${job.required_skills || ""} ${job.summary_he || ""} ${job.requirements_must || ""}`.toLowerCase();
     for (const neg of negList) {
       if (neg && matchesWithSynonyms(warnHay, neg) && !gapHits.includes(neg)) {
         gapHits.push(neg);
