@@ -141,7 +141,7 @@
   });
 
 
-  let API_BASE = localStorage.getItem("jr_api_base") || "";
+  const DEFAULT_API_BASE = "https://job-radar-api.7267134.workers.dev"; let API_BASE = localStorage.getItem("jr_api_base") || DEFAULT_API_BASE;
   let TOKEN = localStorage.getItem("jr_token") || "";
   let DEMO_MODE = false;
   let USER = null, JOBS = [], CVS = [], HIDE_RULES = [];
@@ -1441,8 +1441,8 @@
   };
 
   async function doAuth(endpoint) {
-    API_BASE = document.getElementById("apiBaseInput").value.trim();
-    if (!API_BASE) { document.getElementById("authMsg").textContent = "הזן כתובת Worker API או לחץ על מצב דמו"; return; }
+    API_BASE = (document.getElementById("apiBaseInput")?.value || "").trim() || DEFAULT_API_BASE;
+    
     localStorage.setItem("jr_api_base", API_BASE);
     try {
       const res = await api(endpoint, {
@@ -1451,7 +1451,7 @@
           name: document.getElementById("authName").value.trim(),
           email: document.getElementById("authEmail").value.trim(),
           password: document.getElementById("authPass").value,
-          invite_code: document.getElementById("authInvite").value.trim(),
+          invite_code: (document.getElementById("authInvite")?.value || "").trim(),
         }),
       });
       TOKEN = res.token;
@@ -1464,7 +1464,7 @@
   document.getElementById("registerBtn").onclick = () => doAuth("/api/auth/register");
   document.getElementById("demoModeBtn").onclick = () => initDemoMode();
 
-  if (API_BASE) document.getElementById("apiBaseInput").value = API_BASE;
+  const apiInp = document.getElementById("apiBaseInput"); if (apiInp && API_BASE) apiInp.value = API_BASE;
   if (API_BASE && TOKEN) initApp().catch(() => { localStorage.removeItem("jr_token"); });
 
   // v9.3 MisroTech-Inspired Post-Apply Return Prompt (tracks outbound ATS clicks & prompts on tab return)
