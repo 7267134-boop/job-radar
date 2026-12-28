@@ -91,6 +91,79 @@ function isOriginAllowed(request, env) {
   return true;
 }
 
+const WORKER_VERSION = "14.1.2-d1-optimized";
+const EDGE_CACHE_KEY_PUBLIC_JOBS = "https://cache.job-radar.internal/v1/jobs/public";
+const EDGE_CACHE_KEY_PUBLIC_HEALTH = "https://cache.job-radar.internal/v1/health/public";
+
+function getEdgeCache() {
+  try {
+    return (typeof caches !== "undefined" && caches && caches.default) ? caches.default : null;
+  } catch {
+    return null;
+  }
+}
+
+async function withCorsSafeEdgeCache(request, env, ctx, cacheKeyUrl, ttlSec, producerFn) {
+  const cache = getEdgeCache();
+  const cacheReq = new Request(cacheKeyUrl, { method: "GET" });
+  if (cache) {
+    try {
+      const hit = await cache.match(cacheReq);
+      if (hit) {
+        const bodyText = await hit.text();
+        return new Response(bodyText, {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            ...buildHeaders(request, env, {
+              "Cache-Control": `public, max-age=${ttlSec}`,
+              "X-Cache": "HIT",
+            }),
+          },
+        });
+      }
+    } catch {}
+  }
+
+  const result = await producerFn();
+  if (result && result.__rawResponse) return result.__rawResponse;
+  const bodyText = JSON.stringify(result);
+
+  if (cache) {
+    const cacheResp = new Response(bodyText, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": `public, max-age=${ttlSec}`,
+      },
+    });
+    const putPromise = cache.put(cacheReq, cacheResp).catch(() => {});
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(putPromise);
+    else await putPromise;
+  }
+
+  return new Response(bodyText, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      ...buildHeaders(request, env, {
+        "Cache-Control": `public, max-age=${ttlSec}`,
+        "X-Cache": "MISS",
+      }),
+    },
+  });
+}
+
+function purgePublicEdgeCaches(ctx) {
+  const cache = getEdgeCache();
+  if (!cache) return;
+  const p = Promise.all([
+    cache.delete(new Request(EDGE_CACHE_KEY_PUBLIC_JOBS, { method: "GET" })).catch(() => {}),
+    cache.delete(new Request(EDGE_CACHE_KEY_PUBLIC_HEALTH, { method: "GET" })).catch(() => {}),
+  ]);
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
+}
+
 function json(data, status, request, env, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
@@ -577,8 +650,9 @@ function detectDisqualifyingSeniorityOrYoe(raw) {
 }
 
 async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") {
-  let inserted = 0, merged = 0, rejected = 0;
+  let inserted = 0, merged = 0, rejected = 0, unchanged = 0;
   const now = new Date().toISOString();
+  const EXISTING_COLS = "id, title, company, url, location, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, simhash, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, publish_status, updated_at";
 
   for (const raw of jobsList) {
     const title = stripHtmlBasic(raw.title || "").trim();
@@ -611,14 +685,22 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
     const incomingRank = rankPublisherUrl(url, srcName, company, summaryHe);
     const directAts = incomingRank.tier <= 2 ? 1 : (isDirectAtsUrl(url) ? 1 : 0);
 
+    // Layer 1a (O(1) UNIQUE index lookup on canonical_key)
     let existing = await env.DB.prepare(
-      "SELECT id, url, location, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, publish_status, updated_at FROM jobs WHERE canonical_key = ? OR canonical_url = ? ORDER BY updated_at DESC LIMIT 1"
-    ).bind(cKey, cUrl).first();
+      `SELECT ${EXISTING_COLS} FROM jobs WHERE canonical_key = ? LIMIT 1`
+    ).bind(cKey).first();
 
-    // Layer 2 Dedup: same non-confidential company + exact title + compatible city
+    // Layer 1b (O(1) indexed lookup on canonical_url — ONLY if Layer 1a missed)
+    if (!existing && cUrl) {
+      existing = await env.DB.prepare(
+        `SELECT ${EXISTING_COLS} FROM jobs WHERE canonical_url = ? ORDER BY updated_at DESC LIMIT 1`
+      ).bind(cUrl).first();
+    }
+
+    // Layer 2 Dedup (O(1) expression index on LOWER(TRIM(company)), LOWER(TRIM(title)) — ONLY if Layer 1a+1b missed)
     if (!existing && !agencyFlag && !/חסוי|confidential|stealth|tel aviv tech/i.test(company)) {
       const sameTitleRow = await env.DB.prepare(
-        "SELECT id, url, location, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, publish_status, updated_at FROM jobs WHERE LOWER(TRIM(company)) = LOWER(TRIM(?)) AND LOWER(TRIM(title)) = LOWER(TRIM(?)) ORDER BY updated_at DESC LIMIT 1"
+        `SELECT ${EXISTING_COLS} FROM jobs WHERE LOWER(TRIM(company)) = LOWER(TRIM(?)) AND LOWER(TRIM(title)) = LOWER(TRIM(?)) ORDER BY updated_at DESC LIMIT 1`
       ).bind(company, title).first();
       if (sameTitleRow) {
         const incLoc = String(raw.location || "").toLowerCase();
@@ -679,9 +761,42 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
       const isGenericLoc = (v) => !v || /^(israel|ישראל|il|n\/a|-|לא צוין)$/i.test(v);
       const bestLocation = (!isGenericLoc(incLocRaw) && isGenericLoc(extLocRaw)) ? incLocRaw : (extLocRaw || incLocRaw || "Israel");
 
+      const nextSourcesJson = JSON.stringify(sources);
+      const nextSourceUrlsJson = JSON.stringify(sourceUrls);
+
+      // No-op UPDATE guard: skip D1 write (and preserve genuine updated_at) when nothing changed
+      const isUnchanged =
+        String(existing.title || "") === title &&
+        String(existing.company || "") === company &&
+        String(existing.url || "") === String(bestUrl || "") &&
+        String(existing.location || "") === String(bestLocation || "") &&
+        String(existing.sources_json || "[]") === nextSourcesJson &&
+        String(existing.source_urls_json || "{}") === nextSourceUrlsJson &&
+        String(existing.primary_source || "") === String(bestPrimarySource || "") &&
+        Number(existing.access_tier ?? 3) === Number(bestTier ?? 3) &&
+        String(existing.published_date || "") === String(bestDate || "") &&
+        String(existing.freshness || "") === String(bestFreshness || "") &&
+        Number(existing.repost_count ?? 1) === Number(repostCount) &&
+        String(existing.simhash || "") === String(simhash || "") &&
+        Number(existing.is_direct_ats ?? 0) === Number(bestDirect) &&
+        Number(existing.agency_flag ?? 0) === Number(bestAgency) &&
+        String(existing.required_skills || "") === String(bestReq || "") &&
+        String(existing.nice_to_have_skills || "") === String(bestNice || "") &&
+        Number(existing.min_years_exp ?? 0) === Number(bestMinYrs) &&
+        String(existing.summary_he || "") === String(bestSummary || "") &&
+        String(existing.role_overview || "") === String(bestOverview || "") &&
+        String(existing.requirements_must || "") === String(bestMust || "") &&
+        String(existing.requirements_nice || "") === String(bestNiceReq || "") &&
+        String(existing.publish_status || "") === String(nextStatus || "");
+
+      if (isUnchanged) {
+        unchanged++;
+        continue;
+      }
+
       await env.DB.prepare(
         "UPDATE jobs SET title = ?, company = ?, url = ?, location = ?, sources_json = ?, source_urls_json = ?, primary_source = ?, access_tier = ?, published_date = ?, freshness = ?, repost_count = ?, simhash = ?, is_direct_ats = ?, agency_flag = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, publish_status = ?, updated_at = ? WHERE id = ?"
-      ).bind(title, company, bestUrl, bestLocation, JSON.stringify(sources), JSON.stringify(sourceUrls), bestPrimarySource, bestTier, bestDate, bestFreshness, repostCount, simhash, bestDirect, bestAgency, bestReq, bestNice, bestMinYrs, bestSummary, bestOverview, bestMust, bestNiceReq, nextStatus, now, existing.id).run();
+      ).bind(title, company, bestUrl, bestLocation, nextSourcesJson, nextSourceUrlsJson, bestPrimarySource, bestTier, bestDate, bestFreshness, repostCount, simhash, bestDirect, bestAgency, bestReq, bestNice, bestMinYrs, bestSummary, bestOverview, bestMust, bestNiceReq, nextStatus, now, existing.id).run();
       merged++;
     } else {
       const id = crypto.randomUUID();
@@ -709,7 +824,7 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
       inserted++;
     }
   }
-  return { fetched: jobsList.length, inserted, merged, rejected };
+  return { fetched: jobsList.length, inserted, merged, rejected, unchanged };
 }
 
 // ============================================================================
@@ -1645,17 +1760,27 @@ async function fetchLiveJobDetail(rawUrl) {
 }
 
 // Free Cloudflare Workers AI plain-Hebrew job distiller (10,000 free Neurons/day!)
-async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 10) {
+async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 10, opts = {}) {
   const now = new Date().toISOString();
   if (!env.AI || typeof env.AI.run !== "function") {
     return { ok: false, skipped: true, reason: "AI binding missing" };
   }
-  const candidatesRes = await env.DB.prepare(
-    "SELECT id, title, company, url, domain, location, work_mode, level, scope, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, required_skills, nice_to_have_skills, publish_status FROM jobs WHERE publish_status != 'rejected' ORDER BY CASE WHEN publish_status = 'pending_enrich' THEN 0 ELSE 1 END, updated_at DESC LIMIT 150"
+  const ENRICH_COLS = "id, title, company, url, domain, location, work_mode, level, scope, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, required_skills, nice_to_have_skills, publish_status";
+  const cap = Math.max(1, Math.min(12, maxJobs));
+
+  // Primary indexed fetch (uses idx_jobs_publish_status — 0 SCAN, 0 TEMP B-TREE)
+  const pendingRes = await env.DB.prepare(
+    `SELECT ${ENRICH_COLS} FROM jobs WHERE publish_status = 'pending_enrich' ORDER BY updated_at DESC LIMIT 30`
   ).all();
-  const candidates = (candidatesRes.results || []).filter((j) =>
-    j.publish_status === "pending_enrich" || !isCompleteHebrewJob(j)
-  ).slice(0, Math.max(1, Math.min(12, maxJobs)));
+  let candidates = (pendingRes.results || []).slice(0, cap);
+
+  // Hourly indexed safety-net check on recently published rows (at most once/hour)
+  if (!candidates.length && (opts.forceSafetyNet || new Date().getUTCMinutes() < 15)) {
+    const pubRes = await env.DB.prepare(
+      `SELECT ${ENRICH_COLS} FROM jobs WHERE publish_status = 'published' ORDER BY updated_at DESC LIMIT 40`
+    ).all();
+    candidates = (pubRes.results || []).filter((j) => !isCompleteHebrewJob(j)).slice(0, cap);
+  }
 
   if (!candidates.length) {
     return { ok: true, enriched: 0, purged: 0, remaining_check: 0, ran_at: now };
@@ -1868,7 +1993,7 @@ async function harvestDirectSources(env, batchIdx = 0) {
   }
 }
 
-async function syncFromGeminiSheet(env) {
+async function syncFromGeminiSheet(env, opts = {}) {
   const csvUrl = env.GEMINI_SHEET_CSV_URL;
   const now = new Date().toISOString();
   if (!csvUrl) return { ok: false, error: "GEMINI_SHEET_CSV_URL not configured" };
@@ -1882,12 +2007,31 @@ async function syncFromGeminiSheet(env) {
     if (text.trim().startsWith("<!DOCTYPE") || text.trim().startsWith("<html")) {
       throw new Error("הגיליון עדיין לא משותף כ-'כל מי שיש לו קישור (צפייה)'");
     }
+
+    // SHA-256 Hash Guard via kv_meta (fail-open if kv_meta not migrated yet)
+    const csvSha256 = await sha256Hex(text);
+    if (opts?.force !== true) {
+      let prevSha = "";
+      try {
+        const metaRow = await env.DB.prepare("SELECT v FROM kv_meta WHERE k = ?").bind("gemini_sheet_csv_sha256").first();
+        prevSha = metaRow?.v || "";
+      } catch {}
+      if (prevSha && prevSha === csvSha256) {
+        return { ok: true, skipped: true, reason: "sheet_unchanged", sha256: csvSha256, fetched: 0, inserted: 0, merged: 0, rejected: 0, unchanged: 0, ran_at: now };
+      }
+    }
+
     const rows = parseCsvRfc4180(text);
     const stats = await upsertJobsBatch(env, rows, "Gemini AI Scan");
+    try {
+      await env.DB.prepare(
+        "INSERT INTO kv_meta (k, v, updated_at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at"
+      ).bind("gemini_sheet_csv_sha256", csvSha256, now).run();
+    } catch {}
     await env.DB.prepare(
       "INSERT INTO sync_runs (source, fetched, inserted, merged, status, error, ran_at) VALUES (?, ?, ?, ?, 'ok', '', ?)"
     ).bind("Gemini Live Sheet", stats.fetched, stats.inserted, stats.merged, now).run();
-    return { ok: true, ...stats, ran_at: now };
+    return { ok: true, skipped: false, sha256: csvSha256, ...stats, ran_at: now };
   } catch (err) {
     const msg = String(err.message || err);
     await env.DB.prepare(
@@ -2028,8 +2172,10 @@ export default {
         const ingestKey = request.headers.get("X-Ingest-Key") || "";
         const isAdmin = Boolean(env.INGEST_KEY && timingSafeEqualStr(ingestKey, env.INGEST_KEY));
         if (!isAdmin) {
-          const cnt = await env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first();
-          return json({ ok: true, version: "14.1.0-taxonomy-studio", total_jobs: cnt?.total || 0 }, 200, request, env);
+          return withCorsSafeEdgeCache(request, env, ctx, EDGE_CACHE_KEY_PUBLIC_HEALTH, 120, async () => {
+            const cnt = await env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first();
+            return { ok: true, version: WORKER_VERSION, total_jobs: cnt?.total || 0 };
+          });
         }
 
         const deep = url.searchParams.get("deep") === "1";
@@ -2092,7 +2238,7 @@ export default {
             message_he: `סנכרון גיליון המשרות האחרון נכשל: ${lastSheetRun.error || "שגיאה לא ידועה"}`,
             message_en: `Latest live jobs sheet sync failed: ${lastSheetRun.error || "Unknown error"}`,
           });
-        } else if (Date.now() - Date.parse(lastSheetRun.ran_at || 0) > 65 * 60 * 1000) {
+        } else if (Date.now() - Date.parse(lastSheetRun.ran_at || 0) > 65 * 60 * 1000 && (!syncRuns[0] || Date.now() - Date.parse(syncRuns[0].ran_at || 0) > 65 * 60 * 1000)) {
           warnings.push({
             level: "warn",
             code: "SHEET_SYNC_STALE",
@@ -2163,7 +2309,7 @@ export default {
 
         return json({
           ok: true,
-          version: "14.1.0-taxonomy-studio",
+          version: WORKER_VERSION,
           observability_enabled: true,
           workers_ai_bound: Boolean(env.AI),
           pending_enrich_jobs: pendingEnrichJobs,
@@ -2181,7 +2327,7 @@ export default {
           warnings,
           probes,
           sync_runs: syncRuns,
-        }, 200, request, env);
+        }, 200, request, env, { "X-Cache": "BYPASS" });
       }
 
       // Auth: Register
@@ -2649,40 +2795,42 @@ export default {
         return json(payload, 200, request, env, { "Cache-Control": "public, max-age=300" });
       }
 
-      // Public Read-Only Guest Jobs Endpoint (Zero user data, zero logs)
+      // Public Read-Only Guest Jobs Endpoint (CORS-Safe Edge Cache 180s — 0 D1 reads on HIT!)
       if (path === "/api/jobs/public" && request.method === "GET") {
-        if (!(await checkRateLimit(env, `pubjobs:${ip}`, 120, 5 * 60 * 1000))) {
-          return json({ error: "Too many requests" }, 429, request, env);
-        }
-        const jobsRes = await env.DB.prepare(
-          "SELECT id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15 ORDER BY updated_at DESC LIMIT 500"
-        ).all();
-        const enriched = (jobsRes.results || [])
-          .filter((j) => hasHebrew(j.summary_he) && hasHebrew(j.role_overview) && hasHebrew(j.requirements_must))
-          .map((j) => {
-          const sources = safeJsonParse(j.sources_json, []);
-          const sourceUrls = safeJsonParse(j.source_urls_json, {});
-          const primarySource = j.primary_source || (Array.isArray(sources) && sources[0]) || inferPublisherName(j.url);
-          if (j.url && !Object.keys(sourceUrls).length) sourceUrls[primarySource] = j.url;
-          const pubRank = rankPublisherUrl(j.url, primarySource, j.company, j.summary_he);
-          return {
-            ...j,
-            summary_he: cleanHebrewArtifact(j.summary_he),
-            role_overview: cleanHebrewArtifact(j.role_overview),
-            requirements_must: cleanHebrewArtifact(j.requirements_must),
-            requirements_nice: cleanHebrewArtifact(j.requirements_nice),
-            sources: Array.isArray(sources) ? sources : [],
-            source_urls: sourceUrls,
-            primary_source: primarySource,
-            access_tier: j.access_tier || pubRank.tier,
-            no_login_direct: pubRank.no_login,
-            stage: "new",
-            applied: false,
-            starred: false,
-            hidden: false,
-          };
+        return withCorsSafeEdgeCache(request, env, ctx, EDGE_CACHE_KEY_PUBLIC_JOBS, 180, async () => {
+          if (!(await checkRateLimit(env, `pubjobs:${ip}`, 120, 5 * 60 * 1000))) {
+            return { __rawResponse: json({ error: "Too many requests" }, 429, request, env) };
+          }
+          const jobsRes = await env.DB.prepare(
+            "SELECT id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15 ORDER BY updated_at DESC LIMIT 500"
+          ).all();
+          const enriched = (jobsRes.results || [])
+            .filter((j) => hasHebrew(j.summary_he) && hasHebrew(j.role_overview) && hasHebrew(j.requirements_must))
+            .map((j) => {
+            const sources = safeJsonParse(j.sources_json, []);
+            const sourceUrls = safeJsonParse(j.source_urls_json, {});
+            const primarySource = j.primary_source || (Array.isArray(sources) && sources[0]) || inferPublisherName(j.url);
+            if (j.url && !Object.keys(sourceUrls).length) sourceUrls[primarySource] = j.url;
+            const pubRank = rankPublisherUrl(j.url, primarySource, j.company, j.summary_he);
+            return {
+              ...j,
+              summary_he: cleanHebrewArtifact(j.summary_he),
+              role_overview: cleanHebrewArtifact(j.role_overview),
+              requirements_must: cleanHebrewArtifact(j.requirements_must),
+              requirements_nice: cleanHebrewArtifact(j.requirements_nice),
+              sources: Array.isArray(sources) ? sources : [],
+              source_urls: sourceUrls,
+              primary_source: primarySource,
+              access_tier: j.access_tier || pubRank.tier,
+              no_login_direct: pubRank.no_login,
+              stage: "new",
+              applied: false,
+              starred: false,
+              hidden: false,
+            };
+          });
+          return { jobs: enriched };
         });
-        return json({ jobs: enriched }, 200, request, env, { "Cache-Control": "public, max-age=60" });
       }
 
       // Jobs + Full CRM State + Hide Rules (No internal sync_runs exposed to users)
@@ -2869,6 +3017,7 @@ export default {
         await env.DB.prepare(
           "INSERT INTO sync_runs (source, fetched, inserted, merged, status, error, ran_at) VALUES (?, ?, ?, ?, 'ok', '', ?)"
         ).bind(src, stats.fetched, stats.inserted, stats.merged, new Date().toISOString()).run();
+        if (stats.inserted > 0 || stats.merged > 0) purgePublicEdgeCaches(ctx);
         return json({ ok: true, ...stats }, 200, request, env);
       }
 
@@ -2902,7 +3051,8 @@ export default {
           return json({ error: "Forbidden: valid X-Ingest-Key required" }, 403, request, env);
         }
         const limit = Math.max(1, Math.min(12, parseInt(url.searchParams.get("limit") || "10", 10) || 10));
-        const res = await enrichJobsToPlainHebrewWithWorkersAI(env, limit);
+        const res = await enrichJobsToPlainHebrewWithWorkersAI(env, limit, { forceSafetyNet: true });
+        if (res.enriched > 0 || res.purged > 0) purgePublicEdgeCaches(ctx);
         return json(res, res.ok ? 200 : 500, request, env);
       }
 
@@ -2918,6 +3068,7 @@ export default {
         const bParam = url.searchParams.get("batch");
         const bIdx = bParam !== null ? parseInt(bParam, 10) : (Math.floor(Date.now() / (15 * 60 * 1000)) % DIRECT_HARVEST_BATCHES.length);
         const res = await harvestDirectSources(env, bIdx);
+        if (res.inserted > 0 || res.merged > 0) purgePublicEdgeCaches(ctx);
         return json(res, res.ok ? 200 : 500, request, env);
       }
 
@@ -2932,10 +3083,13 @@ export default {
         }
         const autoBatch = Math.floor(Date.now() / (15 * 60 * 1000)) % DIRECT_HARVEST_BATCHES.length;
         const [jobsRes, profRes, directRes] = await Promise.all([
-          syncFromGeminiSheet(env),
+          syncFromGeminiSheet(env, { force: true }),
           syncCompletedProfilesFromBridge(env),
           harvestDirectSources(env, autoBatch),
         ]);
+        if ((jobsRes.inserted || 0) + (jobsRes.merged || 0) + (directRes.inserted || 0) + (directRes.merged || 0) > 0) {
+          purgePublicEdgeCaches(ctx);
+        }
         const res = {
           ...jobsRes,
           inserted: (jobsRes.inserted || 0) + (directRes.inserted || 0),
