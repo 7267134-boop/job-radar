@@ -1171,11 +1171,13 @@
     else if (sortBy === "quality") filtered.sort((a, b) => b._m.quality.qualityScore - a._m.quality.qualityScore || b._m.score - a._m.score);
     else filtered.sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || ""));
 
-    FILTERED_JOBS = filtered.slice(0, 160);
+    FILTERED_JOBS = filtered.slice(0, 350);
     if (ACTIVE_CARD_IDX >= FILTERED_JOBS.length) ACTIVE_CARD_IDX = Math.max(0, FILTERED_JOBS.length - 1);
 
     const srcCnt = document.getElementById("simpleResultCount");
-    if (srcCnt) srcCnt.textContent = T("showing_jobs", FILTERED_JOBS.length);
+    if (srcCnt) srcCnt.textContent = filtered.length > FILTERED_JOBS.length
+      ? `${T("showing_jobs", FILTERED_JOBS.length)} (${isEn() ? "of" : "מתוך"} ${filtered.length})`
+      : T("showing_jobs", filtered.length);
 
     const grid = document.getElementById("jobsGrid");
     if (!FILTERED_JOBS.length) {
@@ -3787,7 +3789,11 @@
       const r2 = await fetch(API_BASE.replace(/\/+$/, "") + "/api/company-logos");
       if (r2.ok) {
         const j2 = await r2.json();
-        if (j2 && j2.logos) COMPANY_LOGOS = { ...COMPANY_LOGOS, ...j2.logos };
+        if (j2 && j2.logos) {
+          for (const [k, v] of Object.entries(j2.logos)) {
+            COMPANY_LOGOS[k] = { ...(COMPANY_LOGOS[k] || {}), ...v, ...(COMPANY_LOGOS[k]?.aliases ? { aliases: COMPANY_LOGOS[k].aliases } : {}) };
+          }
+        }
       }
     } catch {}
     if (CURRENT_MOOD === "company" && JOBS.length) renderJobs();

@@ -2196,5 +2196,24 @@
     "aliases": [
       "שמרית אילן"
     ]
+  },
+  "sentra": {
+    "name": "Sentra",
+    "domain": "sentra.io",
+    "brand_color": "#4f46e5",
+    "category": "Cyber",
+    "aliases": [
+      "sentra"
+    ]
+  },
+  "commit": {
+    "name": "Comm-IT (CommIT)",
+    "domain": "comm-it.com",
+    "brand_color": "#0284c7",
+    "category": "Enterprise/IT",
+    "aliases": [
+      "commit",
+      "comm-it"
+    ]
   }
 }
