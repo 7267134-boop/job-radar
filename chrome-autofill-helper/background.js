@@ -1,4 +1,4 @@
-// Job Radar Copilot Pro v10.1 — MV3 Service Worker (Alerts, Batch Runner, Anti-Bot Rate Gate, CRM Sync)
+// Job Radar Copilot Pro v10.2 — MV3 Service Worker (Since-Last-Ack Alerts, Daily Reminder Caps, Full Job Details, Anti-Bot Gate)
 importScripts("qa_defaults.js");
 
 const S = globalThis.JR_SHARED_V10;
@@ -12,6 +12,8 @@ const STORAGE_KEYS = [
   "jr_search_presets_v10",
   "jr_seen_jobs_v10",
   "jr_unread_alerts_v10",
+  "jr_last_ack_at_v10",
+  "jr_notif_stats_v10",
   "jr_batch_v10",
   "jr_rate_limit_v10",
   "jr_crm_outbox_v10",
@@ -19,6 +21,24 @@ const STORAGE_KEYS = [
   "jr_active_job_v10",
   "jr_last_sync_v10"
 ];
+
+function getIsraelDateKey() {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+function classifyParentDomainExt(job) {
+  const txt = `${job.domain || ""} ${job.title || ""} ${job.required_skills || ""}`.toLowerCase();
+  if (/cyber|soc|pentest|appsec|malware|grc|iam|security|siem|סייבר|אבטחת מידע/.test(txt)) return "cyber";
+  if (/qa|sdet|automation|selenium|playwright|rpa|בדיקות|אוטומציה/.test(txt)) return "qa";
+  if (/data|bi |analyst|algorithm|machine learning|ai\b|ml\b|etl|דאטה|בינה/.test(txt)) return "data";
+  if (/helpdesk|help desk|noc|sysadmin|devops|cloud|network|salesforce|sap|crm|erp|תמיכה|רשתות|סיסטם/.test(txt)) return "it";
+  if (/product|pmo|solutions|pre-sale|defense|ביטחון|מוצר|הטמעה/.test(txt)) return "product";
+  return "dev";
+}
 
 function mergeQaBank(existingList, incomingList) {
   const byId = new Map();
@@ -137,9 +157,13 @@ async function updateBadge() {
   chrome.action.setBadgeBackgroundColor({ color: "#0d9488" });
 }
 
-// Real-Time Job Alerts Polling (Cloudflare API ONLY — Zero Browser Scraping)
+// Real-Time Job Alerts Polling (Cloudflare API ONLY — Zero Browser Scraping — Strictly Since Last Ack!)
 async function pollJobsForAlerts(manual = false) {
-  const st = await getStore(["jr_profile_v98", "jr_settings_v10", "jr_auth_v10", "jr_seen_jobs_v10", "jr_unread_alerts_v10", "jr_applied_v10", "jr_hide_rules_v10"]);
+  const st = await getStore([
+    "jr_profile_v98", "jr_settings_v10", "jr_auth_v10", "jr_seen_jobs_v10",
+    "jr_unread_alerts_v10", "jr_applied_v10", "jr_hide_rules_v10",
+    "jr_last_ack_at_v10", "jr_notif_stats_v10"
+  ]);
   const cfg = { ...S.DEFAULT_SETTINGS, ...(st.jr_settings_v10 || {}) };
   const prof = st.jr_profile_v98 || {};
   if (!manual && !cfg.alertsEnabled) return { ok: true, skipped: "disabled" };
@@ -185,7 +209,9 @@ async function pollJobsForAlerts(manual = false) {
   const levelsFilter = Array.isArray(cfg.alertLevels) ? cfg.alertLevels.map((l) => String(l).toLowerCase()).filter(Boolean) : [];
 
   const now = Date.now();
-  const maxAgeMs = (Number(cfg.alertMaxAgeHours) || 24) * 3600000;
+  const maxAgeMs = (Number(cfg.alertMaxAgeHours) || 48) * 3600000;
+  const lastAckAt = Number(st.jr_last_ack_at_v10 || 0);
+  const enforceSinceAck = cfg.onlySinceLastAck !== false && lastAckAt > 0;
   const freshMatches = [];
 
   for (const j of jobs) {
@@ -198,9 +224,10 @@ async function pollJobsForAlerts(manual = false) {
 
     if (cfg.alertDirectOnly && !j.is_direct_ats) continue;
 
+    const parentDom = classifyParentDomainExt(j);
     if (prefDomains.length) {
-      const cat = String(j.category || j.domain || "").toLowerCase();
-      if (cat && !prefDomains.some((d) => cat.includes(d))) continue;
+      const cat = `${j.category || ""} ${j.domain || ""} ${parentDom}`.toLowerCase();
+      if (!prefDomains.some((d) => cat.includes(d) || d === parentDom)) continue;
     }
 
     const workRaw = `${j.work_mode || ""} ${j.location || ""} ${j.title || ""}`.toLowerCase();
@@ -226,11 +253,16 @@ async function pollJobsForAlerts(manual = false) {
       if (!lvlHit) continue;
     }
 
-    const ts = Date.parse(j.published_date || j.created_at || j.updated_at || "");
-    if (!Number.isNaN(ts) && (now - ts) > maxAgeMs) continue;
+    // Strictly count ONLY jobs added AFTER last acknowledgement click when enabled!
+    const firstSeenTs = Date.parse(j.first_seen_at || j.created_at || j.published_date || j.updated_at || "");
+    if (enforceSinceAck) {
+      if (Number.isNaN(firstSeenTs) || firstSeenTs <= lastAckAt) continue;
+    } else if (!Number.isNaN(firstSeenTs) && (now - firstSeenTs) > maxAgeMs) {
+      continue;
+    }
 
     const score = Number(j.match_score ?? j.score ?? 80);
-    if (score < (Number(cfg.alertMinScore) || 75)) continue;
+    if (score < (Number(cfg.alertMinScore) || 70)) continue;
 
     const distKm = S.distanceFromOriginKm(originInput, j.location || "");
     if (!isRemote && distKm !== null && Number(cfg.alertMaxDistanceKm) > 0 && distKm > Number(cfg.alertMaxDistanceKm)) continue;
@@ -238,9 +270,24 @@ async function pollJobsForAlerts(manual = false) {
     seenSet.add(jid);
     freshMatches.push({
       id: jid,
-      title: String(j.title || "משרה חדשה").slice(0, 120),
-      company: String(j.company || "").slice(0, 80),
+      title: String(j.title || "משרה חדשה").slice(0, 140),
+      company: String(j.company || "").slice(0, 90),
       location: String(j.location || "Israel").slice(0, 80),
+      work_mode: String(j.work_mode || "").slice(0, 40),
+      level: String(j.level || "").slice(0, 50),
+      domain: String(j.domain || "").slice(0, 70),
+      parent_domain: parentDom,
+      scope: String(j.scope || "").slice(0, 40),
+      min_years_exp: Number(j.min_years_exp ?? 0),
+      first_seen_at: String(j.first_seen_at || j.published_date || "").slice(0, 32),
+      published_date: String(j.published_date || "").slice(0, 20),
+      summary_he: String(j.summary_he || "").replace(/^\s*(?:hebrew|עברית)\s*:\s*/i, "").slice(0, 320),
+      role_overview: String(j.role_overview || "").replace(/^\s*(?:hebrew|עברית)\s*:\s*/i, "").slice(0, 700),
+      requirements_must: String(j.requirements_must || "").replace(/^\s*(?:hebrew|עברית)\s*:\s*/i, "").slice(0, 900),
+      requirements_nice: String(j.requirements_nice || "").replace(/^\s*(?:hebrew|עברית)\s*:\s*/i, "").slice(0, 450),
+      required_skills: String(j.required_skills || "").slice(0, 260),
+      primary_source: String(j.primary_source || (Array.isArray(j.sources) ? j.sources[0] : "") || "").slice(0, 60),
+      is_direct_ats: Boolean(j.is_direct_ats),
       url: cleanU,
       score,
       distKm,
@@ -248,31 +295,57 @@ async function pollJobsForAlerts(manual = false) {
     });
   }
 
-  // Ring buffer cap 2000
+  // Ring buffer cap 2000; store up to 80 rich job items in unread inbox
   const seenArr = Array.from(seenSet).slice(-2000);
-  const unread = [...freshMatches, ...(Array.isArray(st.jr_unread_alerts_v10) ? st.jr_unread_alerts_v10 : [])].slice(0, 40);
+  const existingUnread = Array.isArray(st.jr_unread_alerts_v10) ? st.jr_unread_alerts_v10 : [];
+  const seenUnreadIds = new Set();
+  const unread = [];
+  for (const item of [...freshMatches, ...existingUnread]) {
+    if (!item || !item.id || seenUnreadIds.has(item.id)) continue;
+    seenUnreadIds.add(item.id);
+    unread.push(item);
+    if (unread.length >= 80) break;
+  }
+
+  // Track daily reminder quota (Israel date) + minJobsPerNotif + maxJobsPerDigest
+  const todayKey = getIsraelDateKey();
+  const prevStats = st.jr_notif_stats_v10 || { dateKey: todayKey, count: 0 };
+  const notifStats = prevStats.dateKey === todayKey ? { ...prevStats } : { dateKey: todayKey, count: 0 };
+  const maxPerDay = Number(cfg.maxNotifsPerDay ?? 3); // 0 = unlimited
+  const minJobsTrigger = Math.max(1, Number(cfg.minJobsPerNotif || 1));
+  const maxDigest = Math.max(1, Number(cfg.maxJobsPerDigest || 10));
+  const underDailyQuota = maxPerDay === 0 || notifStats.count < maxPerDay;
+
+  let notified = false;
+  if (freshMatches.length && unread.length >= minJobsTrigger && underDailyQuota && !isQuietHours(cfg)) {
+    const shownCount = Math.min(unread.length, maxDigest);
+    const top = freshMatches[0];
+    const extraNames = freshMatches.slice(1, Math.min(3, shownCount)).map((x) => x.company).filter(Boolean).join(", ");
+    chrome.notifications.create(`jr_job::${top.id}`, {
+      type: "basic",
+      iconUrl: chrome.runtime.getURL("icons/icon128.png"),
+      title: unread.length === 1
+        ? `🎯 ${top.score}% התאמה • ${top.company}`
+        : `🎯 ${unread.length} משרות חדשות מאז העדכון האחרון!`,
+      message: unread.length === 1
+        ? `${top.title} (${top.location}${top.distKm != null ? ` • ~${top.distKm} ק"מ` : ""})`
+        : `${top.title} (${top.company})${extraNames ? ` + ${extraNames}` : ""} • לחץ בתוסף לצפייה בפרטים`,
+      buttons: [{ title: "פתח אתר Job Radar" }, { title: "התעלם" }],
+      priority: top.score >= 85 ? 2 : 1
+    });
+    notifStats.count += 1;
+    notified = true;
+  }
+
   await setStore({
     jr_seen_jobs_v10: seenArr,
     jr_unread_alerts_v10: unread,
+    jr_notif_stats_v10: notifStats,
     jr_last_poll_v10: Date.now()
   });
   await updateBadge();
 
-  if (freshMatches.length && !isQuietHours(cfg)) {
-    const top = freshMatches[0];
-    chrome.notifications.create(`jr_job::${top.id}`, {
-      type: "basic",
-      iconUrl: chrome.runtime.getURL("icons/icon128.png"),
-      title: freshMatches.length === 1
-        ? `🎯 ${top.score}% התאמה • ${top.company}`
-        : `🎯 ${freshMatches.length} משרות חדשות ב-Job Radar!`,
-      message: `${top.title} (${top.location}${top.distKm != null ? ` • ~${top.distKm} ק"מ` : ""})`,
-      buttons: [{ title: "פתח והגש עכשיו" }, { title: "הסתר" }],
-      priority: top.score >= 85 ? 2 : 1
-    });
-  }
-
-  return { ok: true, found: freshMatches.length, totalChecked: jobs.length };
+  return { ok: true, found: freshMatches.length, unreadTotal: unread.length, totalChecked: jobs.length, notified, notifsToday: notifStats.count };
 }
 
 chrome.alarms.onAlarm.addListener((alarm) => {
@@ -490,7 +563,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       await setStore(patch);
       await scheduleAlarms();
       const hideCount = Array.isArray(patch.jr_hide_rules_v10) ? patch.jr_hide_rules_v10.length : (Array.isArray(cur.jr_hide_rules_v10) ? cur.jr_hide_rules_v10.length : 0);
-      sendResponse({ ok: true, version: "10.1.0", qa_count: mergedQa.length, hide_count: hideCount, synced_at: syncedAt });
+      sendResponse({ ok: true, version: S.VERSION, qa_count: mergedQa.length, hide_count: hideCount, synced_at: syncedAt });
     });
     return true;
   }
@@ -630,6 +703,53 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         await updateBadge();
       }
       sendResponse({ ok: true, batch });
+    });
+    return true;
+  }
+
+  if (msg.type === "JR_ACK_ALERTS") {
+    const ackAt = Date.now();
+    setStore({ jr_last_ack_at_v10: ackAt, jr_unread_alerts_v10: [] }).then(async () => {
+      await updateBadge();
+      sendResponse({ ok: true, lastAckAt: ackAt });
+    });
+    return true;
+  }
+
+  if (msg.type === "JR_HIDE_JOB_FROM_EXT" && msg.job) {
+    getStore(["jr_hide_rules_v10", "jr_unread_alerts_v10"]).then(async (st) => {
+      const rules = Array.isArray(st.jr_hide_rules_v10) ? st.jr_hide_rules_v10 : [];
+      const fp = `${msg.job.company || ""}||${msg.job.title || ""}||${S.cleanJobUrl(msg.job.url || "")}`;
+      rules.unshift({ id: "ext_" + Date.now(), rule_type: "job_fingerprint", value: fp, created_at: new Date().toISOString() });
+      const unread = (Array.isArray(st.jr_unread_alerts_v10) ? st.jr_unread_alerts_v10 : []).filter((x) => x.id !== msg.job.id);
+      await setStore({ jr_hide_rules_v10: rules.slice(0, 300), jr_unread_alerts_v10: unread });
+      await updateBadge();
+      sendResponse({ ok: true, hide_count: rules.length });
+    });
+    return true;
+  }
+
+  if (msg.type === "JR_SAVE_JOB_FROM_EXT" && msg.job) {
+    getStore(["jr_crm_outbox_v10"]).then(async (st) => {
+      const outbox = Array.isArray(st.jr_crm_outbox_v10) ? st.jr_crm_outbox_v10 : [];
+      outbox.push({ kind: "CLIP_JOB", job: msg.job });
+      await setStore({ jr_crm_outbox_v10: outbox.slice(-100) });
+      broadcastToRadarTabs({ type: "JOB_RADAR_JOB_CLIPPED", job: msg.job });
+      flushCrmOutbox();
+      sendResponse({ ok: true });
+    });
+    return true;
+  }
+
+  if (msg.type === "JR_MUTE_HOST" && msg.host) {
+    getStore(["jr_settings_v10"]).then(async (st) => {
+      const cfg = { ...S.DEFAULT_SETTINGS, ...(st.jr_settings_v10 || {}) };
+      const list = Array.isArray(cfg.mutedHosts) ? [...cfg.mutedHosts] : [];
+      const h = String(msg.host).toLowerCase().trim();
+      if (h && !list.includes(h)) list.push(h);
+      cfg.mutedHosts = list.slice(0, 100);
+      await setStore({ jr_settings_v10: cfg });
+      sendResponse({ ok: true, mutedHosts: cfg.mutedHosts });
     });
     return true;
   }

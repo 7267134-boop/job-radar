@@ -1,4 +1,4 @@
-// Job Radar Copilot Pro v10.1 — Closed Shadow DOM Floating HUD & Cross-Frame Orchestrator
+// Job Radar Copilot Pro v10.2 — Closed Shadow DOM Floating HUD (Non-Intrusive + Instant Autofill Toggle)
 (() => {
   const SHARED = globalThis.JR_SHARED_V10;
   const ENGINE = globalThis.JR_ENGINE_V10;
@@ -69,6 +69,10 @@
     if (!msg || typeof msg !== "object") return;
     if (msg.type === "JR_EXEC_FILL") {
       loadExtensionState().then(async (st) => {
+        if (st.settings?.autofillEnabled === false) {
+          sendResponse({ ok: false, disabled: true, filled: 0, review: 0, honeypotsSkipped: 0 });
+          return;
+        }
         const captcha = ENGINE.detectCaptchaWall();
         if (captcha.detected) {
           sendResponse({ ok: false, captcha: captcha.provider, filled: 0, review: 0, honeypotsSkipped: 0 });
@@ -175,7 +179,7 @@
   hdrMascot.src = chrome.runtime.getURL("icons/icon48.png");
   hdrMascot.alt = "";
   const brandTxt = document.createElement("span");
-  brandTxt.textContent = "Job Radar v10.1";
+  brandTxt.textContent = "Job Radar v10.2";
   brand.append(hdrMascot, brandTxt);
   const chips = document.createElement("div");
   chips.className = "chips";
@@ -246,6 +250,18 @@
   markBtn.textContent = "✅ סמן שהוגש";
   row.append(clipBtn, markBtn);
 
+  const quietRow = document.createElement("div");
+  quietRow.className = "row";
+  const toggleAfBtn = document.createElement("button");
+  toggleAfBtn.type = "button";
+  toggleAfBtn.className = "subbtn";
+  toggleAfBtn.textContent = "⏸️ כבה השלמה";
+  const muteSiteBtn = document.createElement("button");
+  muteSiteBtn.type = "button";
+  muteSiteBtn.className = "subbtn";
+  muteSiteBtn.textContent = "🔇 אל תקפוץ פה";
+  quietRow.append(toggleAfBtn, muteSiteBtn);
+
   // Batch Runner Bar
   const batchBox = document.createElement("div");
   batchBox.className = "batch";
@@ -293,19 +309,41 @@
   foot.className = "foot";
   foot.textContent = "🛡️ Shadow DOM סגור • 6 שכבות הגנת Anti-Bot";
 
-  drawer.append(hdr, captchaBanner, dupBanner, cvCard, kpis, fillBtn, autoBar, row, batchBox, learnBox, status, foot);
+  drawer.append(hdr, captchaBanner, dupBanner, cvCard, kpis, fillBtn, autoBar, row, quietRow, batchBox, learnBox, status, foot);
   wrap.append(pill, drawer);
   shadow.append(style, wrap);
   document.documentElement.appendChild(host);
 
+  // Start collapsed by default until settings hydrate so HUD NEVER jumps over the page!
+  drawer.style.display = "none";
+  pill.style.display = "inline-flex";
+  let userManuallyExpanded = false;
+
   // Collapse / Expand
   minBtn.addEventListener("click", () => {
+    userManuallyExpanded = false;
     drawer.style.display = "none";
     pill.style.display = "inline-flex";
   });
   pill.addEventListener("click", () => {
+    userManuallyExpanded = true;
     pill.style.display = "none";
     drawer.style.display = "block";
+  });
+
+  toggleAfBtn.addEventListener("click", () => {
+    const nextOn = stateCache.settings?.autofillEnabled === false;
+    chrome.runtime.sendMessage({ type: "JR_UPDATE_SETTINGS", settings: { autofillEnabled: nextOn } }, () => {
+      stateCache.settings = { ...stateCache.settings, autofillEnabled: nextOn };
+      refreshHudUI();
+      status.textContent = nextOn ? "✅ השלמה אוטומטית הופעלה" : "⏸️ השלמה כבויה — לא נמלא אוטומטית";
+    });
+  });
+
+  muteSiteBtn.addEventListener("click", () => {
+    chrome.runtime.sendMessage({ type: "JR_MUTE_HOST", host: window.location.hostname }, () => {
+      host.style.display = "none";
+    });
   });
 
   // Click yellow KPI to scroll through needs-review fields
@@ -335,29 +373,55 @@
 
   function refreshHudUI() {
     const st = stateCache;
-    const accent = MOOD_ACCENTS[st.settings?.uiMood] || "#0f766e";
+    const cfg = st.settings || {};
+    const curHost = window.location.hostname.toLowerCase();
+    const muted = Array.isArray(cfg.mutedHosts) && cfg.mutedHosts.includes(curHost);
+    if (cfg.hideHudCompletely || muted) {
+      host.style.display = "none";
+      return;
+    }
+    host.style.display = "block";
+
+    const accent = MOOD_ACCENTS[cfg.uiMood] || "#0f766e";
     drawer.style.setProperty("--jr-accent", accent);
     drawer.style.borderColor = accent + "55";
     pill.style.borderColor = accent + "66";
-    const dial = st.settings?.automationDial || "copilot";
-    if (dial === "observer") {
+
+    const afOn = cfg.autofillEnabled !== false;
+    const dial = cfg.automationDial || "copilot";
+    toggleAfBtn.textContent = afOn ? "⏸️ כבה השלמה" : "▶️ הפעל השלמה";
+    fillBtn.disabled = !afOn;
+
+    if (!afOn) {
+      dialBadge.textContent = "⏸️ השלמה כבויה";
+      dialBadge.className = "chip amber";
+      fillBtn.textContent = "⏸️ השלמה כבויה (הפעל בתוסף)";
+      pillText.textContent = `Job Radar • מושהה ▾`;
+      if (!userManuallyExpanded) { drawer.style.display = "none"; pill.style.display = "inline-flex"; }
+    } else if (dial === "observer") {
       dialBadge.textContent = "מצב 0 • תצפית";
       dialBadge.className = "chip green";
       fillBtn.textContent = "👁️ מצב תצפית (לחץ למילוי ידני)";
-      drawer.style.display = "none";
-      pill.style.display = "inline-flex";
-    } else if (dial === "safe_auto" && st.settings?.mode3Enabled && SHARED.MODE3_ALLOWED_ATS.includes(ats.id)) {
+      pillText.textContent = `Job Radar • ${ats.label} ▾`;
+      if (!userManuallyExpanded) { drawer.style.display = "none"; pill.style.display = "inline-flex"; }
+    } else if (dial === "safe_auto" && cfg.mode3Enabled && SHARED.MODE3_ALLOWED_ATS.includes(ats.id)) {
       dialBadge.textContent = "מצב 3 • Auto בטוח";
       dialBadge.className = "chip red";
       fillBtn.textContent = "⚡ מלא טופס (Auto בטוח)";
+      pillText.textContent = `Job Radar • ${ats.label} ▾`;
+      if (!cfg.hudStartCollapsed && !userManuallyExpanded) { pill.style.display = "none"; drawer.style.display = "block"; }
     } else if (dial === "batch" || st.batch_meta) {
       dialBadge.textContent = "מצב 2 • Batch";
       dialBadge.className = "chip amber";
       fillBtn.textContent = "⚡ מלא טופס (Batch)";
+      pillText.textContent = `Job Radar • Batch ▾`;
+      if (st.batch_meta?.active || !cfg.hudStartCollapsed) { pill.style.display = "none"; drawer.style.display = "block"; }
     } else {
       dialBadge.textContent = "מצב 1 • Copilot";
       dialBadge.className = "chip";
       fillBtn.textContent = "⚡ מלא טופס (Copilot)";
+      pillText.textContent = `Job Radar • ${ats.label} ▾`;
+      if (!cfg.hudStartCollapsed && !userManuallyExpanded) { pill.style.display = "none"; drawer.style.display = "block"; }
     }
 
     const captcha = ENGINE.detectCaptchaWall();
@@ -397,11 +461,16 @@
     }
   }
 
-  // Primary Fill Action (with 6-Layer Anti-Bot Mode 3 Countdown if explicitly enabled & eligible)
+  // Primary Fill Action (respects Master Autofill ON/OFF + 6-Layer Anti-Bot Mode 3 Countdown)
   fillBtn.addEventListener("click", async () => {
     cancelMode3Countdown();
     await loadExtensionState();
     refreshHudUI();
+
+    if (stateCache.settings?.autofillEnabled === false) {
+      status.textContent = "⏸️ ההשלמה האוטומטית כבויה — הפעל אותה במתג העליון בתוסף.";
+      return;
+    }
 
     if (!stateCache.profile || !stateCache.profile.full_name) {
       status.textContent = "⚠️ אין פרופיל שמור עדיין — לחץ סנכרון באתר Job Radar.";
@@ -620,6 +689,16 @@
   setTimeout(checkSub, 1200);
   const mo = new MutationObserver(() => checkSub());
   if (document.body) mo.observe(document.body, { childList: true, subtree: true });
+
+  // Live sync when user toggles autofill/HUD settings in Popup
+  try {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "local" && changes.jr_settings_v10) {
+        stateCache.settings = { ...SHARED.DEFAULT_SETTINGS, ...(changes.jr_settings_v10.newValue || {}) };
+        refreshHudUI();
+      }
+    });
+  } catch {}
 
   // Initial state hydration
   loadExtensionState().then(refreshHudUI);

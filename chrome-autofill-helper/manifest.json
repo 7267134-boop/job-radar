@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Job Radar Copilot Pro — v10.1 Anti-Bot Edition",
-  "version": "10.1.0",
-  "description": "מילוי חכם מלא (34 שאלות דו-לשוניות, בחירות וצירוף קו\"ח), התראות משרות לפי מיקום, מצב תצפית, תור הגשה וסנכרון מלא מול Job Radar v14 — עם 6 שכבות הגנת Anti-Bot.",
+  "name": "Job Radar Copilot Pro — v10.2 Anti-Bot Edition",
+  "version": "10.2.0",
+  "description": "שליטה מלאה בהשלמה אוטומטית (כן/לא וללא קפיצות), תצוגת פרטי משרה מלאה בעברית בתוך התוסף, תזכורות חכמות לפי מכסה יומית ומונה מאז העדכון האחרון — עם 6 שכבות Anti-Bot.",
   "permissions": [
     "storage",
     "activeTab",
@@ -25,7 +25,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Job Radar Copilot Pro v10.1",
+    "default_title": "Job Radar Copilot Pro v10.2",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",

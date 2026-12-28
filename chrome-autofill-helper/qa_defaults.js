@@ -7,6 +7,10 @@
   const MODE3_ALLOWED_ATS = ["comeet", "greenhouse", "lever", "ashby"];
 
   const DEFAULT_SETTINGS = {
+    autofillEnabled: true,     // Master Quick ON/OFF switch ("כן השלמה / לא השלמה")
+    hudStartCollapsed: true,   // Start HUD as tiny non-intrusive pill (never jumps over form!)
+    hideHudCompletely: false,  // Optional zero-popup silent mode on external ATS sites
+    mutedHosts: [],            // Per-domain muted HUD list
     automationDial: "copilot", // "observer" | "copilot" | "batch" | "safe_auto"
     mode3Enabled: false,       // Hard OFF by default; restricted to MODE3_ALLOWED_ATS
     mode3DailyCap: 10,
@@ -19,8 +23,12 @@
     requireZeroYellowForAuto: true,
     alertsEnabled: true,
     pollIntervalMin: 15,
-    alertMinScore: 75,
-    alertMaxAgeHours: 24,
+    onlySinceLastAck: true,    // Count ONLY new jobs added since last click/ack!
+    maxNotifsPerDay: 3,        // Daily desktop reminder cap (0 = unlimited)
+    minJobsPerNotif: 1,        // Min accumulated new jobs before desktop alert fires
+    maxJobsPerDigest: 10,      // Max jobs summarized per reminder
+    alertMinScore: 70,
+    alertMaxAgeHours: 48,
     alertMaxDistanceKm: 45,
     alertDirectOnly: false,
     alertIncludeRemote: true,
@@ -635,7 +643,7 @@
   }
 
   globalThis.JR_SHARED_V10 = {
-    VERSION: "10.1.0",
+    VERSION: "10.2.0",
     DEFAULT_API_BASE,
     DEFAULT_WEB_BASE,
     MODE3_ALLOWED_ATS,

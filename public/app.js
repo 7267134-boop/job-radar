@@ -2606,7 +2606,7 @@
       auth_token: TOKEN,
       api_base: API_BASE
     });
-    toast("⚡ פקודת סנכרון מלאה (v10.1.0) נשלחה לתוסף הכרום");
+    toast("⚡ פקודת סנכרון מלאה (v10.2.0) נשלחה לתוסף הכרום");
   };
 
   const batchBtn = document.getElementById("startBatchBtn");
@@ -3750,7 +3750,7 @@
     });
   }
 
-  // Silent Auto-Sync helper to Chrome Extension Copilot Pro v10.1
+  // Silent Auto-Sync helper to Chrome Extension Copilot Pro v10.2
   window.__jrAutoSyncExt = (silent = true) => {
     try {
       const profile = typeof getProfileFromForm === "function" ? getProfileFromForm() : (USER?.profile || {});

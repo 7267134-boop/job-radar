@@ -2,114 +2,225 @@
 <html lang="he" dir="rtl">
 <head>
   <meta charset="utf-8" />
-  <title>Job Radar Copilot Pro v10.1</title>
+  <title>Job Radar Copilot Pro v10.2</title>
   <style>
     :root {
       --jr-a1: #0d9488;
       --jr-a2: #059669;
       --jr-a3: #0284c7;
-      --jr-bg: #f3f7f6;
+      --jr-bg: #f1f6f5;
       --jr-card: #ffffff;
-      --jr-card2: #f0f6f4;
-      --jr-text: #102027;
-      --jr-muted: #526770;
-      --jr-border: rgba(15, 23, 42, 0.09);
+      --jr-card2: #f4f9f8;
+      --jr-text: #0f1f26;
+      --jr-muted: #546973;
+      --jr-border: rgba(15, 23, 42, 0.085);
+      --jr-soft: rgba(13, 148, 136, 0.11);
     }
     html[data-theme="dark"] {
-      --jr-bg: #0f172a;
-      --jr-card: #1e293b;
-      --jr-card2: #162133;
+      --jr-bg: #0b1320;
+      --jr-card: #162235;
+      --jr-card2: #111b2b;
       --jr-text: #f1f5f9;
       --jr-muted: #94a3b8;
       --jr-border: rgba(148, 163, 184, 0.16);
+      --jr-soft: rgba(45, 212, 191, 0.15);
     }
     * { box-sizing: border-box; }
     body {
-      width: 392px;
+      width: 424px;
       margin: 0;
       font-family: "Heebo", "Rubik", system-ui, -apple-system, sans-serif;
       background: var(--jr-bg);
       color: var(--jr-text);
       font-size: 12.5px;
+      line-height: 1.45;
     }
+
+    /* Premium Gradient Header */
     .hdr {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 13px 15px;
-      background: linear-gradient(135deg, var(--jr-a1) 0%, var(--jr-a2) 60%, var(--jr-a3) 100%);
+      padding: 13px 16px;
+      background: linear-gradient(135deg, var(--jr-a1) 0%, var(--jr-a2) 55%, var(--jr-a3) 100%);
       color: #fff;
-      border-radius: 0 0 22px 22px;
-      box-shadow: 0 10px 22px -12px rgba(13, 148, 136, 0.55);
+      border-radius: 0 0 24px 24px;
+      box-shadow: 0 12px 26px -14px rgba(13, 148, 136, 0.55);
     }
-    .hdr-brand { display: flex; align-items: center; gap: 9px; }
+    .hdr-brand { display: flex; align-items: center; gap: 10px; }
     .hdr-brand img {
-      width: 34px; height: 34px; border-radius: 11px; object-fit: cover;
-      background: rgba(255,255,255,0.92); padding: 1px;
-      box-shadow: 0 4px 10px rgba(15,23,42,0.22);
+      width: 36px; height: 36px; border-radius: 12px; object-fit: cover;
+      background: rgba(255,255,255,0.94); padding: 1.5px;
+      box-shadow: 0 4px 12px rgba(15,23,42,0.22);
     }
-    .hdr h1 { margin: 0; font-size: 14px; font-weight: 800; line-height: 1.15; }
-    .hdr small { display: block; font-size: 10px; opacity: 0.9; font-weight: 600; }
+    .hdr h1 { margin: 0; font-size: 14.5px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; }
+    .hdr small { display: block; font-size: 10px; opacity: 0.92; font-weight: 600; }
     .hdr .pill {
       font-size: 10.5px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
       background: rgba(255,255,255,0.22); backdrop-filter: blur(8px); white-space: nowrap;
     }
+
+    /* Sticky Master Quick-Toggle Bar ("כן השלמה / לא השלמה" + Quiet Mode) */
+    .master-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin: 9px 12px 0; padding: 8px 11px;
+      background: var(--jr-card); border: 1.5px solid var(--jr-border);
+      border-radius: 18px; box-shadow: 0 6px 18px -14px rgba(15, 23, 42, 0.28);
+    }
+    .switch-wrap {
+      display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;
+      font-weight: 800; font-size: 12px;
+    }
+    .sw-track {
+      position: relative; width: 42px; height: 24px; border-radius: 999px;
+      background: #cbd5e1; transition: background 0.18s ease; flex-shrink: 0;
+    }
+    html[data-theme="dark"] .sw-track { background: #334155; }
+    .sw-track::after {
+      content: ""; position: absolute; top: 3px; right: 3px;
+      width: 18px; height: 18px; border-radius: 50%; background: #fff;
+      box-shadow: 0 2px 5px rgba(15,23,42,0.25); transition: transform 0.18s ease;
+    }
+    .switch-wrap input { display: none; }
+    .switch-wrap input:checked + .sw-track { background: var(--jr-a1); }
+    .switch-wrap input:checked + .sw-track::after { transform: translateX(-18px); }
+    .quiet-pill-btn {
+      border: 1.5px solid var(--jr-border); background: var(--jr-card2); color: var(--jr-muted);
+      border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 800; cursor: pointer;
+      transition: all 0.15s ease; white-space: nowrap;
+    }
+    .quiet-pill-btn.active {
+      border-color: #f59e0b; background: rgba(245, 158, 11, 0.15); color: #b45309;
+    }
+
+    /* Navigation Tabs */
     .tabs {
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
-      padding: 9px 11px 6px;
+      padding: 8px 12px 6px;
     }
     .tab {
       border: 1px solid var(--jr-border); background: var(--jr-card);
-      border-radius: 14px; padding: 8px 4px; font-size: 11px; font-weight: 800;
-      color: var(--jr-muted); cursor: pointer; transition: all 0.16s ease;
+      border-radius: 15px; padding: 8px 4px; font-size: 11px; font-weight: 800;
+      color: var(--jr-muted); cursor: pointer; transition: all 0.15s ease;
     }
+    .tab:hover { border-color: var(--jr-a1); color: var(--jr-text); }
     .tab.active {
       color: #fff; background: var(--jr-a1); border-color: var(--jr-a1);
-      box-shadow: 0 6px 14px -6px rgba(13,148,136,0.5);
+      box-shadow: 0 6px 14px -6px rgba(13,148,136,0.52);
     }
-    .body { padding: 6px 11px 12px; max-height: 465px; overflow-y: auto; }
+
+    .body { padding: 4px 12px 12px; max-height: 485px; overflow-y: auto; }
     .panel { display: none; }
     .panel.active { display: block; }
+
     .card {
       background: var(--jr-card); border: 1px solid var(--jr-border);
       border-radius: 20px; padding: 12px 13px; margin-bottom: 10px;
-      box-shadow: 0 6px 18px -14px rgba(15, 23, 42, 0.25);
+      box-shadow: 0 8px 20px -16px rgba(15, 23, 42, 0.25);
     }
     .card h3 { margin: 0 0 8px; font-size: 12.5px; font-weight: 800; color: var(--jr-a1); }
+
     .btn {
       border: none; border-radius: 999px; padding: 8px 13px; font-weight: 800; font-size: 11.5px;
       cursor: pointer; background: linear-gradient(135deg, var(--jr-a1), var(--jr-a2)); color: #fff;
-      transition: transform 0.12s ease, filter 0.12s ease;
+      transition: transform 0.12s ease, filter 0.12s ease; font-family: inherit;
     }
-    .btn:hover { filter: brightness(1.05); }
+    .btn:hover { filter: brightness(1.06); }
     .btn.sec { background: var(--jr-card2); color: var(--jr-text); border: 1px solid var(--jr-border); }
     .btn.coral { background: linear-gradient(135deg, #f43f5e, #fb7185); color: #fff; }
-    .btn.sm { padding: 6px 10px; font-size: 10.5px; }
+    .btn.amber { background: linear-gradient(135deg, #f59e0b, #ea580c); color: #fff; }
+    .btn.sm { padding: 6px 10px; font-size: 10.8px; }
     .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-    input[type="text"], input[type="number"], input[type="time"], select {
+
+    input[type="text"], input[type="search"], input[type="number"], input[type="time"], select {
       width: 100%; padding: 8px 11px; border: 1px solid var(--jr-border);
       border-radius: 13px; font-size: 12px; margin-bottom: 6px;
-      background: var(--jr-card2); color: var(--jr-text);
+      background: var(--jr-card2); color: var(--jr-text); font-family: inherit;
     }
     label.chk {
       display: flex; align-items: center; gap: 8px; font-size: 11.5px;
       margin-bottom: 7px; cursor: pointer; font-weight: 600;
     }
+    label.chk input { accent-color: var(--jr-a1); }
+
     .meter { height: 7px; background: var(--jr-card2); border-radius: 999px; overflow: hidden; margin: 5px 0 9px; }
     .meter > div { height: 100%; background: linear-gradient(90deg, var(--jr-a1), var(--jr-a3)); width: 0%; border-radius: 999px; transition: width 0.3s ease; }
+
+    /* Since-Last-Ack Strip */
+    .ack-strip {
+      display: flex; flex-direction: column; gap: 7px;
+      padding: 10px 12px; border-radius: 18px; margin-bottom: 10px;
+      background: linear-gradient(135deg, var(--jr-soft), var(--jr-card));
+      border: 1.5px solid rgba(13, 148, 136, 0.25);
+    }
+    .ack-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; font-weight: 800; }
+    .ack-sub { font-size: 10.8px; color: var(--jr-muted); font-weight: 600; }
+
+    /* Rich Filter Pills inside Extension */
+    .filter-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 7px; }
+    .fchip {
+      border: 1px solid var(--jr-border); background: var(--jr-card2); color: var(--jr-muted);
+      border-radius: 999px; padding: 4px 9px; font-size: 10.8px; font-weight: 700; cursor: pointer;
+      transition: all 0.14s ease; font-family: inherit;
+    }
+    .fchip:hover { border-color: var(--jr-a1); color: var(--jr-text); }
+    .fchip.active { background: var(--jr-a1); border-color: var(--jr-a1); color: #fff; }
+    .filter-inline-row { display: grid; grid-template-columns: 1fr 112px; gap: 6px; margin-bottom: 6px; }
+    .filter-inline-row input, .filter-inline-row select { margin-bottom: 0; }
+
+    /* Job Card Items in List */
+    .job-item {
+      border: 1.5px solid var(--jr-border); border-radius: 17px;
+      padding: 10px 12px; margin-bottom: 7px; background: var(--jr-card2);
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .job-item:hover {
+      border-color: var(--jr-a1); background: var(--jr-card);
+      transform: translateY(-1px); box-shadow: 0 8px 18px -12px rgba(13, 148, 136, 0.35);
+    }
+    .job-item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+    .job-item-title { font-weight: 800; font-size: 12.5px; color: var(--jr-text); line-height: 1.3; }
+    .score-pill {
+      font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+      background: var(--jr-soft); color: var(--jr-a1); white-space: nowrap; flex-shrink: 0;
+    }
+    .job-item-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+    .mini-tag {
+      font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+      background: var(--jr-card); border: 1px solid var(--jr-border); color: var(--jr-muted);
+    }
+    .mini-tag.direct { border-color: rgba(16, 185, 129, 0.35); color: #047857; background: rgba(16, 185, 129, 0.1); }
+    .job-item-sum { font-size: 11px; color: var(--jr-muted); margin-top: 5px; line-height: 1.38; }
+
+    /* Inline Rich Job Detail View (Like Website — NO instant jump away!) */
+    .detail-pane { display: none; }
+    .detail-pane.active { display: block; }
+    .detail-box {
+      background: var(--jr-card2); border: 1px solid var(--jr-border);
+      border-radius: 15px; padding: 9px 11px; margin-top: 8px;
+    }
+    .detail-box-title { font-size: 11.5px; font-weight: 800; color: var(--jr-a1); margin-bottom: 5px; }
+    .detail-list { margin: 0; padding-inline-start: 16px; font-size: 11.5px; color: var(--jr-text); }
+    .detail-list li { margin-bottom: 3px; line-height: 1.4; }
+    .skill-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+    .skill-tag {
+      font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+      background: var(--jr-soft); color: var(--jr-a1);
+    }
+    .detail-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+
     .item {
       border: 1px solid var(--jr-border); border-radius: 15px;
       padding: 9px 11px; margin-bottom: 7px; background: var(--jr-card2);
     }
-    .sync-grid {
-      display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 8px;
-    }
+    .sync-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 8px; }
     .sync-chip {
       border-radius: 13px; padding: 7px 9px; background: var(--jr-card2);
-      border: 1px solid var(--jr-border); font-size: 10.8px; font-weight: 700;
+      border: 1px solid var(--jr-border); font-size: 10.5px; font-weight: 700; color: var(--jr-muted);
     }
-    .sync-chip b { display: block; color: var(--jr-text); font-size: 12px; margin-top: 1px; }
+    .sync-chip b { display: block; color: var(--jr-text); font-size: 11.8px; margin-top: 1px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
     .muted { color: var(--jr-muted); font-size: 11px; }
     .toast { font-size: 11.5px; font-weight: 800; color: var(--jr-a1); text-align: center; min-height: 16px; margin-top: 4px; }
     .dial-opt {
@@ -131,26 +242,117 @@
       <img src="icons/icon48.png" alt="Job Radar Mascot" />
       <div>
         <h1>Job Radar Copilot</h1>
-        <small>גרסה v10.1 • Anti-Bot</small>
+        <small>גרסה v10.2 • Anti-Bot + פרטי משרה</small>
       </div>
     </div>
     <span id="hdrSync" class="pill">⏳ טוען...</span>
   </div>
 
+  <!-- Master Quick Control Bar: Instant Autofill ON/OFF + Zero-Popup Quiet Toggle -->
+  <div class="master-bar">
+    <label class="switch-wrap" title="כבה או הפעל השלמת טפסים אוטומטית בלחיצה">
+      <input type="checkbox" id="masterAutofillToggle" checked />
+      <span class="sw-track"></span>
+      <span id="masterAutofillLabel">⚡ השלמה: פעילה</span>
+    </label>
+    <button type="button" id="quickQuietHudBtn" class="quiet-pill-btn" title="הסתר חלונית צפה בטפסים (אפס קפיצות)">🔕 אל תקפוץ בטפסים</button>
+  </div>
+
   <div class="tabs" role="tablist">
-    <button class="tab active" data-t="alerts" role="tab">🔔 התראות</button>
-    <button class="tab" data-t="apply" role="tab">⚡ הגשה ותור</button>
+    <button class="tab active" data-t="alerts" role="tab">🔔 משרות</button>
+    <button class="tab" data-t="apply" role="tab">⚡ הגשה</button>
     <button class="tab" data-t="qa" role="tab">💬 שאלות</button>
-    <button class="tab" data-t="settings" role="tab">⚙️ אנטי-בוט</button>
+    <button class="tab" data-t="settings" role="tab">⚙️ בקרה</button>
   </div>
 
   <div class="body">
-    <!-- TAB 1: ALERTS & SYNC SUMMARY -->
+    <!-- TAB 1: SINCE-LAST-ACK JOBS, RICH FILTERS & INLINE JOB DETAILS -->
     <section id="p-alerts" class="panel active">
+      <!-- List Mode -->
+      <div id="alertsListView">
+        <div class="ack-strip">
+          <div class="ack-top">
+            <span id="lastAckTitle">🕒 משרות חדשות מאז העדכון האחרון</span>
+            <span id="notifsTodayBadge" class="mini-tag">🔔 0/3 היום</span>
+          </div>
+          <div id="lastAckSub" class="ack-sub">טוען נתוני סנכרון...</div>
+          <div class="row">
+            <button id="pollNowBtn" class="btn sm">🔄 בדוק חדשות עכשיו</button>
+            <button id="ackAlertsBtn" class="btn sec sm" title="אפס מונה והצג בהמשך רק משרות שיעלו מעכשיו">✅ עדכן ואפס מונה</button>
+            <button id="openRadarBtn" class="btn sec sm">🌐 פתח אתר</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content:space-between;margin-bottom:7px">
+            <h3 style="margin:0">🎯 סינון ובקרה (<span id="alertsVisibleCnt">0</span>)</h3>
+            <span id="syncCityShort" class="mini-tag">📍 לוד</span>
+          </div>
+          <div class="filter-inline-row">
+            <input type="search" id="alertSearchInput" placeholder="🔍 חפש תפקיד, חברה או כלי..." />
+            <select id="quickRadiusSel" aria-label="רדיוס מרחק">
+              <option value="0">כל מרחק</option>
+              <option value="15">עד 15 ק"מ</option>
+              <option value="30">עד 30 ק"מ</option>
+              <option value="45">עד 45 ק"מ</option>
+              <option value="70">עד 70 ק"מ</option>
+              <option value="120">עד 120 ק"מ</option>
+            </select>
+          </div>
+          <div id="alertDomainChips" class="filter-chips"></div>
+          <div id="alertQuickChips" class="filter-chips"></div>
+          <div class="muted" style="margin-bottom:7px">👆 לחץ על כל משרה להצגת מלוא הפרטים והדרישות כאן (בלי לקפוץ ישר לאתר).</div>
+          <div id="alertsList"></div>
+        </div>
+      </div>
+
+      <!-- Rich Inline Job Details View (Opens on click — zero forced tab jump!) -->
+      <div id="jobDetailPane" class="detail-pane">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;margin-bottom:8px">
+            <button id="detailBackBtn" class="btn sec sm">→ חזרה לרשימת המשרות</button>
+            <span id="detailScorePill" class="score-pill">✨ 85%</span>
+          </div>
+          <div id="detailTitle" style="font-size:15px;font-weight:800;line-height:1.3"></div>
+          <div id="detailCompLoc" class="muted" style="font-weight:700;margin-top:3px"></div>
+          <div id="detailTags" class="job-item-meta" style="margin-top:7px"></div>
+
+          <div id="detailOverviewBox" class="detail-box">
+            <div class="detail-box-title">🎯 מה כוללת המשרה</div>
+            <ul id="detailOverviewList" class="detail-list"></ul>
+          </div>
+
+          <div id="detailMustBox" class="detail-box">
+            <div class="detail-box-title">✅ דרישות חובה</div>
+            <ul id="detailMustList" class="detail-list"></ul>
+          </div>
+
+          <div id="detailSkillsBox" class="detail-box">
+            <div class="detail-box-title">🛠️ טכנולוגיות וכלים</div>
+            <div id="detailSkillsTags" class="skill-tags"></div>
+          </div>
+
+          <div id="detailNiceBox" class="detail-box" style="display:none">
+            <div class="detail-box-title">✨ יתרונות</div>
+            <ul id="detailNiceList" class="detail-list"></ul>
+          </div>
+
+          <div class="detail-actions">
+            <button id="detailOpenApplyBtn" class="btn">🚀 פתח להגשה ↗</button>
+            <button id="detailSaveBtn" class="btn sec">🔖 שמור ל-CRM</button>
+            <button id="detailMarkAppliedBtn" class="btn sec">✅ סמן כהוגש</button>
+            <button id="detailHideBtn" class="btn coral">🚫 אל תציג יותר</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: APPLY, 4-MODE DIAL, BATCH & CV CACHE -->
+    <section id="p-apply" class="panel">
       <div class="card">
-        <h3>📡 סטטוס סנכרון מול Job Radar v14</h3>
-        <div id="syncInfo" class="muted" style="margin-bottom:8px">בודק חיבור...</div>
-        <div id="syncedFiltersGrid" class="sync-grid">
+        <h3>📡 סנכרון ומכסת אנטי-בוט</h3>
+        <div id="syncInfo" class="muted" style="margin-bottom:7px">בודק חיבור...</div>
+        <div class="sync-grid">
           <div class="sync-chip">📍 מיקום ורדיוס<b id="syncCityVal">לוד • 45 ק"מ</b></div>
           <div class="sync-chip">🚫 חוקי הסתרה<b id="syncHideVal">0 פעילים</b></div>
           <div class="sync-chip">💬 בנק שאלות<b id="syncQaVal">34 כללים</b></div>
@@ -158,27 +360,13 @@
         </div>
         <div class="muted" id="dailyCapTxt">הגשות מצב 3 היום: 0/10</div>
         <div class="meter"><div id="dailyCapBar"></div></div>
-        <div class="row">
-          <button id="pollNowBtn" class="btn sm">🔄 בדוק משרות עכשיו</button>
-          <button id="openRadarBtn" class="btn sec sm">🌐 פתח מרכז בקרה</button>
-        </div>
       </div>
-      <div class="card">
-        <div class="row" style="justify-content:space-between;margin-bottom:7px">
-          <h3 style="margin:0">🔔 משרות חדשות (לא נקראו)</h3>
-          <button id="clearAlertsBtn" class="btn sec sm">נקה הכל</button>
-        </div>
-        <div id="alertsList"></div>
-      </div>
-    </section>
 
-    <!-- TAB 2: APPLY, 4-MODE DIAL, BATCH & CV CACHE -->
-    <section id="p-apply" class="panel">
       <div class="card">
         <h3>🎛️ בורר מצבי עבודה (4 מצבים)</h3>
         <label class="dial-opt" id="lblObserver">
           <input type="radio" name="dial" value="observer" />
-          <div><b>מצב 0 — תצפית ושמירה בלבד (Observer)</b><div class="muted">לא ממלא אוטומטית; כפתור ממוזער לשמירה ותזכורת כפילויות.</div></div>
+          <div><b>מצב 0 — תצפית ושמירה בלבד (Observer)</b><div class="muted">לא ממלא אוטומטית; כפתור ממוזער לשמירה וזיהוי כפילויות.</div></div>
         </label>
         <label class="dial-opt" id="lblCopilot">
           <input type="radio" name="dial" value="copilot" />
@@ -228,22 +416,79 @@
       </div>
     </section>
 
-    <!-- TAB 4: SETTINGS & 6 ANTI-BOT LAYERS -->
+    <!-- TAB 4: REMINDER QUOTAS, QUIET HUD & 6 ANTI-BOT LAYERS -->
     <section id="p-settings" class="panel">
       <div class="card">
-        <h3>🔔 הגדרות התראות מסונכרנות</h3>
-        <label class="chk"><input type="checkbox" id="cfgAlertsOn" /> הפעל התראות משרות חדשות ברקע</label>
-        <label class="chk"><input type="checkbox" id="cfgDirectOnly" /> התרא רק על משרות Direct ATS</label>
+        <h3>🎛️ בקרת השלמה וחלונית צפה (ללא קפיצות)</h3>
+        <label class="chk"><input type="checkbox" id="cfgAutofillOn" /> הפעל השלמת טפסים אוטומטית (כן / לא)</label>
+        <label class="chk"><input type="checkbox" id="cfgHudCollapsed" /> פתח תמיד ככפתור קטן ממוזער (לא יקפוץ ויכסה את הדף)</label>
+        <label class="chk"><input type="checkbox" id="cfgHideHud" /> הסתר חלונית צפה לחלוטין באתרי משרות</label>
+        <div class="row" style="justify-content:space-between;margin-top:4px">
+          <span id="mutedHostsInfo" class="muted">אתרים מושתקים: 0</span>
+          <button id="clearMutedHostsBtn" class="btn sec sm" type="button">↺ בטל השתקות</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>🔔 בקרת תזכורות, מכסות וסינון רקע</h3>
+        <label class="chk"><input type="checkbox" id="cfgAlertsOn" /> הפעל תזכורות על משרות חדשות ברקע</label>
+        <label class="chk"><input type="checkbox" id="cfgOnlySinceAck" /> ספור והתרע רק על משרות שנוספו מאז העדכון האחרון</label>
+        <label class="chk"><input type="checkbox" id="cfgDirectOnly" /> התרא רק על משרות Direct ATS ישירות</label>
+
+        <div class="grid-2">
+          <div>
+            <div class="muted">כמה תזכורות ביום:</div>
+            <select id="cfgMaxNotifsDay">
+              <option value="1">פעם 1 ביום</option>
+              <option value="2">2 פעמים ביום</option>
+              <option value="3">3 פעמים ביום</option>
+              <option value="5">5 פעמים ביום</option>
+              <option value="10">10 פעמים ביום</option>
+              <option value="0">ללא הגבלה</option>
+            </select>
+          </div>
+          <div>
+            <div class="muted">התרא ממינימום משרות:</div>
+            <select id="cfgMinJobsNotif">
+              <option value="1">מכל משרה (1+)</option>
+              <option value="3">מ-3 משרות חדשות</option>
+              <option value="5">מ-5 משרות חדשות</option>
+              <option value="10">מ-10 משרות חדשות</option>
+            </select>
+          </div>
+          <div>
+            <div class="muted">כמות משרות בסיכום:</div>
+            <select id="cfgMaxDigest">
+              <option value="5">עד 5 משרות</option>
+              <option value="10">עד 10 משרות</option>
+              <option value="20">עד 20 משרות</option>
+              <option value="30">עד 30 משרות</option>
+            </select>
+          </div>
+          <div>
+            <div class="muted">תדירות בדיקה:</div>
+            <select id="cfgPollMin">
+              <option value="5">כל 5 דקות</option>
+              <option value="15">כל 15 דקות</option>
+              <option value="30">כל 30 דקות</option>
+              <option value="60">כל שעה</option>
+              <option value="180">כל 3 שעות</option>
+            </select>
+          </div>
+          <div>
+            <div class="muted">עיר מוצא למרחק:</div>
+            <input type="text" id="cfgUserCity" placeholder="לוד / תל אביב / חיפה" />
+          </div>
+          <div>
+            <div class="muted">מרחק מקסימלי (ק"מ, 0=הכל):</div>
+            <input type="number" id="cfgMaxDistKm" min="0" max="250" value="45" />
+          </div>
+        </div>
+
         <div class="muted">ציון התאמה מינימלי (%):</div>
-        <input type="number" id="cfgMinScore" min="40" max="98" value="75" />
-        <div class="muted">תדירות בדיקה (בדקות):</div>
-        <select id="cfgPollMin">
-          <option value="5">כל 5 דקות</option>
-          <option value="10">כל 10 דקות</option>
-          <option value="15">כל 15 דקות</option>
-          <option value="30">כל 30 דקות</option>
-        </select>
-        <label class="chk"><input type="checkbox" id="cfgQuietOn" /> שעות שקט (שעון ישראל)</label>
+        <input type="number" id="cfgMinScore" min="40" max="98" value="70" />
+
+        <label class="chk"><input type="checkbox" id="cfgQuietOn" /> שעות שקט ללא התראות (שעון ישראל)</label>
         <div class="row">
           <input type="time" id="cfgQuietStart" value="22:00" style="flex:1" />
           <input type="time" id="cfgQuietEnd" value="08:00" style="flex:1" />
@@ -258,7 +503,7 @@
         <div class="muted">מכסה יומית מקסימלית למצב 3 (1–20):</div>
         <input type="number" id="cfgDailyCap" min="1" max="20" value="10" />
         <div class="muted" style="color:#e11d48;font-weight:700;margin-bottom:8px">🔒 נעול קבוע: חסימת LinkedIn + עצירת CAPTCHA + דילוג Honeypot + הגנה על ת"ז ובדיקת רקע</div>
-        <button id="saveCfgBtn" class="btn" style="width:100%">💾 שמור הגדרות</button>
+        <button id="saveCfgBtn" class="btn" style="width:100%">💾 שמור את כל ההגדרות</button>
       </div>
     </section>
 
