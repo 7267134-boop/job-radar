@@ -454,6 +454,13 @@ function hasHebrew(s) {
   return /[\u0590-\u05ff]/.test(String(s || ""));
 }
 
+function cleanHebrewArtifact(s) {
+  return String(s || "")
+    .replace(/^\s*(?:hebrew|עברית)\s*:\s*/i, "")
+    .replace(/\|\s*(?:hebrew|עברית)\s*:\s*/gi, "| ")
+    .trim();
+}
+
 function pickBestStructuredText(incoming, existing) {
   const inc = String(incoming || "").trim();
   const ext = String(existing || "").trim();
@@ -591,10 +598,10 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
     const reqSkills = (raw.required_skills || "").trim();
     const niceSkills = (raw.nice_to_have_skills || "").trim();
     const minYears = parseMinYears(raw.min_years_exp);
-    const summaryHe = (raw.summary_he || "").trim();
-    const roleOverview = (raw.role_overview || "").trim();
-    const reqMust = (raw.requirements_must || "").trim();
-    const reqNice = (raw.requirements_nice || "").trim();
+    const summaryHe = cleanHebrewArtifact(raw.summary_he || "");
+    const roleOverview = cleanHebrewArtifact(raw.role_overview || "");
+    const reqMust = cleanHebrewArtifact(raw.requirements_must || "");
+    const reqNice = cleanHebrewArtifact(raw.requirements_nice || "");
     const agencyFlag = detectAgencyFlag({ company, title, summary_he: summaryHe, url });
     const simhash = computeSimpleSimhash(`${company} ${title} ${reqSkills}`);
     const normDate = normalizeIsoDate(raw.published_date);
@@ -667,9 +674,14 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
         repostCount += 1;
       }
 
+      const incLocRaw = String(raw.location || "").trim();
+      const extLocRaw = String(existing.location || "").trim();
+      const isGenericLoc = (v) => !v || /^(israel|ישראל|il|n\/a|-|לא צוין)$/i.test(v);
+      const bestLocation = (!isGenericLoc(incLocRaw) && isGenericLoc(extLocRaw)) ? incLocRaw : (extLocRaw || incLocRaw || "Israel");
+
       await env.DB.prepare(
-        "UPDATE jobs SET title = ?, company = ?, url = ?, sources_json = ?, source_urls_json = ?, primary_source = ?, access_tier = ?, published_date = ?, freshness = ?, repost_count = ?, simhash = ?, is_direct_ats = ?, agency_flag = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, publish_status = ?, updated_at = ? WHERE id = ?"
-      ).bind(title, company, bestUrl, JSON.stringify(sources), JSON.stringify(sourceUrls), bestPrimarySource, bestTier, bestDate, bestFreshness, repostCount, simhash, bestDirect, bestAgency, bestReq, bestNice, bestMinYrs, bestSummary, bestOverview, bestMust, bestNiceReq, nextStatus, now, existing.id).run();
+        "UPDATE jobs SET title = ?, company = ?, url = ?, location = ?, sources_json = ?, source_urls_json = ?, primary_source = ?, access_tier = ?, published_date = ?, freshness = ?, repost_count = ?, simhash = ?, is_direct_ats = ?, agency_flag = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, publish_status = ?, updated_at = ? WHERE id = ?"
+      ).bind(title, company, bestUrl, bestLocation, JSON.stringify(sources), JSON.stringify(sourceUrls), bestPrimarySource, bestTier, bestDate, bestFreshness, repostCount, simhash, bestDirect, bestAgency, bestReq, bestNice, bestMinYrs, bestSummary, bestOverview, bestMust, bestNiceReq, nextStatus, now, existing.id).run();
       merged++;
     } else {
       const id = crypto.randomUUID();
@@ -677,6 +689,10 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
       const initStatus = isCompleteHebrewJob({ summary_he: summaryHe, role_overview: roleOverview, requirements_must: reqMust })
         ? "published"
         : "pending_enrich";
+      const discRaw = String(raw.discovered_at || raw.first_seen_at || "").trim();
+      const firstSeenIso = (discRaw && !Number.isNaN(Date.parse(discRaw.replace(" ", "T"))))
+        ? new Date(Date.parse(discRaw.replace(" ", "T"))).toISOString()
+        : now;
       await env.DB.prepare(
         `INSERT INTO jobs (id, canonical_key, canonical_url, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, simhash, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, sources_json, source_urls_json, primary_source, access_tier, priority, publish_status, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -685,7 +701,7 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
         raw.location || "Israel", raw.work_mode || "Hybrid", levelVal,
         raw.scope || "Flexible", domainVal,
         raw.freshness || "עדכני: 3-7 ימים", normDate || now.slice(0, 10),
-        raw.first_seen_at || now, simhash, directAts, agencyFlag,
+        firstSeenIso, simhash, directAts, agencyFlag,
         reqSkills, niceSkills, minYears, summaryHe, roleOverview, reqMust, reqNice,
         JSON.stringify([srcName]), JSON.stringify(sourceUrls), srcName, incomingRank.tier,
         raw.priority || "בינונית", initStatus, now, now
@@ -2013,7 +2029,7 @@ export default {
         const isAdmin = Boolean(env.INGEST_KEY && timingSafeEqualStr(ingestKey, env.INGEST_KEY));
         if (!isAdmin) {
           const cnt = await env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first();
-          return json({ ok: true, version: "14.0.0-unified-studio", total_jobs: cnt?.total || 0 }, 200, request, env);
+          return json({ ok: true, version: "14.1.0-taxonomy-studio", total_jobs: cnt?.total || 0 }, 200, request, env);
         }
 
         const deep = url.searchParams.get("deep") === "1";
@@ -2147,7 +2163,7 @@ export default {
 
         return json({
           ok: true,
-          version: "14.0.0-unified-studio",
+          version: "14.1.0-taxonomy-studio",
           observability_enabled: true,
           workers_ai_bound: Boolean(env.AI),
           pending_enrich_jobs: pendingEnrichJobs,
@@ -2610,26 +2626,20 @@ export default {
             if (resp.ok) {
               const csvTxt = await resp.text();
               const rows = parseCsvRfc4180(csvTxt);
-              if (rows.length > 1) {
-                const hdr = rows[0].map((h) => String(h || "").trim().toLowerCase());
-                const idx = (k) => hdr.indexOf(k);
-                const iSlug = idx("company_slug"), iName = idx("company_name"), iDom = idx("official_domain"),
-                  iLogo = idx("logo_url"), iBanner = idx("banner_url"), iColor = idx("brand_color"), iCat = idx("category");
-                for (let r = 1; r < rows.length; r++) {
-                  const row = rows[r];
-                  const slug = String((iSlug >= 0 ? row[iSlug] : "") || "").trim().toLowerCase();
-                  if (!slug) continue;
-                  const lUrl = String((iLogo >= 0 ? row[iLogo] : "") || "").trim();
-                  const bUrl = String((iBanner >= 0 ? row[iBanner] : "") || "").trim();
-                  logos[slug] = {
-                    name: String((iName >= 0 ? row[iName] : "") || "").trim(),
-                    domain: String((iDom >= 0 ? row[iDom] : "") || "").trim(),
-                    logo_url: (lUrl === "mascot" || /^https:\/\//i.test(lUrl)) ? lUrl : "",
-                    banner_url: /^https:\/\//i.test(bUrl) ? bUrl : "",
-                    brand_color: /^#[0-9a-f]{3,8}$/i.test(String((iColor >= 0 ? row[iColor] : "") || "").trim()) ? String(row[iColor]).trim() : "",
-                    category: String((iCat >= 0 ? row[iCat] : "") || "").trim(),
-                  };
-                }
+              for (const row of rows) {
+                const slug = String(row.company_slug || "").trim().toLowerCase();
+                if (!slug) continue;
+                const lUrl = String(row.logo_url || "").trim();
+                const bUrl = String(row.banner_url || "").trim();
+                const clr = String(row.brand_color || "").trim();
+                logos[slug] = {
+                  name: String(row.company_name || "").trim(),
+                  domain: String(row.official_domain || "").trim(),
+                  logo_url: (lUrl === "mascot" || /^https:\/\//i.test(lUrl)) ? lUrl : "",
+                  banner_url: /^https:\/\//i.test(bUrl) ? bUrl : "",
+                  brand_color: /^#[0-9a-f]{3,8}$/i.test(clr) ? clr : "",
+                  category: String(row.category || "").trim(),
+                };
               }
             }
           }
@@ -2657,6 +2667,10 @@ export default {
           const pubRank = rankPublisherUrl(j.url, primarySource, j.company, j.summary_he);
           return {
             ...j,
+            summary_he: cleanHebrewArtifact(j.summary_he),
+            role_overview: cleanHebrewArtifact(j.role_overview),
+            requirements_must: cleanHebrewArtifact(j.requirements_must),
+            requirements_nice: cleanHebrewArtifact(j.requirements_nice),
             sources: Array.isArray(sources) ? sources : [],
             source_urls: sourceUrls,
             primary_source: primarySource,
@@ -2692,6 +2706,10 @@ export default {
           const derivedStage = st.stage && VALID_STAGES.has(st.stage) ? st.stage : (st.applied ? "applied" : "new");
           return {
             ...j,
+            summary_he: cleanHebrewArtifact(j.summary_he),
+            role_overview: cleanHebrewArtifact(j.role_overview),
+            requirements_must: cleanHebrewArtifact(j.requirements_must),
+            requirements_nice: cleanHebrewArtifact(j.requirements_nice),
             sources: Array.isArray(sources) ? sources : [],
             source_urls: sourceUrls,
             primary_source: primarySource,

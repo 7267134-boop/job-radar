@@ -921,8 +921,112 @@
     return { primary: isStudent ? entry.student : entry.junior, student: entry.student, junior: entry.junior, isStudent };
   }
 
+  // ===== v14.1 Two-Level Hierarchical Domain Taxonomy (Root Domain -> Sub-Categories) =====
+  const JOB_TAXONOMY = [
+    {
+      id: "cyber", emoji: "🛡️", labelHe: "סייבר ואבטחת מידע", labelEn: "Cybersecurity",
+      subs: [
+        { id: "soc", labelHe: "SOC / Blue Team", labelEn: "SOC / Blue Team", kw: ["soc", "blue team", "siem", "soar", "edr", "xdr", "mdr", "splunk", "sentinel", "qradar", "chronicle", "cortex", "incident response", "alert triage", "אנליסט סייבר", "מרכז בקרה", "הגנת סייבר", "תגובה לאירועים"], domains: ["cyber soc / blue team"] },
+        { id: "pentest", labelHe: "Pentest / AppSec", labelEn: "Pentest & AppSec", kw: ["pentest", "penetration test", "pentester", "red team", "offensive", "appsec", "application security", "owasp", "burp", "bug bounty", "devsecops", "בדיקות חדירה", "סייבר התקפי", "אבטחת אפליקציות"], domains: ["pentest & appsec"] },
+        { id: "research", labelHe: "מחקר אבטחה ונוזקות", labelEn: "Security Research", kw: ["security research", "security researcher", "malware", "reverse engineering", "ghidra", "ida pro", "exploit", "vulnerability research", "binary analysis", "חוקר אבטחה", "ניתוח נוזקות", "הנדסה לאחור"], domains: ["security research / malware"] },
+        { id: "grc", labelHe: "GRC / IAM / ציות", labelEn: "GRC & IAM", kw: ["grc", "iam", "identity", "access management", "okta", "entra", "cyberark", "iso 27001", "soc 2", "gdpr", "compliance", "risk assessment", "governance", "dlp", "ניהול זהויות", "רגולציה", "ציות", "בקרת אבטחה"], domains: ["grc & iam"] },
+        { id: "cloud_sec", labelHe: "אבטחת ענן / CloudSec", labelEn: "Cloud Security", kw: ["cloud security", "cloudsec", "cnapp", "cspm", "devsecops", "wiz", "upwind", "orca", "aqua", "kubernetes security", "aws security", "אבטחת ענן"], domains: [] },
+        { id: "threat_intel", labelHe: "Threat Intel / DFIR", labelEn: "Threat Intel & DFIR", kw: ["threat intel", "threat intelligence", "threat hunting", "dfir", "forensics", "osint", "mitre att&ck", "מודיעין איומים", "פורנזיקה"], domains: [] },
+        { id: "net_ot_sec", labelHe: "אבטחת רשתות / OT", labelEn: "Network & OT Security", kw: ["firewall", "check point", "fortinet", "fortigate", "palo alto", "waf", "ddos", "ids", "ips", "ot security", "ics", "scada", "embedded security", "אבטחת רשתות", "חומת אש"], domains: [] }
+      ]
+    },
+    {
+      id: "dev", emoji: "💻", labelHe: "פיתוח תוכנה והנדסה", labelEn: "Software & Engineering",
+      subs: [
+        { id: "fullstack", labelHe: "Fullstack / ווב", labelEn: "Fullstack", kw: ["fullstack", "full-stack", "full stack", "פולסטאק", "פיתוח ווב", "web developer"], domains: ["fullstack"] },
+        { id: "backend", labelHe: "Backend / צד שרת", labelEn: "Backend", kw: ["backend", "back-end", "server side", "node.js", "nestjs", "fastapi", "django", "spring boot", "c#", ".net", "golang", "microservices", "בקאנד", "צד שרת"], domains: ["backend"] },
+        { id: "frontend", labelHe: "Frontend / צד לקוח", labelEn: "Frontend", kw: ["frontend", "front-end", "react", "angular", "vue", "next.js", "tailwind", "ui developer", "פרונטאנד", "צד לקוח"], domains: ["frontend"] },
+        { id: "embedded", labelHe: "Embedded / C / C++ / RTOS", labelEn: "Embedded & Low-Level", kw: ["embedded", "firmware", "rtos", "bare metal", "low level", "low-level", "linux kernel", "device driver", "c++", "stm32", "esp32", "אמבדד", "תכנות מערכות", "זמן אמת"], domains: ["embedded / c / c++ / low-level"] },
+        { id: "mobile", labelHe: "Mobile (Android / iOS)", labelEn: "Mobile", kw: ["android", "ios", "swift", "swiftui", "kotlin", "flutter", "react native", "mobile developer", "מובייל", "אנדרואיד"], domains: ["mobile (android/ios)"] },
+        { id: "hardware", labelHe: "חומרה / VLSI / FPGA", labelEn: "Hardware / VLSI / FPGA", kw: ["vlsi", "fpga", "asic", "verilog", "systemverilog", "uvm", "rtl", "silicon", "chip design", "pcb", "verification engineer", "אימות חומרה", "מהנדס חומרה"], domains: [] },
+        { id: "general_swe", labelHe: "פיתוח תוכנה / סטודנט", labelEn: "General SWE / Student", kw: ["software engineer", "software developer", "swe", "computer science", "סטודנט תוכנה", "סטודנט למדעי המחשב", "מפתח תוכנה", "מהנדס תוכנה"], domains: ["software student / general swe"] }
+      ]
+    },
+    {
+      id: "qa", emoji: "🧪", labelHe: "QA ואוטומציה", labelEn: "QA & Automation",
+      subs: [
+        { id: "qa_auto", labelHe: "QA אוטומציה / SDET", labelEn: "QA Automation & SDET", kw: ["qa automation", "automation engineer", "sdet", "playwright", "selenium", "cypress", "appium", "pytest", "rest assured", "בדיקות אוטומטיות", "מהנדס אוטומציה"], domains: ["qa automation & sdet"] },
+        { id: "qa_manual", labelHe: "QA ידני (Web/Mobile)", labelEn: "Manual QA", kw: ["manual qa", "manual testing", "quality assurance", "test plan", "stp", "std", "jira", "exploratory", "בודק תוכנה", "בדיקות ידניות", "בדיקות תוכנה"], domains: ["qa manual"] },
+        { id: "rpa", labelHe: "RPA / סקריפטים ואוטומציה", labelEn: "RPA & Scripting", kw: ["rpa", "uipath", "power automate", "n8n", "zapier", "make", "scripting", "workflow automation", "אוטומציה ארגונית"], domains: ["automation & scripting / rpa"] },
+        { id: "hw_val", labelHe: "בדיקות חומרה / Validation", labelEn: "HW Validation", kw: ["validation", "board bringup", "oscilloscope", "lab engineer", "hw test", "system test", "אימות מערכות", "בדיקות חומרה"], domains: [] }
+      ]
+    },
+    {
+      id: "it", emoji: "☁️", labelHe: "IT, רשתות וענן", labelEn: "IT, Cloud & Ops",
+      subs: [
+        { id: "helpdesk", labelHe: "Helpdesk / תמיכה טכנית", labelEn: "Helpdesk / IT Support", kw: ["helpdesk", "help desk", "it support", "service desk", "desktop support", "tier 1", "tier 2", "technical support", "active directory", "m365", "intune", "תמיכה טכנית", "הלפדסק", "טכנאי מחשבים"], domains: ["it & helpdesk / noc"] },
+        { id: "noc", labelHe: "NOC / מוקד ניטור 24/7", labelEn: "NOC & Monitoring", kw: ["noc", "monitoring", "grafana", "kibana", "datadog", "24/7", "מוקד ניטור", "בקר רשת", "טכנאי noc", "ניטור ענן"], domains: [] },
+        { id: "sysadmin", labelHe: "SysAdmin / תשתיות ורשתות", labelEn: "SysAdmin & Networking", kw: ["sysadmin", "system administrator", "system engineer", "network engineer", "vmware", "linux admin", "windows server", "cisco", "ccna", "bgp", "vlan", "סיסטם", "מנהל רשתות", "תשתיות מחשוב"], domains: ["system admin & networking"] },
+        { id: "devops", labelHe: "DevOps / SRE / Cloud", labelEn: "DevOps & Cloud", kw: ["devops", "sre", "site reliability", "kubernetes", "k8s", "terraform", "docker", "aws", "azure", "gcp", "ci/cd", "argocd", "helm", "תשתיות ענן", "דבאופס"], domains: ["devops & cloud"] },
+        { id: "is_erp", labelHe: "מערכות מידע / CRM / ERP", labelEn: "Info Systems / CRM / ERP", kw: ["salesforce", "sap", "priority", "erp", "crm", "implementer", "מערכות מידע", "מיישם", "סיילספורס", "פריוריטי"], domains: [] }
+      ]
+    },
+    {
+      id: "data", emoji: "📊", labelHe: "דאטה ו-AI", labelEn: "Data & AI",
+      subs: [
+        { id: "data_bi", labelHe: "Data Analyst / BI / SQL", labelEn: "Data & BI", kw: ["data analyst", "bi developer", "business intelligence", "power bi", "tableau", "looker", "sql", "analytics", "דאטה אנליסט", "בינה עסקית", "אנליסט נתונים"], domains: ["data & bi"] },
+        { id: "data_eng", labelHe: "Data Engineer / ETL", labelEn: "Data Engineering", kw: ["data engineer", "etl", "elt", "airflow", "dbt", "spark", "snowflake", "bigquery", "data pipeline", "data warehouse", "מהנדס נתונים"], domains: [] },
+        { id: "algo_ai", labelHe: "AI / ML / אלגוריתמים", labelEn: "AI / ML & Algorithms", kw: ["machine learning", "deep learning", "ai engineer", "ml engineer", "llm", "genai", "nlp", "computer vision", "pytorch", "tensorflow", "algorithm", "rag", "בינה מלאכותית", "למידת מכונה", "אלגוריתמים"], domains: ["algorithms & ai/ml"] }
+      ]
+    },
+    {
+      id: "product", emoji: "🚀", labelHe: "מוצר, הטמעה וביטחון", labelEn: "Product & Defense",
+      subs: [
+        { id: "product", labelHe: "מוצר / APM / PMO / Ops", labelEn: "Product & Tech Ops", kw: ["product manager", "apm", "pmo", "project manager", "tech ops", "technical operations", "ניהול מוצר", "אופריישן"], domains: ["product / tech ops"] },
+        { id: "solutions", labelHe: "Solutions / Pre-Sale / TAM", labelEn: "Solutions & Pre-Sale", kw: ["solutions engineer", "solution engineer", "pre-sale", "presale", "sales engineer", "customer engineer", "technical account", "implementation", "הטמעה", "פריסייל"], domains: [] },
+        { id: "defense", labelHe: "ביטחון / מגזר ציבורי", labelEn: "Defense & Gov Tech", kw: ["defense", "rafael", "elbit", "iai", "government", "public sector", "security clearance", "רפאל", "אלביט", "תעשייה אווירית", "מערך הדיגיטל", "ביטחון", "מגזר ציבורי"], domains: ["defense / gov tech"] }
+      ]
+    }
+  ];
+
+  function classifyJobTaxonomy(job) {
+    const domLow = String(job?.domain || "").trim().toLowerCase();
+    const titleLow = String(job?.title || "").toLowerCase();
+    const skillsLow = String(job?.required_skills || "").toLowerCase();
+    const bodyLow = `${titleLow} ${domLow} ${skillsLow} ${String(job?.summary_he || "").toLowerCase()} ${String(job?.role_overview || "").toLowerCase()} ${String(job?.company || "").toLowerCase()}`;
+    const matchedParents = new Set();
+    const matchedSubs = new Set();
+    let best = null;
+    let bestScore = -1;
+
+    for (const parent of JOB_TAXONOMY) {
+      for (const sub of parent.subs) {
+        let sc = 0;
+        if (domLow && sub.domains.includes(domLow)) sc += 30;
+        let kwHits = 0;
+        for (const k of sub.kw) {
+          if (containsToken(titleLow, k)) { sc += 14; kwHits++; }
+          else if (containsToken(skillsLow, k)) { sc += 7; kwHits++; }
+          else if (containsToken(bodyLow, k)) { sc += 4; kwHits++; }
+        }
+        if (sc >= 14 || (sub.domains.includes(domLow) && sc >= 30)) {
+          matchedParents.add(parent.id);
+          matchedSubs.add(sub.id);
+        }
+        if (sc > bestScore) {
+          bestScore = sc;
+          best = { parentId: parent.id, parentEmoji: parent.emoji, parentLabelHe: parent.labelHe, parentLabelEn: parent.labelEn, subId: sub.id, subLabelHe: sub.labelHe, subLabelEn: sub.labelEn };
+        }
+      }
+    }
+    if (!best || bestScore <= 0) {
+      best = { parentId: "dev", parentEmoji: "💻", parentLabelHe: "פיתוח תוכנה והנדסה", parentLabelEn: "Software & Engineering", subId: "general_swe", subLabelHe: "פיתוח תוכנה / סטודנט", subLabelEn: "General SWE / Student" };
+    }
+    matchedParents.add(best.parentId);
+    matchedSubs.add(best.subId);
+    return { ...best, allParentIds: Array.from(matchedParents), allSubIds: Array.from(matchedSubs) };
+  }
+
+  global.JOB_TAXONOMY = JOB_TAXONOMY;
+  global.classifyJobTaxonomy = classifyJobTaxonomy;
+
   global.JobRadarEngine = {
-    TRACKS, SYNONYM_GROUPS, CRM_STAGES,
+    TRACKS, JOB_TAXONOMY, classifyJobTaxonomy, SYNONYM_GROUPS, CRM_STAGES,
     containsToken, matchesWithSynonyms, parseYearsExperience, daysSince, isDirectAtsUrl,
     analyzeJobQuality, matchesHideRules, computeJobDismissFingerprint, parseJobDismissFingerprint, matchesJobFingerprint, scoreJob, generateOutreach, computeFunnelAnalytics, IL_CITY_COORDS, resolveCityCoords, computeDistanceKm, detectJobScope, getSalaryBenchmark,
     PROMPT_SINGLE_CV, PROMPT_MULTI_CV,

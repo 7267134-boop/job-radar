@@ -1,156 +1,2200 @@
 {
-  "check-point": { "name": "Check Point", "domain": "checkpoint.com", "brand_color": "#e51b64", "category": "Cyber" },
-  "wiz": { "name": "Wiz", "domain": "wiz.io", "brand_color": "#0052ff", "category": "Cyber" },
-  "palo-alto-networks": { "name": "Palo Alto Networks", "domain": "paloaltonetworks.com", "brand_color": "#fa582d", "category": "Cyber" },
-  "cyberark": { "name": "CyberArk", "domain": "cyberark.com", "brand_color": "#0072ce", "category": "Cyber" },
-  "sentinelone": { "name": "SentinelOne", "domain": "sentinelone.com", "brand_color": "#6b21a8", "category": "Cyber" },
-  "armis": { "name": "Armis", "domain": "armis.com", "brand_color": "#0066ff", "category": "Cyber" },
-  "orca-security": { "name": "Orca Security", "domain": "orca.security", "brand_color": "#0ea5e9", "category": "Cyber" },
-  "claroty": { "name": "Claroty", "domain": "claroty.com", "brand_color": "#1e3a8a", "category": "Cyber" },
-  "snyk": { "name": "Snyk", "domain": "snyk.io", "brand_color": "#4c4a73", "category": "Cyber" },
-  "cato-networks": { "name": "Cato Networks", "domain": "catonetworks.com", "brand_color": "#059669", "category": "Cyber" },
-  "aqua-security": { "name": "Aqua Security", "domain": "aquasec.com", "brand_color": "#0284c7", "category": "Cyber" },
-  "pentera": { "name": "Pentera", "domain": "pentera.io", "brand_color": "#dc2626", "category": "Cyber" },
-  "cyera": { "name": "Cyera", "domain": "cyera.io", "brand_color": "#4f46e5", "category": "Cyber" },
-  "torq": { "name": "Torq", "domain": "torq.io", "brand_color": "#0f766e", "category": "Cyber" },
-  "island": { "name": "Island", "domain": "island.io", "brand_color": "#0284c7", "category": "Cyber" },
-  "silverfort": { "name": "Silverfort", "domain": "silverfort.com", "brand_color": "#1d4ed8", "category": "Cyber" },
-  "sygnia": { "name": "Sygnia", "domain": "sygnia.co", "brand_color": "#111827", "category": "Cyber" },
-  "axonius": { "name": "Axonius", "domain": "axonius.com", "brand_color": "#2563eb", "category": "Cyber" },
-  "salt-security": { "name": "Salt Security", "domain": "salt.security", "brand_color": "#0d9488", "category": "Cyber" },
-  "hunters": { "name": "Hunters", "domain": "hunters.security", "brand_color": "#0891b2", "category": "Cyber" },
-  "imperva": { "name": "Imperva", "domain": "imperva.com", "brand_color": "#0055a4", "category": "Cyber" },
-  "akamai": { "name": "Akamai", "domain": "akamai.com", "brand_color": "#009bde", "category": "Cloud/DevOps" },
-  "upwind-security": { "name": "Upwind Security", "domain": "upwind.io", "brand_color": "#0f172a", "category": "Cyber" },
-  "upwind": { "name": "Upwind", "domain": "upwind.io", "brand_color": "#0f172a", "category": "Cyber" },
-  "morphisec": { "name": "Morphisec", "domain": "morphisec.com", "brand_color": "#1e40af", "category": "Cyber" },
-  "transmit-security": { "name": "Transmit Security", "domain": "transmitsecurity.com", "brand_color": "#111827", "category": "Cyber" },
-  "drata": { "name": "Drata", "domain": "drata.com", "brand_color": "#1d4ed8", "category": "Cyber" },
-  "varonis": { "name": "Varonis", "domain": "varonis.com", "brand_color": "#e11d48", "category": "Cyber" },
-  "radware": { "name": "Radware", "domain": "radware.com", "brand_color": "#dc2626", "category": "Cyber" },
-  "guardicore": { "name": "Guardicore", "domain": "guardicore.com", "brand_color": "#0284c7", "category": "Cyber" },
-  "wix": { "name": "Wix", "domain": "wix.com", "brand_color": "#0c6efc", "category": "Software" },
-  "monday": { "name": "monday.com", "domain": "monday.com", "brand_color": "#6161ff", "category": "Software" },
-  "monday-com": { "name": "monday.com", "domain": "monday.com", "brand_color": "#6161ff", "category": "Software" },
-  "jfrog": { "name": "JFrog", "domain": "jfrog.com", "brand_color": "#40be46", "category": "Cloud/DevOps" },
-  "appsflyer": { "name": "AppsFlyer", "domain": "appsflyer.com", "brand_color": "#12c48b", "category": "AI/Data" },
-  "melio": { "name": "Melio", "domain": "meliopayments.com", "brand_color": "#7c3aed", "category": "Fintech" },
-  "papaya-global": { "name": "Papaya Global", "domain": "papayaglobal.com", "brand_color": "#2563eb", "category": "Fintech" },
-  "hibob": { "name": "HiBob", "domain": "hibob.com", "brand_color": "#e11d48", "category": "Software" },
-  "gong": { "name": "Gong", "domain": "gong.io", "brand_color": "#7c3aed", "category": "AI/Data" },
-  "deel": { "name": "Deel", "domain": "deel.com", "brand_color": "#15357a", "category": "Fintech" },
-  "tipalti": { "name": "Tipalti", "domain": "tipalti.com", "brand_color": "#0f172a", "category": "Fintech" },
-  "payoneer": { "name": "Payoneer", "domain": "payoneer.com", "brand_color": "#ff4800", "category": "Fintech" },
-  "lemonade": { "name": "Lemonade", "domain": "lemonade.com", "brand_color": "#ff0083", "category": "Fintech" },
-  "fiverr": { "name": "Fiverr", "domain": "fiverr.com", "brand_color": "#1dbf73", "category": "Software" },
-  "similarweb": { "name": "Similarweb", "domain": "similarweb.com", "brand_color": "#195afe", "category": "AI/Data" },
-  "riskified": { "name": "Riskified", "domain": "riskified.com", "brand_color": "#0f766e", "category": "Fintech" },
-  "forter": { "name": "Forter", "domain": "forter.com", "brand_color": "#059669", "category": "Fintech" },
-  "earnix": { "name": "Earnix", "domain": "earnix.com", "brand_color": "#0033a0", "category": "Fintech" },
-  "pagaya": { "name": "Pagaya", "domain": "pagaya.com", "brand_color": "#1e3a8a", "category": "Fintech" },
-  "rapyd": { "name": "Rapyd", "domain": "rapyd.net", "brand_color": "#6d28d9", "category": "Fintech" },
-  "fireblocks": { "name": "Fireblocks", "domain": "fireblocks.com", "brand_color": "#0ea5e9", "category": "Fintech" },
-  "matrix": { "name": "Matrix", "domain": "matrix.co.il", "brand_color": "#0055a5", "category": "Enterprise/IT" },
-  "ness": { "name": "Ness", "domain": "ness-tech.co.il", "brand_color": "#003087", "category": "Enterprise/IT" },
-  "malamteam": { "name": "MalamTeam", "domain": "malamteam.com", "brand_color": "#004b87", "category": "Enterprise/IT" },
-  "malam-team": { "name": "MalamTeam", "domain": "malamteam.com", "brand_color": "#004b87", "category": "Enterprise/IT" },
-  "elad": { "name": "Elad", "domain": "eladsoft.com", "brand_color": "#1d4ed8", "category": "Enterprise/IT" },
-  "one1": { "name": "One1", "domain": "one1.co.il", "brand_color": "#0f172a", "category": "Enterprise/IT" },
-  "abra": { "name": "abra", "domain": "abra-it.com", "brand_color": "#0d9488", "category": "Enterprise/IT" },
-  "abra-r-d": { "name": "abra R&D", "domain": "abra-it.com", "brand_color": "#0d9488", "category": "Enterprise/IT" },
-  "inmanage": { "name": "inManage", "domain": "inmanage.co.il", "brand_color": "#2563eb", "category": "Software" },
-  "codevalue": { "name": "CodeValue", "domain": "codevalue.com", "brand_color": "#0284c7", "category": "Software" },
-  "dealhub": { "name": "DealHub", "domain": "dealhub.io", "brand_color": "#4f46e5", "category": "Software" },
-  "vast-data": { "name": "VAST Data", "domain": "vastdata.com", "brand_color": "#1f2937", "category": "Cloud/DevOps" },
-  "rise": { "name": "Rise", "domain": "risecodes.com", "brand_color": "#2563eb", "category": "AI/Data" },
-  "final": { "name": "Final", "domain": "final.co.il", "brand_color": "#0f172a", "category": "Fintech" },
-  "google": { "name": "Google", "domain": "google.com", "brand_color": "#4285f4", "category": "AI/Data" },
-  "microsoft": { "name": "Microsoft", "domain": "microsoft.com", "brand_color": "#00a4ef", "category": "Software" },
-  "amazon": { "name": "Amazon", "domain": "amazon.com", "brand_color": "#ff9900", "category": "Cloud/DevOps" },
-  "aws": { "name": "AWS", "domain": "aws.amazon.com", "brand_color": "#ff9900", "category": "Cloud/DevOps" },
-  "meta": { "name": "Meta", "domain": "meta.com", "brand_color": "#0668e1", "category": "AI/Data" },
-  "apple": { "name": "Apple", "domain": "apple.com", "brand_color": "#111827", "category": "Semiconductors" },
-  "nvidia": { "name": "NVIDIA", "domain": "nvidia.com", "brand_color": "#76b900", "category": "Semiconductors" },
-  "intel": { "name": "Intel", "domain": "intel.com", "brand_color": "#0071c5", "category": "Semiconductors" },
-  "mobileye": { "name": "Mobileye", "domain": "mobileye.com", "brand_color": "#00a0e3", "category": "AI/Data" },
-  "qualcomm": { "name": "Qualcomm", "domain": "qualcomm.com", "brand_color": "#3253dc", "category": "Semiconductors" },
-  "broadcom": { "name": "Broadcom", "domain": "broadcom.com", "brand_color": "#cc092f", "category": "Semiconductors" },
-  "marvell": { "name": "Marvell", "domain": "marvell.com", "brand_color": "#c8102e", "category": "Semiconductors" },
-  "sap": { "name": "SAP", "domain": "sap.com", "brand_color": "#0faaff", "category": "Enterprise/IT" },
-  "salesforce": { "name": "Salesforce", "domain": "salesforce.com", "brand_color": "#00a1e0", "category": "Cloud/DevOps" },
-  "servicenow": { "name": "ServiceNow", "domain": "servicenow.com", "brand_color": "#62d84e", "category": "Cloud/DevOps" },
-  "intuit": { "name": "Intuit", "domain": "intuit.com", "brand_color": "#0077c5", "category": "Fintech" },
-  "paypal": { "name": "PayPal", "domain": "paypal.com", "brand_color": "#003087", "category": "Fintech" },
-  "ebay": { "name": "eBay", "domain": "ebay.com", "brand_color": "#e53238", "category": "Software" },
-  "wolt": { "name": "Wolt", "domain": "wolt.com", "brand_color": "#009de0", "category": "Software" },
-  "via": { "name": "Via", "domain": "ridewithvia.com", "brand_color": "#0284c7", "category": "Software" },
-  "ai21-labs": { "name": "AI21 Labs", "domain": "ai21.com", "brand_color": "#ec4899", "category": "AI/Data" },
-  "ai21": { "name": "AI21", "domain": "ai21.com", "brand_color": "#ec4899", "category": "AI/Data" },
-  "hailo": { "name": "Hailo", "domain": "hailo.ai", "brand_color": "#06b6d4", "category": "Semiconductors" },
-  "redis": { "name": "Redis", "domain": "redis.io", "brand_color": "#dc382d", "category": "Cloud/DevOps" },
-  "elastic": { "name": "Elastic", "domain": "elastic.co", "brand_color": "#00bfb3", "category": "Cloud/DevOps" },
-  "datadog": { "name": "Datadog", "domain": "datadoghq.com", "brand_color": "#632ca6", "category": "Cloud/DevOps" },
-  "lightricks": { "name": "Lightricks", "domain": "lightricks.com", "brand_color": "#111827", "category": "AI/Data" },
-  "taboola": { "name": "Taboola", "domain": "taboola.com", "brand_color": "#0056f0", "category": "AI/Data" },
-  "outbrain": { "name": "Outbrain", "domain": "outbrain.com", "brand_color": "#ee6513", "category": "AI/Data" },
-  "playtika": { "name": "Playtika", "domain": "playtika.com", "brand_color": "#0ea5e9", "category": "Gaming/Media" },
-  "unity": { "name": "Unity", "domain": "unity.com", "brand_color": "#111827", "category": "Gaming/Media" },
-  "amdocs": { "name": "Amdocs", "domain": "amdocs.com", "brand_color": "#0f172a", "category": "Enterprise/IT" },
-  "nice": { "name": "NICE", "domain": "nice.com", "brand_color": "#0066cc", "category": "Software" },
-  "verint": { "name": "Verint", "domain": "verint.com", "brand_color": "#0055a5", "category": "Software" },
-  "elbit-systems": { "name": "Elbit Systems", "domain": "elbitsystems.com", "brand_color": "#00529b", "category": "Defense/Gov" },
-  "rafael": { "name": "Rafael", "domain": "rafael.co.il", "brand_color": "#003d7a", "category": "Defense/Gov" },
-  "iai": { "name": "IAI", "domain": "iai.co.il", "brand_color": "#003366", "category": "Defense/Gov" },
-  "bank-leumi": { "name": "Bank Leumi", "domain": "leumi.co.il", "brand_color": "#0098db", "category": "Fintech" },
-  "bank-hapoalim": { "name": "Bank Hapoalim", "domain": "bankhapoalim.co.il", "brand_color": "#e30613", "category": "Fintech" },
-  "discount-bank": { "name": "Discount Bank", "domain": "discountbank.co.il", "brand_color": "#00954f", "category": "Fintech" },
-  "mizrahi-tefahot": { "name": "Mizrahi Tefahot", "domain": "mizrahi-tefahot.co.il", "brand_color": "#f37021", "category": "Fintech" },
-  "phoenix": { "name": "The Phoenix", "domain": "fnx.co.il", "brand_color": "#ea580c", "category": "Fintech" },
-  "harel": { "name": "Harel", "domain": "harel-group.co.il", "brand_color": "#003a70", "category": "Fintech" },
-  "clal": { "name": "Clal", "domain": "clalbit.co.il", "brand_color": "#0055a5", "category": "Fintech" },
-  "migdal": { "name": "Migdal", "domain": "migdal.co.il", "brand_color": "#003087", "category": "Fintech" },
-  "gotfriends": { "name": "GotFriends", "domain": "gotfriends.co.il", "brand_color": "#0d9488", "category": "Anonymous" },
-  "sqlink": { "name": "SQLink", "domain": "sqlink.com", "brand_color": "#2563eb", "category": "Enterprise/IT" },
-  "allstars-it": { "name": "AllSTARS IT", "domain": "allstars-it.com", "brand_color": "#0284c7", "category": "Enterprise/IT" },
-  "voicespin": { "name": "VoiceSpin", "domain": "voicespin.com", "brand_color": "#2563eb", "category": "Software" },
-  "klarna": { "name": "Klarna", "domain": "klarna.com", "brand_color": "#ffb3c7", "category": "Fintech" },
-  "cisco": { "name": "Cisco", "domain": "cisco.com", "brand_color": "#049fd9", "category": "Cloud/DevOps" },
-  "ibm": { "name": "IBM", "domain": "ibm.com", "brand_color": "#054ada", "category": "Cloud/DevOps" },
-  "oracle": { "name": "Oracle", "domain": "oracle.com", "brand_color": "#f80000", "category": "Cloud/DevOps" },
-  "dell": { "name": "Dell", "domain": "dell.com", "brand_color": "#007db8", "category": "Enterprise/IT" },
-  "hpe": { "name": "HPE", "domain": "hpe.com", "brand_color": "#01a982", "category": "Enterprise/IT" },
-  "kla": { "name": "KLA", "domain": "kla.com", "brand_color": "#0099da", "category": "Semiconductors" },
-  "applied-materials": { "name": "Applied Materials", "domain": "appliedmaterials.com", "brand_color": "#0069aa", "category": "Semiconductors" },
-  "cadence": { "name": "Cadence", "domain": "cadence.com", "brand_color": "#000000", "category": "Semiconductors" },
-  "synopsys": { "name": "Synopsys", "domain": "synopsys.com", "brand_color": "#5a3286", "category": "Semiconductors" },
-  "amd": { "name": "AMD", "domain": "amd.com", "brand_color": "#ed1c24", "category": "Semiconductors" },
-  "arm": { "name": "Arm", "domain": "arm.com", "brand_color": "#0091bd", "category": "Semiconductors" },
-  "hp": { "name": "HP", "domain": "hp.com", "brand_color": "#0096d6", "category": "Enterprise/IT" },
-  "walkme": { "name": "WalkMe", "domain": "walkme.com", "brand_color": "#0ea5e9", "category": "Software" },
-  "natural-intelligence": { "name": "Natural Intelligence", "domain": "naturalintelligence.com", "brand_color": "#4f46e5", "category": "AI/Data" },
-  "moon-active": { "name": "Moon Active", "domain": "moonactive.com", "brand_color": "#f59e0b", "category": "Gaming/Media" },
-  "plarium": { "name": "Plarium", "domain": "plarium.com", "brand_color": "#0f172a", "category": "Gaming/Media" },
-  "overwolf": { "name": "Overwolf", "domain": "overwolf.com", "brand_color": "#d34037", "category": "Gaming/Media" },
-  "cloudinary": { "name": "Cloudinary", "domain": "cloudinary.com", "brand_color": "#3448c5", "category": "Cloud/DevOps" },
-  "yotpo": { "name": "Yotpo", "domain": "yotpo.com", "brand_color": "#2f84ed", "category": "Software" },
-  "komodor": { "name": "Komodor", "domain": "komodor.com", "brand_color": "#2563eb", "category": "Cloud/DevOps" },
-  "env0": { "name": "env0", "domain": "env0.com", "brand_color": "#059669", "category": "Cloud/DevOps" },
-  "coralogix": { "name": "Coralogix", "domain": "coralogix.com", "brand_color": "#10b981", "category": "Cloud/DevOps" },
-  "logz-io": { "name": "Logz.io", "domain": "logz.io", "brand_color": "#0284c7", "category": "Cloud/DevOps" },
-  "sisense": { "name": "Sisense", "domain": "sisense.com", "brand_color": "#f59e0b", "category": "AI/Data" },
-  "zoominfo": { "name": "ZoomInfo", "domain": "zoominfo.com", "brand_color": "#f24822", "category": "AI/Data" },
-  "myheritage": { "name": "MyHeritage", "domain": "myheritage.com", "brand_color": "#ea580c", "category": "AI/Data" },
-  "kaltura": { "name": "Kaltura", "domain": "kaltura.com", "brand_color": "#00a7e1", "category": "Software" },
-  "innoviz": { "name": "Innoviz", "domain": "innoviz.tech", "brand_color": "#0ea5e9", "category": "Semiconductors" },
-  "solar-edge": { "name": "SolarEdge", "domain": "solaredge.com", "brand_color": "#e11d48", "category": "Semiconductors" },
-  "solaredge": { "name": "SolarEdge", "domain": "solaredge.com", "brand_color": "#e11d48", "category": "Semiconductors" },
-  "stratasys": { "name": "Stratasys", "domain": "stratasys.com", "brand_color": "#0099da", "category": "Semiconductors" },
-  "cornami": { "name": "Cornami", "domain": "cornami.com", "brand_color": "#1e3a8a", "category": "Semiconductors" },
-  "siemplify": { "name": "Siemplify (Google)", "domain": "cloud.google.com", "brand_color": "#4285f4", "category": "Cyber" },
-  "cheq": { "name": "CHEQ", "domain": "cheq.ai", "brand_color": "#2563eb", "category": "Cyber" },
-  "grip-security": { "name": "Grip Security", "domain": "grip.security", "brand_color": "#0d9488", "category": "Cyber" },
-  "oasis-security": { "name": "Oasis Security", "domain": "oasis.security", "brand_color": "#0891b2", "category": "Cyber" },
-  "prompt-security": { "name": "Prompt Security", "domain": "prompt.security", "brand_color": "#7c3aed", "category": "Cyber" },
-  "aim-security": { "name": "Aim Security", "domain": "aim.security", "brand_color": "#4f46e5", "category": "Cyber" },
-  "astrix-security": { "name": "Astrix Security", "domain": "astrix.security", "brand_color": "#0284c7", "category": "Cyber" }
+  "check-point": {
+    "name": "Check Point Software Technologies",
+    "domain": "checkpoint.com",
+    "brand_color": "#E91E63",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=checkpoint.com&sz=128"
+  },
+  "wiz": {
+    "name": "Wiz",
+    "domain": "wiz.io",
+    "brand_color": "#0054FF",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=wiz.io&sz=128"
+  },
+  "palo-alto-networks": {
+    "name": "Palo Alto Networks",
+    "domain": "paloaltonetworks.com",
+    "brand_color": "#FA582D",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=paloaltonetworks.com&sz=128"
+  },
+  "cyberark": {
+    "name": "CyberArk",
+    "domain": "cyberark.com",
+    "brand_color": "#00529B",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=cyberark.com&sz=128"
+  },
+  "sentinelone": {
+    "name": "SentinelOne",
+    "domain": "sentinelone.com",
+    "brand_color": "#6B21A8",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=sentinelone.com&sz=128"
+  },
+  "armis": {
+    "name": "Armis",
+    "domain": "armis.com",
+    "brand_color": "#0066CC",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=armis.com&sz=128"
+  },
+  "orca-security": {
+    "name": "Orca Security",
+    "domain": "orca.security",
+    "brand_color": "#0055FF",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=orca.security&sz=128"
+  },
+  "claroty": {
+    "name": "Claroty",
+    "domain": "claroty.com",
+    "brand_color": "#0052CC",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=claroty.com&sz=128"
+  },
+  "snyk": {
+    "name": "Snyk",
+    "domain": "snyk.io",
+    "brand_color": "#4C4A73",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=snyk.io&sz=128"
+  },
+  "cato-networks": {
+    "name": "Cato Networks",
+    "domain": "catonetworks.com",
+    "brand_color": "#00A859",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=catonetworks.com&sz=128"
+  },
+  "aqua-security": {
+    "name": "Aqua Security",
+    "domain": "aquasec.com",
+    "brand_color": "#0284c7",
+    "category": "Cyber"
+  },
+  "pentera": {
+    "name": "Pentera",
+    "domain": "pentera.io",
+    "brand_color": "#E11D48",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=pentera.io&sz=128"
+  },
+  "cyera": {
+    "name": "Cyera",
+    "domain": "cyera.io",
+    "brand_color": "#6366F1",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=cyera.io&sz=128"
+  },
+  "torq": {
+    "name": "Torq",
+    "domain": "torq.io",
+    "brand_color": "#00C853",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=torq.io&sz=128"
+  },
+  "island": {
+    "name": "Island",
+    "domain": "island.io",
+    "brand_color": "#2563EB",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=island.io&sz=128"
+  },
+  "silverfort": {
+    "name": "Silverfort",
+    "domain": "silverfort.com",
+    "brand_color": "#1E40AF",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=silverfort.com&sz=128"
+  },
+  "sygnia": {
+    "name": "Sygnia",
+    "domain": "sygnia.co",
+    "brand_color": "#111827",
+    "category": "Cyber"
+  },
+  "axonius": {
+    "name": "Axonius",
+    "domain": "axonius.com",
+    "brand_color": "#2563EB",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=axonius.com&sz=128"
+  },
+  "salt-security": {
+    "name": "Salt Security",
+    "domain": "salt.security",
+    "brand_color": "#0F172A",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=salt.security&sz=128"
+  },
+  "hunters": {
+    "name": "Hunters",
+    "domain": "hunters.security",
+    "brand_color": "#0891b2",
+    "category": "Cyber"
+  },
+  "imperva": {
+    "name": "Imperva",
+    "domain": "imperva.com",
+    "brand_color": "#0033A0",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=imperva.com&sz=128"
+  },
+  "akamai": {
+    "name": "Akamai",
+    "domain": "akamai.com",
+    "brand_color": "#009bde",
+    "category": "Cloud/DevOps"
+  },
+  "upwind-security": {
+    "name": "Upwind Security",
+    "domain": "upwind.io",
+    "brand_color": "#0EA5E9",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=upwind.io&sz=128"
+  },
+  "upwind": {
+    "name": "Upwind",
+    "domain": "upwind.io",
+    "brand_color": "#0f172a",
+    "category": "Cyber"
+  },
+  "morphisec": {
+    "name": "Morphisec",
+    "domain": "morphisec.com",
+    "brand_color": "#DC2626",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=morphisec.com&sz=128"
+  },
+  "transmit-security": {
+    "name": "Transmit Security",
+    "domain": "transmitsecurity.com",
+    "brand_color": "#111827",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=transmitsecurity.com&sz=128"
+  },
+  "drata": {
+    "name": "Drata",
+    "domain": "drata.com",
+    "brand_color": "#1d4ed8",
+    "category": "Cyber"
+  },
+  "varonis": {
+    "name": "Varonis",
+    "domain": "varonis.com",
+    "brand_color": "#0055A5",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=varonis.com&sz=128"
+  },
+  "radware": {
+    "name": "Radware",
+    "domain": "radware.com",
+    "brand_color": "#E31837",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=radware.com&sz=128"
+  },
+  "guardicore": {
+    "name": "Guardicore",
+    "domain": "guardicore.com",
+    "brand_color": "#0284c7",
+    "category": "Cyber"
+  },
+  "wix": {
+    "name": "Wix",
+    "domain": "wix.com",
+    "brand_color": "#0C6EFC",
+    "category": "Software",
+    "logo_url": "https://www.google.com/s2/favicons?domain=wix.com&sz=128"
+  },
+  "monday": {
+    "name": "monday.com",
+    "domain": "monday.com",
+    "brand_color": "#6161ff",
+    "category": "Software"
+  },
+  "monday-com": {
+    "name": "monday.com",
+    "domain": "monday.com",
+    "brand_color": "#FF3D57",
+    "category": "Software",
+    "logo_url": "https://www.google.com/s2/favicons?domain=monday.com&sz=128"
+  },
+  "jfrog": {
+    "name": "JFrog",
+    "domain": "jfrog.com",
+    "brand_color": "#40BE46",
+    "category": "Cloud/DevOps",
+    "logo_url": "https://upload.wikimedia.org/wikipedia/he/5/5b/JFrog_logo.png"
+  },
+  "appsflyer": {
+    "name": "AppsFlyer",
+    "domain": "appsflyer.com",
+    "brand_color": "#10B981",
+    "category": "AI/Data",
+    "logo_url": "https://www.google.com/s2/favicons?domain=appsflyer.com&sz=128"
+  },
+  "melio": {
+    "name": "Melio",
+    "domain": "meliopayments.com",
+    "brand_color": "#6366F1",
+    "category": "Fintech",
+    "logo_url": "https://www.google.com/s2/favicons?domain=meliopayments.com&sz=128"
+  },
+  "papaya-global": {
+    "name": "Papaya Global",
+    "domain": "papayaglobal.com",
+    "brand_color": "#FF5A5F",
+    "category": "Fintech",
+    "logo_url": "https://www.google.com/s2/favicons?domain=papayaglobal.com&sz=128"
+  },
+  "hibob": {
+    "name": "HiBob",
+    "domain": "hibob.com",
+    "brand_color": "#E50051",
+    "category": "Software",
+    "logo_url": "https://www.google.com/s2/favicons?domain=hibob.com&sz=128"
+  },
+  "gong": {
+    "name": "Gong",
+    "domain": "gong.io",
+    "brand_color": "#7C3AED",
+    "category": "AI/Data",
+    "logo_url": "https://www.google.com/s2/favicons?domain=gong.io&sz=128"
+  },
+  "deel": {
+    "name": "Deel",
+    "domain": "deel.com",
+    "brand_color": "#15357a",
+    "category": "Fintech"
+  },
+  "tipalti": {
+    "name": "Tipalti",
+    "domain": "tipalti.com",
+    "brand_color": "#002E5D",
+    "category": "Fintech",
+    "logo_url": "https://www.google.com/s2/favicons?domain=tipalti.com&sz=128"
+  },
+  "payoneer": {
+    "name": "Payoneer",
+    "domain": "payoneer.com",
+    "brand_color": "#FF4800",
+    "category": "Fintech",
+    "logo_url": "https://www.google.com/s2/favicons?domain=payoneer.com&sz=128"
+  },
+  "lemonade": {
+    "name": "Lemonade",
+    "domain": "lemonade.com",
+    "brand_color": "#FF0083",
+    "category": "Fintech",
+    "logo_url": "https://www.google.com/s2/favicons?domain=lemonade.com&sz=128"
+  },
+  "fiverr": {
+    "name": "Fiverr",
+    "domain": "fiverr.com",
+    "brand_color": "#1DBF73",
+    "category": "Software",
+    "logo_url": "https://www.google.com/s2/favicons?domain=fiverr.com&sz=128"
+  },
+  "similarweb": {
+    "name": "Similarweb",
+    "domain": "similarweb.com",
+    "brand_color": "#195AFE",
+    "category": "AI/Data",
+    "logo_url": "https://www.google.com/s2/favicons?domain=similarweb.com&sz=128"
+  },
+  "riskified": {
+    "name": "Riskified",
+    "domain": "riskified.com",
+    "brand_color": "#1D4ED8",
+    "category": "Fintech",
+    "logo_url": "https://www.google.com/s2/favicons?domain=riskified.com&sz=128"
+  },
+  "forter": {
+    "name": "Forter",
+    "domain": "forter.com",
+    "brand_color": "#00B4D8",
+    "category": "Fintech",
+    "logo_url": "https://www.google.com/s2/favicons?domain=forter.com&sz=128"
+  },
+  "earnix": {
+    "name": "Earnix",
+    "domain": "earnix.com",
+    "brand_color": "#1D4ED8",
+    "category": "Fintech",
+    "logo_url": "https://www.google.com/s2/favicons?domain=earnix.com&sz=128"
+  },
+  "pagaya": {
+    "name": "Pagaya",
+    "domain": "pagaya.com",
+    "brand_color": "#0F172A",
+    "category": "Fintech",
+    "logo_url": "https://www.google.com/s2/favicons?domain=pagaya.com&sz=128"
+  },
+  "rapyd": {
+    "name": "Rapyd",
+    "domain": "rapyd.net",
+    "brand_color": "#000000",
+    "category": "Fintech",
+    "logo_url": "https://www.google.com/s2/favicons?domain=rapyd.net&sz=128"
+  },
+  "fireblocks": {
+    "name": "Fireblocks",
+    "domain": "fireblocks.com",
+    "brand_color": "#111827",
+    "category": "Fintech",
+    "logo_url": "https://www.google.com/s2/favicons?domain=fireblocks.com&sz=128"
+  },
+  "matrix": {
+    "name": "מטריקס (Matrix)",
+    "domain": "matrix.co.il",
+    "brand_color": "#0f766e",
+    "category": "Enterprise/IT",
+    "logo_url": "https://www.google.com/s2/favicons?domain=matrix.co.il&sz=128",
+    "aliases": [
+      "מטריקס",
+      "matrix"
+    ]
+  },
+  "ness": {
+    "name": "נס טכנולוגיות (Ness)",
+    "domain": "ness-tech.co.il",
+    "brand_color": "#e11d48",
+    "category": "Enterprise/IT",
+    "logo_url": "https://www.google.com/s2/favicons?domain=ness-tech.co.il&sz=128",
+    "aliases": [
+      "נס",
+      "נס טכנולוגיות",
+      "ness"
+    ]
+  },
+  "malamteam": {
+    "name": "MalamTeam",
+    "domain": "malamteam.com",
+    "brand_color": "#004b87",
+    "category": "Enterprise/IT"
+  },
+  "malam-team": {
+    "name": "מלם תים (Malam Team)",
+    "domain": "malamteam.com",
+    "brand_color": "#1d4ed8",
+    "category": "Enterprise/IT",
+    "logo_url": "https://www.google.com/s2/favicons?domain=malamteam.com&sz=128",
+    "aliases": [
+      "מלם תים",
+      "malam"
+    ]
+  },
+  "elad": {
+    "name": "Elad",
+    "domain": "eladsoft.com",
+    "brand_color": "#1d4ed8",
+    "category": "Enterprise/IT"
+  },
+  "one1": {
+    "name": "One1",
+    "domain": "one1.co.il",
+    "brand_color": "#0f172a",
+    "category": "Enterprise/IT"
+  },
+  "abra": {
+    "name": "abra",
+    "domain": "abra-it.com",
+    "brand_color": "#1D4ED8",
+    "category": "Enterprise/IT",
+    "logo_url": "https://www.google.com/s2/favicons?domain=abra-it.com&sz=128"
+  },
+  "abra-r-d": {
+    "name": "abra R&D",
+    "domain": "abra-it.com",
+    "brand_color": "#0d9488",
+    "category": "Enterprise/IT"
+  },
+  "inmanage": {
+    "name": "inManage",
+    "domain": "inmanage.co.il",
+    "brand_color": "#2563EB",
+    "category": "Software",
+    "logo_url": "https://www.google.com/s2/favicons?domain=inmanage.co.il&sz=128"
+  },
+  "codevalue": {
+    "name": "CodeValue",
+    "domain": "codevalue.com",
+    "brand_color": "#0284c7",
+    "category": "Software"
+  },
+  "dealhub": {
+    "name": "DealHub",
+    "domain": "dealhub.io",
+    "brand_color": "#0066FF",
+    "category": "Software",
+    "logo_url": "https://www.google.com/s2/favicons?domain=dealhub.io&sz=128"
+  },
+  "vast-data": {
+    "name": "VAST Data",
+    "domain": "vastdata.com",
+    "brand_color": "#00A3E0",
+    "category": "AI/Data",
+    "logo_url": "https://www.google.com/s2/favicons?domain=vastdata.com&sz=128"
+  },
+  "rise": {
+    "name": "Rise",
+    "domain": "risecodes.com",
+    "brand_color": "#4F46E5",
+    "category": "Software",
+    "logo_url": "https://www.google.com/s2/favicons?domain=risecodes.com&sz=128"
+  },
+  "final": {
+    "name": "Final",
+    "domain": "final.co.il",
+    "brand_color": "#0F172A",
+    "category": "Fintech",
+    "logo_url": "https://www.google.com/s2/favicons?domain=final.co.il&sz=128"
+  },
+  "google": {
+    "name": "Google Israel",
+    "domain": "google.com",
+    "brand_color": "#4285F4",
+    "category": "AI/Data",
+    "logo_url": "https://www.google.com/s2/favicons?domain=google.com&sz=128"
+  },
+  "microsoft": {
+    "name": "Microsoft",
+    "domain": "microsoft.com",
+    "brand_color": "#00A4EF",
+    "category": "Cloud/DevOps",
+    "logo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Microsoft_logo_%282012%29.svg/640px-Microsoft_logo_%282012%29.svg.png"
+  },
+  "amazon": {
+    "name": "Amazon",
+    "domain": "amazon.com",
+    "brand_color": "#FF9900",
+    "category": "Cloud/DevOps",
+    "logo_url": "https://www.google.com/s2/favicons?domain=amazon.com&sz=128"
+  },
+  "aws": {
+    "name": "AWS",
+    "domain": "aws.amazon.com",
+    "brand_color": "#ff9900",
+    "category": "Cloud/DevOps"
+  },
+  "meta": {
+    "name": "Meta Israel",
+    "domain": "meta.com",
+    "brand_color": "#0668E1",
+    "category": "AI/Data",
+    "logo_url": "https://www.google.com/s2/favicons?domain=meta.com&sz=128"
+  },
+  "apple": {
+    "name": "Apple",
+    "domain": "apple.com",
+    "brand_color": "#000000",
+    "category": "Semiconductors",
+    "logo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/fa/Apple_logo_black.svg/768px-Apple_logo_black.svg.png"
+  },
+  "nvidia": {
+    "name": "NVIDIA",
+    "domain": "nvidia.com",
+    "brand_color": "#76B900",
+    "category": "Semiconductors",
+    "logo_url": "https://upload.wikimedia.org/wikipedia/sco/2/21/Nvidia_logo.svg"
+  },
+  "intel": {
+    "name": "Intel Israel",
+    "domain": "intel.com",
+    "brand_color": "#0071C5",
+    "category": "Semiconductors",
+    "logo_url": "https://www.google.com/s2/favicons?domain=intel.com&sz=128"
+  },
+  "mobileye": {
+    "name": "Mobileye",
+    "domain": "mobileye.com",
+    "brand_color": "#0071C5",
+    "category": "AI/Data",
+    "logo_url": "https://www.google.com/s2/favicons?domain=mobileye.com&sz=128"
+  },
+  "qualcomm": {
+    "name": "Qualcomm Israel",
+    "domain": "qualcomm.com",
+    "brand_color": "#3253DC",
+    "category": "Semiconductors",
+    "logo_url": "https://www.google.com/s2/favicons?domain=qualcomm.com&sz=128"
+  },
+  "broadcom": {
+    "name": "Broadcom Israel",
+    "domain": "broadcom.com",
+    "brand_color": "#CC092F",
+    "category": "Semiconductors",
+    "logo_url": "https://www.google.com/s2/favicons?domain=broadcom.com&sz=128"
+  },
+  "marvell": {
+    "name": "Marvell",
+    "domain": "marvell.com",
+    "brand_color": "#C8102E",
+    "category": "Semiconductors",
+    "logo_url": "https://www.google.com/s2/favicons?domain=marvell.com&sz=128"
+  },
+  "sap": {
+    "name": "SAP",
+    "domain": "sap.com",
+    "brand_color": "#0FAAFF",
+    "category": "Enterprise/IT",
+    "logo_url": "https://upload.wikimedia.org/wikipedia/commons/5/59/SAP_2011_logo.svg"
+  },
+  "salesforce": {
+    "name": "Salesforce Israel",
+    "domain": "salesforce.com",
+    "brand_color": "#00A1E0",
+    "category": "Software",
+    "logo_url": "https://www.google.com/s2/favicons?domain=salesforce.com&sz=128"
+  },
+  "servicenow": {
+    "name": "ServiceNow",
+    "domain": "servicenow.com",
+    "brand_color": "#81B5A1",
+    "category": "Cloud/DevOps",
+    "logo_url": "https://upload.wikimedia.org/wikipedia/commons/5/57/ServiceNow_logo.svg"
+  },
+  "intuit": {
+    "name": "Intuit",
+    "domain": "intuit.com",
+    "brand_color": "#365EBF",
+    "category": "Fintech",
+    "logo_url": "https://upload.wikimedia.org/wikipedia/commons/5/57/Intuit_logo_2022.svg"
+  },
+  "paypal": {
+    "name": "PayPal",
+    "domain": "paypal.com",
+    "brand_color": "#003087",
+    "category": "Fintech"
+  },
+  "ebay": {
+    "name": "eBay",
+    "domain": "ebay.com",
+    "brand_color": "#e53238",
+    "category": "Software"
+  },
+  "wolt": {
+    "name": "Wolt",
+    "domain": "wolt.com",
+    "brand_color": "#009de0",
+    "category": "Software"
+  },
+  "via": {
+    "name": "Via Transportation",
+    "domain": "ridewithvia.com",
+    "brand_color": "#00A3E0",
+    "category": "Software",
+    "logo_url": "https://www.google.com/s2/favicons?domain=ridewithvia.com&sz=128"
+  },
+  "ai21-labs": {
+    "name": "AI21 Labs",
+    "domain": "ai21.com",
+    "brand_color": "#E11D48",
+    "category": "AI/Data",
+    "logo_url": "https://www.google.com/s2/favicons?domain=ai21.com&sz=128"
+  },
+  "ai21": {
+    "name": "AI21",
+    "domain": "ai21.com",
+    "brand_color": "#ec4899",
+    "category": "AI/Data"
+  },
+  "hailo": {
+    "name": "Hailo",
+    "domain": "hailo.ai",
+    "brand_color": "#0066FF",
+    "category": "Semiconductors",
+    "logo_url": "https://www.google.com/s2/favicons?domain=hailo.ai&sz=128"
+  },
+  "redis": {
+    "name": "Redis",
+    "domain": "redis.io",
+    "brand_color": "#DC382D",
+    "category": "Cloud/DevOps",
+    "logo_url": "https://www.google.com/s2/favicons?domain=redis.io&sz=128"
+  },
+  "elastic": {
+    "name": "Elastic",
+    "domain": "elastic.co",
+    "brand_color": "#00bfb3",
+    "category": "Cloud/DevOps"
+  },
+  "datadog": {
+    "name": "Datadog",
+    "domain": "datadoghq.com",
+    "brand_color": "#632ca6",
+    "category": "Cloud/DevOps"
+  },
+  "lightricks": {
+    "name": "Lightricks",
+    "domain": "lightricks.com",
+    "brand_color": "#111827",
+    "category": "AI/Data",
+    "logo_url": "https://www.google.com/s2/favicons?domain=lightricks.com&sz=128"
+  },
+  "taboola": {
+    "name": "Taboola",
+    "domain": "taboola.com",
+    "brand_color": "#0057FF",
+    "category": "AI/Data",
+    "logo_url": "https://www.google.com/s2/favicons?domain=taboola.com&sz=128"
+  },
+  "outbrain": {
+    "name": "Outbrain",
+    "domain": "outbrain.com",
+    "brand_color": "#EE6513",
+    "category": "AI/Data",
+    "logo_url": "https://www.google.com/s2/favicons?domain=outbrain.com&sz=128"
+  },
+  "playtika": {
+    "name": "Playtika",
+    "domain": "playtika.com",
+    "brand_color": "#E11D48",
+    "category": "Gaming/Media",
+    "logo_url": "https://www.google.com/s2/favicons?domain=playtika.com&sz=128"
+  },
+  "unity": {
+    "name": "Unity",
+    "domain": "unity.com",
+    "brand_color": "#111827",
+    "category": "Gaming/Media"
+  },
+  "amdocs": {
+    "name": "Amdocs",
+    "domain": "amdocs.com",
+    "brand_color": "#FF4D00",
+    "category": "Enterprise/IT",
+    "logo_url": "https://www.google.com/s2/favicons?domain=amdocs.com&sz=128"
+  },
+  "nice": {
+    "name": "NICE",
+    "domain": "nice.com",
+    "brand_color": "#00529B",
+    "category": "Software",
+    "logo_url": "https://www.google.com/s2/favicons?domain=nice.com&sz=128"
+  },
+  "verint": {
+    "name": "Verint",
+    "domain": "verint.com",
+    "brand_color": "#0055a5",
+    "category": "Software"
+  },
+  "elbit-systems": {
+    "name": "Elbit Systems",
+    "domain": "elbitsystems.com",
+    "brand_color": "#003366",
+    "category": "Defense/Gov",
+    "logo_url": "https://www.google.com/s2/favicons?domain=elbitsystems.com&sz=128"
+  },
+  "rafael": {
+    "name": "רפאל (Rafael)",
+    "domain": "rafael.co.il",
+    "brand_color": "#0033a0",
+    "category": "Defense/Gov",
+    "logo_url": "https://www.google.com/s2/favicons?domain=rafael.co.il&sz=128",
+    "aliases": [
+      "רפאל",
+      "rafael"
+    ]
+  },
+  "iai": {
+    "name": "התעשייה האווירית (IAI)",
+    "domain": "iai.co.il",
+    "brand_color": "#0038b8",
+    "category": "Defense/Gov",
+    "logo_url": "https://www.google.com/s2/favicons?domain=iai.co.il&sz=128",
+    "aliases": [
+      "תעשייה אווירית",
+      "התעשייה האווירית",
+      "iai"
+    ]
+  },
+  "bank-leumi": {
+    "name": "בנק לאומי",
+    "domain": "leumi.co.il",
+    "brand_color": "#0066cc",
+    "category": "Finance",
+    "logo_url": "https://www.google.com/s2/favicons?domain=leumi.co.il&sz=128",
+    "aliases": [
+      "לאומי",
+      "בנק לאומי",
+      "leumi"
+    ]
+  },
+  "bank-hapoalim": {
+    "name": "בנק הפועלים",
+    "domain": "bankhapoalim.co.il",
+    "brand_color": "#dc2626",
+    "category": "Finance",
+    "logo_url": "https://www.google.com/s2/favicons?domain=bankhapoalim.co.il&sz=128",
+    "aliases": [
+      "הפועלים",
+      "בנק הפועלים",
+      "hapoalim"
+    ]
+  },
+  "discount-bank": {
+    "name": "בנק דיסקונט",
+    "domain": "discountbank.co.il",
+    "brand_color": "#16a34a",
+    "category": "Finance",
+    "aliases": [
+      "דיסקונט",
+      "בנק דיסקונט",
+      "discount"
+    ]
+  },
+  "mizrahi-tefahot": {
+    "name": "בנק מזרחי טפחות",
+    "domain": "mizrahi-tefahot.co.il",
+    "brand_color": "#f97316",
+    "category": "Finance",
+    "aliases": [
+      "מזרחי טפחות",
+      "mizrahi"
+    ]
+  },
+  "phoenix": {
+    "name": "The Phoenix",
+    "domain": "fnx.co.il",
+    "brand_color": "#ea580c",
+    "category": "Fintech"
+  },
+  "harel": {
+    "name": "Harel",
+    "domain": "harel-group.co.il",
+    "brand_color": "#003a70",
+    "category": "Fintech"
+  },
+  "clal": {
+    "name": "Clal",
+    "domain": "clalbit.co.il",
+    "brand_color": "#0055a5",
+    "category": "Fintech"
+  },
+  "migdal": {
+    "name": "Migdal",
+    "domain": "migdal.co.il",
+    "brand_color": "#003087",
+    "category": "Fintech"
+  },
+  "gotfriends": {
+    "name": "GotFriends (Placement Agency)",
+    "domain": "gotfriends.co.il",
+    "brand_color": "#0d9488",
+    "category": "Anonymous",
+    "logo_url": "mascot"
+  },
+  "sqlink": {
+    "name": "SQLink (Placement Agency)",
+    "domain": "sqlink.com",
+    "brand_color": "#0d9488",
+    "category": "Anonymous",
+    "logo_url": "mascot"
+  },
+  "allstars-it": {
+    "name": "AllSTARS IT",
+    "domain": "allstars-it.com",
+    "brand_color": "#0284c7",
+    "category": "Enterprise/IT"
+  },
+  "voicespin": {
+    "name": "voicespin",
+    "domain": "voicespin.com",
+    "brand_color": "#2563EB",
+    "category": "Software",
+    "logo_url": "https://www.google.com/s2/favicons?domain=voicespin.com&sz=128"
+  },
+  "klarna": {
+    "name": "Klarna",
+    "domain": "klarna.com",
+    "brand_color": "#ffb3c7",
+    "category": "Fintech"
+  },
+  "cisco": {
+    "name": "Cisco Israel",
+    "domain": "cisco.com",
+    "brand_color": "#049FD9",
+    "category": "Cyber",
+    "logo_url": "https://www.google.com/s2/favicons?domain=cisco.com&sz=128"
+  },
+  "ibm": {
+    "name": "IBM Israel",
+    "domain": "ibm.com",
+    "brand_color": "#054ADA",
+    "category": "Enterprise/IT",
+    "logo_url": "https://www.google.com/s2/favicons?domain=ibm.com&sz=128"
+  },
+  "oracle": {
+    "name": "Oracle Israel",
+    "domain": "oracle.com",
+    "brand_color": "#F80000",
+    "category": "Enterprise/IT",
+    "logo_url": "https://www.google.com/s2/favicons?domain=oracle.com&sz=128"
+  },
+  "dell": {
+    "name": "Dell Technologies Israel",
+    "domain": "dell.com",
+    "brand_color": "#007DB8",
+    "category": "Enterprise/IT",
+    "logo_url": "https://www.google.com/s2/favicons?domain=dell.com&sz=128"
+  },
+  "hpe": {
+    "name": "HPE",
+    "domain": "hpe.com",
+    "brand_color": "#01a982",
+    "category": "Enterprise/IT"
+  },
+  "kla": {
+    "name": "KLA",
+    "domain": "kla.com",
+    "brand_color": "#0072CE",
+    "category": "Semiconductors",
+    "logo_url": "https://www.google.com/s2/favicons?domain=kla.com&sz=128"
+  },
+  "applied-materials": {
+    "name": "Applied Materials Israel",
+    "domain": "appliedmaterials.com",
+    "brand_color": "#0071CE",
+    "category": "Semiconductors",
+    "logo_url": "https://www.google.com/s2/favicons?domain=appliedmaterials.com&sz=128"
+  },
+  "cadence": {
+    "name": "Cadence Israel",
+    "domain": "cadence.com",
+    "brand_color": "#E31837",
+    "category": "Semiconductors",
+    "logo_url": "https://www.google.com/s2/favicons?domain=cadence.com&sz=128"
+  },
+  "synopsys": {
+    "name": "Synopsys",
+    "domain": "synopsys.com",
+    "brand_color": "#5A2A82",
+    "category": "Semiconductors",
+    "logo_url": "https://www.google.com/s2/favicons?domain=synopsys.com&sz=128"
+  },
+  "amd": {
+    "name": "AMD Israel",
+    "domain": "amd.com",
+    "brand_color": "#ED1C24",
+    "category": "Semiconductors",
+    "logo_url": "https://upload.wikimedia.org/wikipedia/commons/7/7c/AMD_Logo.svg"
+  },
+  "arm": {
+    "name": "Arm",
+    "domain": "arm.com",
+    "brand_color": "#0091BD",
+    "category": "Semiconductors",
+    "logo_url": "https://www.google.com/s2/favicons?domain=arm.com&sz=128"
+  },
+  "hp": {
+    "name": "HP",
+    "domain": "hp.com",
+    "brand_color": "#0096d6",
+    "category": "Enterprise/IT"
+  },
+  "walkme": {
+    "name": "WalkMe",
+    "domain": "walkme.com",
+    "brand_color": "#0066FF",
+    "category": "Software",
+    "logo_url": "https://www.google.com/s2/favicons?domain=walkme.com&sz=128"
+  },
+  "natural-intelligence": {
+    "name": "Natural Intelligence",
+    "domain": "naturalintelligence.com",
+    "brand_color": "#4f46e5",
+    "category": "AI/Data"
+  },
+  "moon-active": {
+    "name": "Moon Active",
+    "domain": "moonactive.com",
+    "brand_color": "#F59E0B",
+    "category": "Gaming/Media",
+    "logo_url": "https://www.google.com/s2/favicons?domain=moonactive.com&sz=128"
+  },
+  "plarium": {
+    "name": "Plarium",
+    "domain": "plarium.com",
+    "brand_color": "#111827",
+    "category": "Gaming/Media",
+    "logo_url": "https://www.google.com/s2/favicons?domain=plarium.com&sz=128"
+  },
+  "overwolf": {
+    "name": "Overwolf",
+    "domain": "overwolf.com",
+    "brand_color": "#d34037",
+    "category": "Gaming/Media"
+  },
+  "cloudinary": {
+    "name": "Cloudinary",
+    "domain": "cloudinary.com",
+    "brand_color": "#3448c5",
+    "category": "Cloud/DevOps"
+  },
+  "yotpo": {
+    "name": "Yotpo",
+    "domain": "yotpo.com",
+    "brand_color": "#2f84ed",
+    "category": "Software"
+  },
+  "komodor": {
+    "name": "Komodor",
+    "domain": "komodor.com",
+    "brand_color": "#2563eb",
+    "category": "Cloud/DevOps"
+  },
+  "env0": {
+    "name": "env0",
+    "domain": "env0.com",
+    "brand_color": "#6366F1",
+    "category": "Cloud/DevOps",
+    "logo_url": "https://www.google.com/s2/favicons?domain=env0.com&sz=128"
+  },
+  "coralogix": {
+    "name": "Coralogix",
+    "domain": "coralogix.com",
+    "brand_color": "#10B981",
+    "category": "Cloud/DevOps",
+    "logo_url": "https://www.google.com/s2/favicons?domain=coralogix.com&sz=128"
+  },
+  "logz-io": {
+    "name": "Logz.io",
+    "domain": "logz.io",
+    "brand_color": "#1E88E5",
+    "category": "Cloud/DevOps",
+    "logo_url": "https://www.google.com/s2/favicons?domain=logz.io&sz=128"
+  },
+  "sisense": {
+    "name": "Sisense",
+    "domain": "sisense.com",
+    "brand_color": "#f59e0b",
+    "category": "AI/Data"
+  },
+  "zoominfo": {
+    "name": "ZoomInfo",
+    "domain": "zoominfo.com",
+    "brand_color": "#f24822",
+    "category": "AI/Data"
+  },
+  "myheritage": {
+    "name": "MyHeritage",
+    "domain": "myheritage.com",
+    "brand_color": "#ea580c",
+    "category": "AI/Data"
+  },
+  "kaltura": {
+    "name": "Kaltura",
+    "domain": "kaltura.com",
+    "brand_color": "#00a7e1",
+    "category": "Software"
+  },
+  "innoviz": {
+    "name": "Innoviz Technologies",
+    "domain": "innoviz.tech",
+    "brand_color": "#0066FF",
+    "category": "Semiconductors",
+    "logo_url": "https://www.google.com/s2/favicons?domain=innoviz.tech&sz=128"
+  },
+  "solar-edge": {
+    "name": "SolarEdge",
+    "domain": "solaredge.com",
+    "brand_color": "#e11d48",
+    "category": "Semiconductors"
+  },
+  "solaredge": {
+    "name": "SolarEdge",
+    "domain": "solaredge.com",
+    "brand_color": "#E31837",
+    "category": "Semiconductors",
+    "logo_url": "https://www.google.com/s2/favicons?domain=solaredge.com&sz=128"
+  },
+  "stratasys": {
+    "name": "Stratasys",
+    "domain": "stratasys.com",
+    "brand_color": "#009FDF",
+    "category": "Enterprise/IT",
+    "logo_url": "https://www.google.com/s2/favicons?domain=stratasys.com&sz=128"
+  },
+  "cornami": {
+    "name": "Cornami",
+    "domain": "cornami.com",
+    "brand_color": "#1e3a8a",
+    "category": "Semiconductors"
+  },
+  "siemplify": {
+    "name": "Siemplify (Google)",
+    "domain": "cloud.google.com",
+    "brand_color": "#4285f4",
+    "category": "Cyber"
+  },
+  "cheq": {
+    "name": "CHEQ",
+    "domain": "cheq.ai",
+    "brand_color": "#2563eb",
+    "category": "Cyber"
+  },
+  "grip-security": {
+    "name": "Grip Security",
+    "domain": "grip.security",
+    "brand_color": "#0d9488",
+    "category": "Cyber"
+  },
+  "oasis-security": {
+    "name": "Oasis Security",
+    "domain": "oasis.security",
+    "brand_color": "#0891b2",
+    "category": "Cyber"
+  },
+  "prompt-security": {
+    "name": "Prompt Security",
+    "domain": "prompt.security",
+    "brand_color": "#7c3aed",
+    "category": "Cyber"
+  },
+  "aim-security": {
+    "name": "Aim Security",
+    "domain": "aim.security",
+    "brand_color": "#4f46e5",
+    "category": "Cyber"
+  },
+  "astrix-security": {
+    "name": "Astrix Security",
+    "domain": "astrix.security",
+    "brand_color": "#0284c7",
+    "category": "Cyber"
+  },
+  "8fig": {
+    "name": "8fig",
+    "domain": "8fig.co",
+    "logo_url": "https://www.google.com/s2/favicons?domain=8fig.co&sz=128",
+    "brand_color": "#0052FF",
+    "category": "Fintech"
+  },
+  "accessfintech": {
+    "name": "AccessFintech",
+    "domain": "accessfintech.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=accessfintech.com&sz=128",
+    "brand_color": "#0F172A",
+    "category": "Fintech"
+  },
+  "accomplish": {
+    "name": "Accomplish",
+    "domain": "accomplish.co",
+    "logo_url": "https://www.google.com/s2/favicons?domain=accomplish.co&sz=128",
+    "brand_color": "#2563EB",
+    "category": "Software"
+  },
+  "admetec": {
+    "name": "אדמטק (Admetec)",
+    "domain": "admetec.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=admetec.com&sz=128",
+    "brand_color": "#0ea5e9",
+    "category": "MedTech",
+    "aliases": [
+      "אדמטק",
+      "admetec"
+    ]
+  },
+  "aeronautics": {
+    "name": "Aeronautics",
+    "domain": "aeronautics-sys.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=aeronautics-sys.com&sz=128",
+    "brand_color": "#1E3A8A",
+    "category": "Defense/Gov"
+  },
+  "alice": {
+    "name": "Alice",
+    "domain": "alice.io",
+    "logo_url": "https://www.google.com/s2/favicons?domain=alice.io&sz=128",
+    "brand_color": "#6D28D9",
+    "category": "Cyber"
+  },
+  "allot": {
+    "name": "Allot",
+    "domain": "allot.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=allot.com&sz=128",
+    "brand_color": "#00A3E0",
+    "category": "Cyber"
+  },
+  "altera": {
+    "name": "Altera",
+    "domain": "altera.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=altera.com&sz=128",
+    "brand_color": "#0068B5",
+    "category": "Semiconductors"
+  },
+  "amarel": {
+    "name": "אמרל (Amarel)",
+    "domain": "amarel.net",
+    "logo_url": "https://www.google.com/s2/favicons?domain=amarel.net&sz=128",
+    "brand_color": "#1d4ed8",
+    "category": "Defense/Gov",
+    "aliases": [
+      "אמרל",
+      "amarel"
+    ]
+  },
+  "amimon": {
+    "name": "Amimon",
+    "domain": "amimon.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=amimon.com&sz=128",
+    "brand_color": "#0284C7",
+    "category": "Semiconductors"
+  },
+  "annapurna-labs-aws": {
+    "name": "Annapurna Labs (AWS)",
+    "domain": "aws.amazon.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=aws.amazon.com&sz=128",
+    "brand_color": "#FF9900",
+    "category": "Semiconductors"
+  },
+  "astera-labs": {
+    "name": "Astera Labs",
+    "domain": "asteralabs.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=asteralabs.com&sz=128",
+    "brand_color": "#0F172A",
+    "category": "Semiconductors"
+  },
+  "canonical": {
+    "name": "Canonical",
+    "domain": "canonical.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=canonical.com&sz=128",
+    "brand_color": "#E95420",
+    "category": "Cloud/DevOps"
+  },
+  "citybook-services": {
+    "name": "Citybook Services LTD",
+    "domain": "citybookservices.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=citybookservices.com&sz=128",
+    "brand_color": "#1E3A8A",
+    "category": "Enterprise/IT"
+  },
+  "cyabra": {
+    "name": "Cyabra",
+    "domain": "cyabra.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=cyabra.com&sz=128",
+    "brand_color": "#7C3AED",
+    "category": "AI/Data"
+  },
+  "elad-systems": {
+    "name": "אלעד מערכות (Elad)",
+    "domain": "eladsoft.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=elad.co.il&sz=128",
+    "brand_color": "#2563eb",
+    "category": "Enterprise/IT",
+    "aliases": [
+      "אלעד מערכות",
+      "elad"
+    ]
+  },
+  "experis-israel": {
+    "name": "Experis Israel",
+    "domain": "experis.co.il",
+    "logo_url": "https://www.google.com/s2/favicons?domain=experis.co.il&sz=128",
+    "brand_color": "#005587",
+    "category": "Enterprise/IT"
+  },
+  "ey": {
+    "name": "EY",
+    "domain": "ey.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=ey.com&sz=128",
+    "brand_color": "#FFE600",
+    "category": "Enterprise/IT"
+  },
+  "fansapi": {
+    "name": "FansAPI",
+    "domain": "fansapi.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=fansapi.com&sz=128",
+    "brand_color": "#2563EB",
+    "category": "Software"
+  },
+  "g-stat": {
+    "name": "G STAT",
+    "domain": "g-stat.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=g-stat.com&sz=128",
+    "brand_color": "#0284C7",
+    "category": "AI/Data"
+  },
+  "glassesusa": {
+    "name": "GlassesUSA",
+    "domain": "glassesusa.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=glassesusa.com&sz=128",
+    "brand_color": "#0072CE",
+    "category": "Software"
+  },
+  "glow": {
+    "name": "Glow",
+    "domain": "glow.io",
+    "logo_url": "https://www.google.com/s2/favicons?domain=glow.io&sz=128",
+    "brand_color": "#4F46E5",
+    "category": "Cyber"
+  },
+  "helfy": {
+    "name": "Helfy",
+    "domain": "helfy.co",
+    "logo_url": "https://www.google.com/s2/favicons?domain=helfy.co&sz=128",
+    "brand_color": "#10B981",
+    "category": "Software"
+  },
+  "ibi-capital": {
+    "name": "IBI Capital (IBI בית השקעות)",
+    "domain": "ibi.co.il",
+    "logo_url": "https://www.google.com/s2/favicons?domain=ibi.co.il&sz=128",
+    "brand_color": "#003366",
+    "category": "Fintech"
+  },
+  "infinidat": {
+    "name": "INFINIDAT",
+    "domain": "infinidat.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=infinidat.com&sz=128",
+    "brand_color": "#00A3E0",
+    "category": "Enterprise/IT"
+  },
+  "insightec": {
+    "name": "Insightec",
+    "domain": "insightec.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=insightec.com&sz=128",
+    "brand_color": "#005EB8",
+    "category": "Enterprise/IT"
+  },
+  "irregular": {
+    "name": "Irregular",
+    "domain": "irregular.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=irregular.com&sz=128",
+    "brand_color": "#111827",
+    "category": "Cyber"
+  },
+  "logica-it": {
+    "name": "Logica IT",
+    "domain": "logica-it.co.il",
+    "logo_url": "https://www.google.com/s2/favicons?domain=logica-it.co.il&sz=128",
+    "brand_color": "#0F172A",
+    "category": "Enterprise/IT"
+  },
+  "mazebolt": {
+    "name": "MazeBolt",
+    "domain": "mazebolt.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=mazebolt.com&sz=128",
+    "brand_color": "#0EA5E9",
+    "category": "Cyber"
+  },
+  "medtronic": {
+    "name": "Medtronic",
+    "domain": "medtronic.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=medtronic.com&sz=128",
+    "brand_color": "#004B87",
+    "category": "Enterprise/IT"
+  },
+  "mentee-robotics": {
+    "name": "Mentee Robotics",
+    "domain": "menteebot.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=menteebot.com&sz=128",
+    "brand_color": "#111827",
+    "category": "AI/Data"
+  },
+  "mize": {
+    "name": "Mize",
+    "domain": "mize.tech",
+    "logo_url": "https://www.google.com/s2/favicons?domain=mize.tech&sz=128",
+    "brand_color": "#2563EB",
+    "category": "AI/Data"
+  },
+  "moovingon": {
+    "name": "MoovingON",
+    "domain": "moovingon.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=moovingon.com&sz=128",
+    "brand_color": "#0EA5E9",
+    "category": "Cloud/DevOps"
+  },
+  "motorola-solutions": {
+    "name": "Motorola Solutions",
+    "domain": "motorolasolutions.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=motorolasolutions.com&sz=128",
+    "brand_color": "#000000",
+    "category": "Enterprise/IT"
+  },
+  "nextvision": {
+    "name": "NextVision",
+    "domain": "nextvision-sys.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=nextvision-sys.com&sz=128",
+    "brand_color": "#1E3A8A",
+    "category": "Defense/Gov"
+  },
+  "ngsoft": {
+    "name": "NGSoft",
+    "domain": "ngsoft.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=ngsoft.com&sz=128",
+    "brand_color": "#2563EB",
+    "category": "Software"
+  },
+  "notraffic": {
+    "name": "NoTraffic",
+    "domain": "notraffic.tech",
+    "logo_url": "https://www.google.com/s2/favicons?domain=notraffic.tech&sz=128",
+    "brand_color": "#10B981",
+    "category": "AI/Data"
+  },
+  "novidea": {
+    "name": "Novidea",
+    "domain": "novidea.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=novidea.com&sz=128",
+    "brand_color": "#0284C7",
+    "category": "Fintech"
+  },
+  "nso-group": {
+    "name": "NSO Group",
+    "domain": "nsogroup.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=nsogroup.com&sz=128",
+    "brand_color": "#0F172A",
+    "category": "Cyber"
+  },
+  "one-systems": {
+    "name": "ONE Technologies (וואן)",
+    "domain": "one1.co.il",
+    "logo_url": "https://www.google.com/s2/favicons?domain=one1.co.il&sz=128",
+    "brand_color": "#e11d48",
+    "category": "Enterprise/IT",
+    "aliases": [
+      "וואן",
+      "one systems",
+      "one1"
+    ]
+  },
+  "pango": {
+    "name": "Pango",
+    "domain": "pango.co.il",
+    "logo_url": "https://www.google.com/s2/favicons?domain=pango.co.il&sz=128",
+    "brand_color": "#0055A5",
+    "category": "Software"
+  },
+  "qualitest": {
+    "name": "QualityAI (Qualitest)",
+    "domain": "qualitestgroup.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=qualitestgroup.com&sz=128",
+    "brand_color": "#0052CC",
+    "category": "Software"
+  },
+  "riverside-fm": {
+    "name": "Riverside.fm",
+    "domain": "riverside.fm",
+    "logo_url": "https://www.google.com/s2/favicons?domain=riverside.fm&sz=128",
+    "brand_color": "#7C3AED",
+    "category": "Gaming/Media"
+  },
+  "tcmcareer-tigbur": {
+    "name": "TCMCAREER / תיגבור (Placement Agency)",
+    "domain": "tcmcareer.co.il",
+    "logo_url": "mascot",
+    "brand_color": "#0d9488",
+    "category": "Anonymous"
+  },
+  "tether": {
+    "name": "Tether",
+    "domain": "tether.to",
+    "logo_url": "https://www.google.com/s2/favicons?domain=tether.to&sz=128",
+    "brand_color": "#26A17B",
+    "category": "Fintech"
+  },
+  "tomax": {
+    "name": "Tomax Think Academy",
+    "domain": "tomax.io",
+    "logo_url": "https://www.google.com/s2/favicons?domain=tomax.io&sz=128",
+    "brand_color": "#2563EB",
+    "category": "Software"
+  },
+  "totali": {
+    "name": "ToTali (Placement Agency)",
+    "domain": "totali.co.il",
+    "logo_url": "mascot",
+    "brand_color": "#0d9488",
+    "category": "Anonymous"
+  },
+  "trustnet": {
+    "name": "TrustNet",
+    "domain": "trustnet.co.il",
+    "logo_url": "https://www.google.com/s2/favicons?domain=trustnet.co.il&sz=128",
+    "brand_color": "#0284C7",
+    "category": "Cyber"
+  },
+  "unilink": {
+    "name": "Unilink - יונילינק (Placement Agency)",
+    "domain": "unilink.co.il",
+    "logo_url": "mascot",
+    "brand_color": "#0d9488",
+    "category": "Anonymous"
+  },
+  "unitronics": {
+    "name": "Unitronics (יוניטרוניקס)",
+    "domain": "unitronicsplc.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=unitronicsplc.com&sz=128",
+    "brand_color": "#00529b",
+    "category": "Industrial/IoT",
+    "aliases": [
+      "יוניטרוניקס",
+      "unitronics"
+    ]
+  },
+  "ursa-group": {
+    "name": "URSA GROUP",
+    "domain": "ursa-group.co.il",
+    "logo_url": "mascot",
+    "brand_color": "#0d9488",
+    "category": "Anonymous"
+  },
+  "white-hat": {
+    "name": "White-Hat",
+    "domain": "white-hat.co.il",
+    "logo_url": "https://www.google.com/s2/favicons?domain=white-hat.co.il&sz=128",
+    "brand_color": "#111827",
+    "category": "Cyber"
+  },
+  "wisor-ai": {
+    "name": "Wisor.AI (Team8)",
+    "domain": "wisor.ai",
+    "logo_url": "https://www.google.com/s2/favicons?domain=wisor.ai&sz=128",
+    "brand_color": "#1D4ED8",
+    "category": "AI/Data"
+  },
+  "zadara": {
+    "name": "Zadara",
+    "domain": "zadara.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=zadara.com&sz=128",
+    "brand_color": "#00A3E0",
+    "category": "Cloud/DevOps"
+  },
+  "zedge": {
+    "name": "ZEDGE",
+    "domain": "zedge.net",
+    "logo_url": "https://www.google.com/s2/favicons?domain=zedge.net&sz=128",
+    "brand_color": "#7C3AED",
+    "category": "Gaming/Media"
+  },
+  "zim": {
+    "name": "ZIM (צים)",
+    "domain": "zim.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=zim.com&sz=128",
+    "brand_color": "#003087",
+    "category": "Maritime/Tech",
+    "aliases": [
+      "צים",
+      "zim"
+    ]
+  },
+  "national-digital-agency": {
+    "name": "מערך הדיגיטל הלאומי (יה\"ב - הגנת הסייבר בממשלה)",
+    "domain": "gov.il",
+    "logo_url": "https://www.google.com/s2/favicons?domain=gov.il&sz=128",
+    "brand_color": "#0038B8",
+    "category": "Defense/Gov"
+  },
+  "yael-group": {
+    "name": "קבוצת יעל (Yael Group)",
+    "domain": "yaelgroup.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=yaelgroup.com&sz=128",
+    "brand_color": "#1d4ed8",
+    "category": "Enterprise/IT",
+    "aliases": [
+      "קבוצת יעל",
+      "yael"
+    ]
+  },
+  "confidential": {
+    "name": "חברה חסויה (Confidential)",
+    "domain": "",
+    "logo_url": "mascot",
+    "brand_color": "#0d9488",
+    "category": "Anonymous"
+  },
+  "stealth": {
+    "name": "Stealth Startup",
+    "domain": "",
+    "logo_url": "mascot",
+    "brand_color": "#0d9488",
+    "category": "Anonymous"
+  },
+  "etoro": {
+    "name": "eToro",
+    "domain": "etoro.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=etoro.com&sz=128",
+    "brand_color": "#13C636",
+    "category": "Fintech"
+  },
+  "run-ai": {
+    "name": "Run:ai",
+    "domain": "run.ai",
+    "logo_url": "https://www.google.com/s2/favicons?domain=run.ai&sz=128",
+    "brand_color": "#4F46E5",
+    "category": "AI/Data"
+  },
+  "panda-tech": {
+    "name": "PandaTech",
+    "domain": "pandatech.co.il",
+    "logo_url": "https://www.google.com/s2/favicons?domain=pandatech.co.il&sz=128",
+    "brand_color": "#0F172A",
+    "category": "Defense/Gov"
+  },
+  "comm-it": {
+    "name": "Comm-IT",
+    "domain": "comm-it.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=comm-it.com&sz=128",
+    "brand_color": "#0052CC",
+    "category": "Enterprise/IT"
+  },
+  "hitechzone": {
+    "name": "הייטק זון (HitechZone)",
+    "domain": "htzone.co.il",
+    "logo_url": "https://www.google.com/s2/favicons?domain=htzone.co.il&sz=128",
+    "brand_color": "#2563eb",
+    "category": "Consumer/Tech",
+    "aliases": [
+      "הייטק זון",
+      "hitechzone"
+    ]
+  },
+  "extreme-group": {
+    "name": "Extreme Group (Placement Agency)",
+    "domain": "extreme.co.il",
+    "logo_url": "mascot",
+    "brand_color": "#64748B",
+    "category": "Anonymous"
+  },
+  "diskal": {
+    "name": "קבוצת דיסקל (Diskal)",
+    "domain": "diskal.co.il",
+    "logo_url": "https://www.google.com/s2/favicons?domain=diskal.co.il&sz=128",
+    "brand_color": "#1E3A8A",
+    "category": "Enterprise/IT"
+  },
+  "signalz": {
+    "name": "Signalz",
+    "domain": "signalz.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=signalz.com&sz=128",
+    "brand_color": "#1D4ED8",
+    "category": "Fintech"
+  },
+  "edwards-lifesciences": {
+    "name": "Edwards Lifesciences",
+    "domain": "edwards.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=edwards.com&sz=128",
+    "brand_color": "#C8102E",
+    "category": "Enterprise/IT"
+  },
+  "novilis": {
+    "name": "Novilis Software Systems",
+    "domain": "novilis.co.il",
+    "logo_url": "https://www.google.com/s2/favicons?domain=novilis.co.il&sz=128",
+    "brand_color": "#0284C7",
+    "category": "Software"
+  },
+  "passportcard": {
+    "name": "PassportCard",
+    "domain": "passportcard.co.il",
+    "logo_url": "https://www.google.com/s2/favicons?domain=passportcard.co.il&sz=128",
+    "brand_color": "#E30613",
+    "category": "Fintech"
+  },
+  "nito-tech": {
+    "name": "ניטו טק בע\"מ (NITO Tech)",
+    "domain": "nito.co.il",
+    "logo_url": "https://www.google.com/s2/favicons?domain=nito.co.il&sz=128",
+    "brand_color": "#0D9488",
+    "category": "Enterprise/IT"
+  },
+  "recruitx": {
+    "name": "ריקרוטיקס",
+    "domain": "",
+    "logo_url": "mascot",
+    "brand_color": "#475569",
+    "category": "Agency",
+    "aliases": [
+      "ריקרוטיקס"
+    ]
+  },
+  "hilan": {
+    "name": "חילן (Hilan)",
+    "domain": "hilan.co.il",
+    "logo_url": "https://www.google.com/s2/favicons?domain=hilan.co.il&sz=128",
+    "brand_color": "#0055a5",
+    "category": "Enterprise/SaaS",
+    "aliases": [
+      "חילן",
+      "hilan"
+    ]
+  },
+  "global-e": {
+    "name": "Global-e",
+    "domain": "global-e.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=global-e.com&sz=128",
+    "brand_color": "#00B2A9",
+    "category": "Fintech"
+  },
+  "deloitte": {
+    "name": "Deloitte Israel",
+    "domain": "deloitte.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=deloitte.com&sz=128",
+    "brand_color": "#86BC25",
+    "category": "Enterprise/IT"
+  },
+  "smart-school": {
+    "name": "סמארט סקול (Smart School)",
+    "domain": "smartschool.co.il",
+    "logo_url": "https://www.google.com/s2/favicons?domain=smartschool.co.il&sz=128",
+    "brand_color": "#2563EB",
+    "category": "Software"
+  },
+  "uvision-air": {
+    "name": "UVision Air",
+    "domain": "uvisionuav.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=uvisionuav.com&sz=128",
+    "brand_color": "#1E293B",
+    "category": "Defense/Gov"
+  },
+  "afra": {
+    "name": "אפרא",
+    "domain": "",
+    "logo_url": "mascot",
+    "brand_color": "#64748B",
+    "category": "Anonymous"
+  },
+  "aman-group": {
+    "name": "קבוצת עמן (Aman Group)",
+    "domain": "aman.co.il",
+    "logo_url": "https://www.google.com/s2/favicons?domain=aman.co.il&sz=128",
+    "brand_color": "#0f766e",
+    "category": "Enterprise/IT",
+    "aliases": [
+      "קבוצת aman",
+      "עמן",
+      "aman"
+    ]
+  },
+  "cal": {
+    "name": "Cal (כאל)",
+    "domain": "cal-online.co.il",
+    "logo_url": "https://www.google.com/s2/favicons?domain=cal-online.co.il&sz=128",
+    "brand_color": "#00A651",
+    "category": "Fintech"
+  },
+  "seeka-technology": {
+    "name": "Seeka Technology",
+    "domain": "",
+    "logo_url": "mascot",
+    "brand_color": "#64748B",
+    "category": "Anonymous"
+  },
+  "bigid": {
+    "name": "BigID",
+    "domain": "bigid.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=bigid.com&sz=128",
+    "brand_color": "#4F46E5",
+    "category": "Cyber"
+  },
+  "cybereason": {
+    "name": "Cybereason",
+    "domain": "cybereason.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=cybereason.com&sz=128",
+    "brand_color": "#F59E0B",
+    "category": "Cyber"
+  },
+  "verbit": {
+    "name": "Verbit",
+    "domain": "verbit.ai",
+    "logo_url": "https://www.google.com/s2/favicons?domain=verbit.ai&sz=128",
+    "brand_color": "#00A8E8",
+    "category": "AI/Data"
+  },
+  "next-insurance": {
+    "name": "Next Insurance",
+    "domain": "nextinsurance.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=nextinsurance.com&sz=128",
+    "brand_color": "#00A3E0",
+    "category": "Fintech"
+  },
+  "bank-discount": {
+    "name": "בנק דיסקונט (Discount Bank)",
+    "domain": "discountbank.co.il",
+    "logo_url": "https://www.google.com/s2/favicons?domain=discountbank.co.il&sz=128",
+    "brand_color": "#00A651",
+    "category": "Fintech"
+  },
+  "one-zero": {
+    "name": "ONE ZERO Digital Bank",
+    "domain": "onezerobank.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=onezerobank.com&sz=128",
+    "brand_color": "#111827",
+    "category": "Fintech"
+  },
+  "tower-semiconductor": {
+    "name": "Tower Semiconductor",
+    "domain": "towersemi.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=towersemi.com&sz=128",
+    "brand_color": "#004B87",
+    "category": "Semiconductors"
+  },
+  "valens": {
+    "name": "Valens Semiconductor",
+    "domain": "valens.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=valens.com&sz=128",
+    "brand_color": "#00A3E0",
+    "category": "Semiconductors"
+  },
+  "classiq": {
+    "name": "Classiq",
+    "domain": "classiq.io",
+    "logo_url": "https://www.google.com/s2/favicons?domain=classiq.io&sz=128",
+    "brand_color": "#4F46E5",
+    "category": "AI/Data"
+  },
+  "immunai": {
+    "name": "Immunai",
+    "domain": "immunai.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=immunai.com&sz=128",
+    "brand_color": "#7C3AED",
+    "category": "AI/Data"
+  },
+  "sciplay": {
+    "name": "SciPlay",
+    "domain": "sciplay.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=sciplay.com&sz=128",
+    "brand_color": "#2563EB",
+    "category": "Gaming/Media"
+  },
+  "red-hat": {
+    "name": "Red Hat Israel",
+    "domain": "redhat.com",
+    "logo_url": "https://www.google.com/s2/favicons?domain=redhat.com&sz=128",
+    "brand_color": "#EE0000",
+    "category": "Cloud/DevOps"
+  },
+  "qualityai": {
+    "name": "QualityAI (Qualitest)",
+    "domain": "qualitestgroup.com",
+    "brand_color": "#0ea5e9",
+    "category": "QA/Enterprise",
+    "aliases": [
+      "qualityai",
+      "qualitest"
+    ]
+  },
+  "israel-digital": {
+    "name": "מערך הדיגיטל הלאומי",
+    "domain": "gov.il",
+    "brand_color": "#0038b8",
+    "category": "Defense/Gov",
+    "aliases": [
+      "מערך הדיגיטל הלאומי",
+      "יה\"ב",
+      "הגנת הסייבר בממשלה"
+    ]
+  },
+  "iscar": {
+    "name": "ישקר (ISCAR)",
+    "domain": "iscar.com",
+    "brand_color": "#1e3a8a",
+    "category": "Industrial/Tech",
+    "aliases": [
+      "ישקר",
+      "iscar"
+    ]
+  },
+  "electra": {
+    "name": "אלקטרה",
+    "domain": "electra.co.il",
+    "brand_color": "#0066b3",
+    "category": "Enterprise/IT",
+    "aliases": [
+      "אלקטרה",
+      "אלקטרה קמעונאות חשמל"
+    ]
+  },
+  "allstarsit": {
+    "name": "ALLSTARSIT",
+    "domain": "allstarsit.com",
+    "brand_color": "#111827",
+    "category": "Software",
+    "aliases": [
+      "allstarsit"
+    ]
+  },
+  "hot": {
+    "name": "קבוצת HOT",
+    "domain": "hot.net.il",
+    "brand_color": "#e11d48",
+    "category": "Telecom",
+    "aliases": [
+      "קבוצת hot",
+      "hot mobile",
+      "הוט"
+    ]
+  },
+  "bluebird-aero": {
+    "name": "Bluebird Aero Systems",
+    "domain": "bluebird-uav.com",
+    "brand_color": "#0284c7",
+    "category": "Defense/Gov",
+    "aliases": [
+      "bluebird",
+      "bluebird aero"
+    ]
+  },
+  "interspace": {
+    "name": "אינטרספייס (Interspace)",
+    "domain": "interspace.net",
+    "brand_color": "#2563eb",
+    "category": "Cloud/IT",
+    "aliases": [
+      "אינטרספייס",
+      "interspace"
+    ]
+  },
+  "cellact": {
+    "name": "Cellact תקשורת",
+    "domain": "cellact.com",
+    "brand_color": "#0d9488",
+    "category": "Telecom",
+    "aliases": [
+      "cellact",
+      "סלאקט"
+    ]
+  },
+  "amanet": {
+    "name": "קבוצת AMANET",
+    "domain": "amanet.co.il",
+    "brand_color": "#1e40af",
+    "category": "Enterprise/IT",
+    "aliases": [
+      "amanet",
+      "אמנת"
+    ]
+  },
+  "menora": {
+    "name": "מנורה מבטחים",
+    "domain": "menoramivt.co.il",
+    "brand_color": "#003366",
+    "category": "Finance/Insurance",
+    "aliases": [
+      "מנורה מבטחים",
+      "מנורה"
+    ]
+  },
+  "gav-systems": {
+    "name": "Gav Systems (גב מערכות)",
+    "domain": "gav.co.il",
+    "brand_color": "#0284c7",
+    "category": "Enterprise/IT",
+    "aliases": [
+      "gav",
+      "גב מערכות"
+    ]
+  },
+  "ituran": {
+    "name": "איתוראן (Ituran)",
+    "domain": "ituran.com",
+    "brand_color": "#004b87",
+    "category": "AutoTech/IoT",
+    "aliases": [
+      "איתוראן",
+      "ituran"
+    ]
+  },
+  "webs": {
+    "name": "וובס (Webs)",
+    "domain": "webs.co.il",
+    "brand_color": "#4f46e5",
+    "category": "Software",
+    "aliases": [
+      "וובס"
+    ]
+  },
+  "pcb-technologies": {
+    "name": "PCB Technologies",
+    "domain": "pcb.co.il",
+    "brand_color": "#047857",
+    "category": "Semiconductors",
+    "aliases": [
+      "pcb"
+    ]
+  },
+  "ifor-fintech": {
+    "name": "iFOR Fintech",
+    "domain": "ifor.co",
+    "brand_color": "#1d4ed8",
+    "category": "Fintech",
+    "aliases": [
+      "ifor"
+    ]
+  },
+  "youcc": {
+    "name": "YouCC Technologies",
+    "domain": "youcc.co.il",
+    "brand_color": "#0891b2",
+    "category": "Cloud/IT",
+    "aliases": [
+      "youcc",
+      "youcc טכנולוגיות"
+    ]
+  },
+  "mimun-yashir": {
+    "name": "מימון ישיר",
+    "domain": "5555.co.il",
+    "brand_color": "#ea580c",
+    "category": "Fintech",
+    "aliases": [
+      "מימון ישיר"
+    ]
+  },
+  "partner": {
+    "name": "Partner (פרטנר)",
+    "domain": "partner.co.il",
+    "brand_color": "#00a99d",
+    "category": "Telecom",
+    "aliases": [
+      "partner",
+      "פרטנר"
+    ]
+  },
+  "aqurate": {
+    "name": "Aqurate",
+    "domain": "aqurate.ai",
+    "brand_color": "#6366f1",
+    "category": "AI/Data",
+    "aliases": [
+      "aqurate"
+    ]
+  },
+  "utron": {
+    "name": "יוטרון (Utron)",
+    "domain": "utron-parking.com",
+    "brand_color": "#0284c7",
+    "category": "Robotics/IoT",
+    "aliases": [
+      "יוטרון",
+      "utron"
+    ]
+  },
+  "dataway": {
+    "name": "Dataway (דאטה וויי)",
+    "domain": "dataway.co.il",
+    "brand_color": "#0f766e",
+    "category": "Enterprise/IT",
+    "aliases": [
+      "דאטה וויי",
+      "dataway"
+    ]
+  },
+  "shav-security": {
+    "name": "ש.ב שמירה וביטחון",
+    "domain": "shav.co.il",
+    "brand_color": "#1e293b",
+    "category": "Security",
+    "aliases": [
+      "ש.ב שמירה וביטחון"
+    ]
+  },
+  "lubinski": {
+    "name": "קבוצת לובינסקי",
+    "domain": "lubinski.co.il",
+    "brand_color": "#1e3a8a",
+    "category": "Enterprise/Auto",
+    "aliases": [
+      "לובינסקי",
+      "קבוצת לובינסקי"
+    ]
+  },
+  "bezeq-int": {
+    "name": "בזק בינלאומי",
+    "domain": "bezeqint.net",
+    "brand_color": "#005baa",
+    "category": "Telecom/Cyber",
+    "aliases": [
+      "בזק בינלאומי",
+      "bezeqint"
+    ]
+  },
+  "discal": {
+    "name": "קבוצת דיסקל",
+    "domain": "discal.co.il",
+    "brand_color": "#334155",
+    "category": "Enterprise/IT",
+    "aliases": [
+      "דיסקל",
+      "קבוצת דיסקל"
+    ]
+  },
+  "nitotech": {
+    "name": "ניטו טק (NitoTech)",
+    "domain": "nitotech.co.il",
+    "brand_color": "#0f766e",
+    "category": "Enterprise/IT",
+    "aliases": [
+      "ניטו טק",
+      "nitotech"
+    ]
+  },
+  "human-security": {
+    "name": "HUMAN Security",
+    "domain": "humansecurity.com",
+    "brand_color": "#4c1d95",
+    "category": "Cyber",
+    "aliases": [
+      "human security",
+      "human"
+    ]
+  },
+  "moveo-boost": {
+    "name": "Moveo Boost",
+    "domain": "moveo.group",
+    "brand_color": "#7c3aed",
+    "category": "Software",
+    "aliases": [
+      "boost",
+      "moveo boost",
+      "moveo"
+    ]
+  },
+  "cellcom": {
+    "name": "סלקום (Cellcom)",
+    "domain": "cellcom.co.il",
+    "brand_color": "#7e22ce",
+    "category": "Telecom",
+    "aliases": [
+      "סלקום",
+      "cellcom"
+    ]
+  },
+  "freesbe": {
+    "name": "freesbe (קבוצת קרסו)",
+    "domain": "freesbe.com",
+    "brand_color": "#0ea5e9",
+    "category": "AutoTech",
+    "aliases": [
+      "freesbe",
+      "פריסבי"
+    ]
+  },
+  "i-cloudius": {
+    "name": "I-Cloudius",
+    "domain": "i-cloudius.com",
+    "brand_color": "#0284c7",
+    "category": "Cloud/CRM",
+    "aliases": [
+      "i-cloudius",
+      "icloudius"
+    ]
+  },
+  "spider-solution": {
+    "name": "Spider Solutions",
+    "domain": "spidersolutions.co.il",
+    "brand_color": "#0f172a",
+    "category": "Enterprise/IT",
+    "aliases": [
+      "spider solution",
+      "spider"
+    ]
+  },
+  "cal-israel": {
+    "name": "Cal (כאל)",
+    "domain": "cal-online.co.il",
+    "brand_color": "#00a651",
+    "category": "Fintech",
+    "aliases": [
+      "כאל",
+      "cal"
+    ]
+  },
+  "ibi": {
+    "name": "IBI בית השקעות",
+    "domain": "ibi.co.il",
+    "brand_color": "#1e3a8a",
+    "category": "Fintech",
+    "aliases": [
+      "ibi",
+      "ibi capital"
+    ]
+  },
+  "elbit": {
+    "name": "אלביט מערכות (Elbit)",
+    "domain": "elbitsystems.com",
+    "brand_color": "#0055a5",
+    "category": "Defense/Gov",
+    "aliases": [
+      "אלביט",
+      "elbit"
+    ]
+  },
+  "bezeq": {
+    "name": "בזק (Bezeq)",
+    "domain": "bezeq.co.il",
+    "brand_color": "#004b93",
+    "category": "Telecom",
+    "aliases": [
+      "בזק",
+      "bezeq"
+    ]
+  },
+  "pelephone": {
+    "name": "פלאפון (Pelephone)",
+    "domain": "pelephone.co.il",
+    "brand_color": "#0284c7",
+    "category": "Telecom",
+    "aliases": [
+      "פלאפון",
+      "pelephone"
+    ]
+  },
+  "bina-tech": {
+    "name": "א.ש בינה",
+    "domain": "",
+    "logo_url": "mascot",
+    "brand_color": "#0f766e",
+    "category": "Enterprise/IT",
+    "aliases": [
+      "א.ש בינה"
+    ]
+  },
+  "menahel4u": {
+    "name": "מנהל4יו",
+    "domain": "",
+    "logo_url": "mascot",
+    "brand_color": "#0f766e",
+    "category": "Enterprise/IT",
+    "aliases": [
+      "מנהל4יו"
+    ]
+  },
+  "tcmcareer": {
+    "name": "TCMCAREER / תיגבור",
+    "domain": "",
+    "logo_url": "mascot",
+    "brand_color": "#475569",
+    "category": "Agency",
+    "aliases": [
+      "tcmcareer",
+      "תיגבור"
+    ]
+  },
+  "job-space": {
+    "name": "JOB SPACE",
+    "domain": "",
+    "logo_url": "mascot",
+    "brand_color": "#475569",
+    "category": "Agency",
+    "aliases": [
+      "job space"
+    ]
+  },
+  "shimrit-ilan": {
+    "name": "שמרית אילן - גיוס והשמה",
+    "domain": "",
+    "logo_url": "mascot",
+    "brand_color": "#475569",
+    "category": "Agency",
+    "aliases": [
+      "שמרית אילן"
+    ]
+  }
 }

@@ -137,27 +137,36 @@
           </button>
         </div>
 
-        <!-- Saved Search Presets Bar (Search X, Search Y, Default Star) -->
-        <div id="searchPresetsBar" class="search-presets-bar" aria-label="חיפושים שמורים">
+        <!-- Saved Search Presets + 1-Click Card Density Bar -->
+        <div id="searchPresetsBar" class="search-presets-bar" aria-label="חיפושים שמורים ותצוגת כרטיסים">
           <div id="searchPresetsList" class="presets-list"></div>
           <div class="presets-actions">
+            <div id="boardDensitySwitch" class="density-quick-switch" role="group" aria-label="צפיפות כרטיסיות">
+              <button type="button" class="dens-btn" data-preset="ultra" title="תצוגה אולטרה-מינימליסטית: כותרת ודרישות עיקריות בלבד">⚡ מינימליסטי</button>
+              <button type="button" class="dens-btn active" data-preset="balanced" title="תצוגה מאוזנת">⚖️ מאוזן</button>
+              <button type="button" class="dens-btn" data-preset="full" title="תצוגה מפורטת מלאה">🔬 מפורט</button>
+            </div>
             <button type="button" id="savePresetQuickBtn" class="btn sec sm">➕ שמור חיפוש</button>
-            <button type="button" id="customizeSearchBtn" class="btn sec sm">🧩 התאם כרטיס וסרגל</button>
+            <button type="button" id="customizeSearchBtn" class="btn sec sm">🧩 ערוך כרטיס</button>
           </div>
         </div>
 
-        <!-- Quick Track Circles -->
-        <div id="simpleTrackChips" class="hero-track-chips" role="group" aria-label="סינון מהיר לפי תחום">
+        <!-- Quick Root Domain Circles + 2-Level Sub-Category Drill-Down -->
+        <div id="simpleTrackChips" class="hero-track-chips" role="group" aria-label="סינון מהיר לפי תחום ראשי">
           <button type="button" class="track-chip active" data-track-group="" data-i18n="chip_all">✨ הכל</button>
           <button type="button" class="track-chip" data-track-group="dev" data-i18n="chip_dev">💻 פיתוח תוכנה</button>
           <button type="button" class="track-chip" data-track-group="cyber" data-i18n="chip_cyber">🛡️ סייבר ואבטחת מידע</button>
           <button type="button" class="track-chip" data-track-group="qa" data-i18n="chip_qa">🧪 QA ואוטומציה</button>
           <button type="button" class="track-chip" data-track-group="it" data-i18n="chip_it">☁️ IT וענן</button>
           <button type="button" class="track-chip" data-track-group="data">📊 דאטה ו-AI</button>
+          <button type="button" class="track-chip" data-track-group="product">🚀 מוצר וביטחון</button>
           <button type="button" class="track-chip global-chip" data-track-group="global_il" data-track="global_il" data-i18n="chip_global">🌍 גלובליות</button>
         </div>
 
-        <!-- Pinned Multi-Select Levels & Work Mode Strip (user-customizable from Control Center!) -->
+        <!-- Dynamic Sub-Category Drill-Down Bar (auto-appears when a Root Domain is selected!) -->
+        <div id="subCategoryBar" class="subcat-drill-bar" style="display:none" role="group" aria-label="תתי-קטגוריות בתחום הנבחר"></div>
+
+        <!-- Pinned Multi-Select Levels, Work Mode & First-Added Date Strip -->
         <div id="pinnedQuickRow" class="pinned-quick-row">
           <div class="pinned-group" data-pin="levels">
             <span class="pinned-lbl">רמות:</span>
@@ -166,6 +175,10 @@
           <div class="pinned-group" data-pin="work_mode">
             <span class="pinned-lbl">אופן עבודה:</span>
             <div id="pinnedWorkChips" class="multi-pill-row"></div>
+          </div>
+          <div class="pinned-group" data-pin="first_seen">
+            <span class="pinned-lbl">🆕 תאריך הוספה:</span>
+            <div id="pinnedFirstSeenChips" class="multi-pill-row"></div>
           </div>
         </div>
 
@@ -184,15 +197,25 @@
               <div class="drawer-title">🗺️ אזורים בארץ (בחירה מרובה)</div>
               <div id="fRegionChips" class="multi-pill-row"></div>
             </div>
+            <div class="drawer-section">
+              <div class="drawer-title">🆕 תאריך הוספה ללוח (first_seen)</div>
+              <div id="fFirstSeenChips" class="multi-pill-row"></div>
+              <div class="date-range-row">
+                <label>מתאריך: <input type="date" id="fAddedFrom" aria-label="נוסף מתאריך" /></label>
+                <label>עד תאריך: <input type="date" id="fAddedTo" aria-label="נוסף עד תאריך" /></label>
+              </div>
+            </div>
           </div>
 
           <div class="filters drawer-selects">
             <select id="fDomain" aria-label="סינון לפי תחום"><option value="" data-i18n="opt_all_domains">כל התחומים</option></select>
             <select id="fSort" aria-label="מיון משרות">
-              <option value="recent">🕒 עדכניות (חדש לישן)</option>
+              <option value="first_seen_desc">🆕 תאריך הוספה (חדש לישן)</option>
+              <option value="recent">🕒 עדכניות אחרונה</option>
               <option value="score">🔥 ציון התאמה (גבוה לנמוך)</option>
               <option value="distance">📍 מרחק (קרוב ביותר)</option>
               <option value="quality">🛡️ אמינות משרה</option>
+              <option value="first_seen_asc">⏳ תאריך הוספה (ישן לחדש)</option>
             </select>
             <select id="fMinScore" aria-label="ציון התאמה מינימלי">
               <option value="0">כל הציונים</option>
@@ -330,25 +353,39 @@
         </div>
       </div>
 
-      <!-- CONTROL CENTER SUB-TAB: LIVE CARD BUILDER, PINNED FILTERS & SEARCH PRESETS -->
+      <!-- CONTROL CENTER SUB-TAB: INTERACTIVE CLICK-TO-EDIT & DRAG-REORDER CARD STUDIO -->
       <section id="tab-customize" class="profile-panel" role="tabpanel">
         <div class="box cc-section-card">
           <div class="cc-section-head">
             <div>
-              <h2 style="margin:0 0 4px">🧩 בונה כרטיסיות חי (דגם משרה)</h2>
-              <p style="margin:0;font-size:13px;color:var(--muted)">בחר בדיוק אילו רכיבים יופיעו בכל כרטיס משרה בלוח — כל שינוי משתקף מיד בכרטיסיית הדגם ובכל המשרות.</p>
+              <h2 style="margin:0 0 4px">🧩 סטודיו עיצוב כרטיסיות אינטראקטיבי</h2>
+              <p style="margin:0;font-size:13px;color:var(--muted)">לחץ ישירות על כל בלוק בכרטיס הדגם כדי להסתיר, להחזיר או להזיז למעלה/למטה (כולל גרירה ⋮⋮) — כל שינוי חל מיד על כל המשרות בלוח.</p>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+              <button type="button" class="btn sec sm" id="cardPresetUltraBtn">⚡ אולטרה-מינימלי</button>
               <button type="button" class="btn sec sm" id="cardPresetMinBtn">🪶 מינימלי</button>
               <button type="button" class="btn sec sm" id="cardPresetBalBtn">⚖️ מאוזן</button>
               <button type="button" class="btn sec sm" id="cardPresetFullBtn">🔬 מפורט מלא</button>
+              <button type="button" class="btn sec sm" id="cardResetOrderBtn" title="איפוס סדר הרכיבים">↺ אפס סדר</button>
             </div>
+          </div>
+          <div class="card-builder-toolbar">
+            <label class="builder-inline-ctl">
+              <span>📋 כמות דרישות עיקריות בכרטיס:</span>
+              <select id="cardMaxReqsSelect" aria-label="כמות דרישות עיקריות">
+                <option value="2">2 דרישות</option>
+                <option value="3">3 דרישות</option>
+                <option value="4" selected>4 דרישות</option>
+                <option value="6">6 דרישות</option>
+              </select>
+            </label>
           </div>
           <div class="card-builder-grid">
             <div id="cardTogglesList" class="card-toggles-list"></div>
             <div class="card-preview-sticky">
-              <div class="preview-badge-lbl">👁️ תצוגה מקדימה חיה</div>
+              <div class="preview-badge-lbl">👆 כרטיס דגם אינטראקטיבי — לחץ על ▲ / ▼ / 👁️ או גרור ⋮⋮ לסידור מחדש</div>
               <div id="sampleCardPreview"></div>
+              <div id="hiddenBlocksTray" class="hidden-blocks-tray"></div>
             </div>
           </div>
         </div>
