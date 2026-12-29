@@ -352,7 +352,7 @@
     html[data-theme="dark"] .cm-ready-tile.ok { background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.35); }
     html[data-theme="dark"] .cm-ready-tile.warn { background: rgba(249,115,22,0.14); border-color: rgba(251,146,60,0.35); }
 
-    /* Jobs Grid + Split-Zone Vivid Top Company Background / Clean Bottom (v10.9.1) */
+    /* Jobs Grid + Structured Full-Color Corner Square Company Tile + Clean Bottom (v10.9.2) */
     .cm-jobs-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
     body.fullpage-mode .cm-jobs-grid { grid-template-columns: repeat(3, 1fr); }
     .job-item {
@@ -362,41 +362,43 @@
       display: flex; flex-direction: column; justify-content: space-between;
     }
     .job-item:hover { border-color: var(--primary-border); transform: translateY(-2px); box-shadow: var(--shadow-hover); }
-    .job-item.co-cartoon { border: 1.8px solid #1e293b; box-shadow: 2px 3px 0 rgba(15, 23, 42, 0.14); }
-    html[data-theme="dark"] .job-item.co-cartoon { border-color: #5eead4; box-shadow: 2px 3px 0 rgba(45, 212, 191, 0.22); }
+    .job-item.co-cartoon { border: 1.5px solid var(--border-strong); }
     .job-item-top {
-      position: relative; overflow: hidden; isolation: isolate;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
       padding: 10px 12px 9px; border-bottom: 1px solid var(--border);
+      background: var(--surface-soft);
     }
-    .job-item-top > *:not(.co-bg-layer) { position: relative; z-index: 2; }
+    .job-item-top-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
     .job-item-bottom {
       background: var(--surface); padding: 8px 12px 10px; flex: 1;
     }
-    .co-bg-layer {
-      position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+    .co-corner-tile {
+      width: 62px; height: 62px; flex-shrink: 0;
+      border-radius: 13px; overflow: hidden;
+      background: #ffffff; border: 1px solid var(--border);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.07);
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
     }
-    .co-bg-img {
-      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.62;
-      transform: scale(1.01); transition: transform 0.24s ease, opacity 0.2s ease;
+    html[data-theme="dark"] .co-corner-tile {
+      background: #1a2e2c; border-color: var(--border-strong);
     }
-    .co-bg-img.is-sq { object-fit: contain; object-position: left center; padding: 8px 10px; opacity: 0.56; }
-    .co-bg-img.is-mascot { width: 64px; height: 64px; inset: auto auto 4px 8px; object-fit: contain; opacity: 0.42; }
-    .job-item:hover .co-bg-img { transform: scale(1.06); opacity: 0.72; }
-    .co-bg-scrim {
-      position: absolute; inset: 0;
-      background: linear-gradient(265deg, rgba(255,255,255,0.82) 0%, rgba(255,255,255,0.52) 55%, rgba(255,255,255,0.28) 100%);
+    .job-item:hover .co-corner-tile { transform: scale(1.04); box-shadow: 0 5px 14px rgba(13, 148, 136, 0.16); }
+    .co-corner-img {
+      width: 100%; height: 100%; display: block; object-fit: cover;
     }
-    html[data-theme="dark"] .co-bg-scrim {
-      background: linear-gradient(265deg, rgba(19,38,36,0.86) 0%, rgba(19,38,36,0.60) 55%, rgba(19,38,36,0.36) 100%);
+    .co-corner-img.is-sq {
+      object-fit: contain; padding: 5px; background: #ffffff;
     }
-    .co-bg-wm {
-      position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end;
-      font-size: 18px; font-weight: 900; color: var(--primary); opacity: 0.14;
-      transform: rotate(-7deg); padding: 8px 14px; user-select: none;
+    .co-corner-fallback {
+      width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+      text-align: center; padding: 5px; font-size: 10.5px; font-weight: 900; line-height: 1.15;
+      color: var(--primary); background: var(--primary-soft); word-break: break-word;
     }
+    .detail-hero-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .detail-hero-row .co-corner-tile { width: 58px; height: 58px; }
     .job-item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
-    .job-item-title { font-weight: 800; font-size: 12.6px; color: var(--ink); line-height: 1.32; text-shadow: 0 1px 5px rgba(255,255,255,0.9); }
-    html[data-theme="dark"] .job-item-title { text-shadow: 0 1px 6px rgba(10,20,18,0.92); }
+    .job-item-title { font-weight: 800; font-size: 12.6px; color: var(--ink); line-height: 1.32; }
     .score-pill { font-size: 10.6px; font-weight: 800; padding: 2px 9px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary-border); white-space: nowrap; flex-shrink: 0; }
     .job-item-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
     .mini-tag { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); color: var(--ink-soft); }
@@ -669,9 +671,14 @@
               <button type="button" id="detailPrepareApplyBtn" class="cm-btn cm-btn-primary cm-btn-sm">⚡ הכן תשובות לטופס</button>
             </div>
           </div>
-          <div id="detailTitle" style="font-size:15.5px;font-weight:900;color:var(--ink);"></div>
-          <div id="detailCompLoc" class="muted" style="font-weight:700;margin-top:3px;"></div>
-          <div id="detailTags" class="job-item-meta" style="margin-top:6px;"></div>
+          <div class="detail-hero-row">
+            <div style="flex:1;min-width:0;">
+              <div id="detailTitle" style="font-size:15.5px;font-weight:900;color:var(--ink);"></div>
+              <div id="detailCompLoc" class="muted" style="font-weight:700;margin-top:3px;"></div>
+              <div id="detailTags" class="job-item-meta" style="margin-top:6px;"></div>
+            </div>
+            <div id="detailCoTileWrap"></div>
+          </div>
 
           <div class="detail-box has-q" style="background:var(--primary-soft);border-color:var(--primary-border);">
             <button type="button" class="jr-q-corner" data-help="sec_job_qa" aria-label="עזרה">?</button>

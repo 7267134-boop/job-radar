@@ -541,6 +541,13 @@ function initPopup() {
     document.getElementById("jobDetailPane").classList.add("active");
     document.getElementById("detailScorePill").textContent = `✨ ${item.score || 80}%`;
     document.getElementById("detailTitle").textContent = item.title || "משרה";
+    const detTileWrap = document.getElementById("detailCoTileWrap");
+    if (detTileWrap) {
+      detTileWrap.replaceChildren();
+      const detAsset = resolveExtCompanyAsset(item.company, 0);
+      const detTile = buildExtCoCornerTile(detAsset);
+      if (detTile) detTileWrap.append(detTile);
+    }
     const locParts = [item.company || "מעסיק", locHe(item.location)];
     if (item.distKm != null) locParts.push(`📍 ~${item.distKm} ק"מ`);
     document.getElementById("detailCompLoc").textContent = locParts.join(" • ");
@@ -611,29 +618,31 @@ function initPopup() {
     return { style, kind: "watermark", url: "", name: raw };
   }
 
-  function buildExtCoBgLayer(asset) {
+  function buildExtCoCornerTile(asset) {
     if (!asset) return null;
-    const layer = document.createElement("div");
-    layer.className = "co-bg-layer";
-    layer.setAttribute("aria-hidden", "true");
+    const tile = document.createElement("div");
+    tile.className = "co-corner-tile";
+    const makeFallback = () => {
+      const fb = document.createElement("div");
+      fb.className = "co-corner-fallback";
+      fb.textContent = String(asset.name || "Job Radar").slice(0, 18);
+      return fb;
+    };
     if (asset.url) {
       const img = document.createElement("img");
-      img.className = "co-bg-img" + (asset.kind === "square" ? " is-sq" : (asset.kind === "mascot" ? " is-mascot" : ""));
+      img.className = "co-corner-img" + (asset.kind === "square" ? " is-sq" : "");
       img.src = asset.url;
-      img.alt = "";
+      img.alt = asset.name || "";
       img.loading = "lazy";
-      img.addEventListener("error", () => img.remove());
-      layer.append(img);
+      img.decoding = "async";
+      img.addEventListener("error", () => {
+        tile.replaceChildren(makeFallback());
+      });
+      tile.append(img);
     } else {
-      const wm = document.createElement("div");
-      wm.className = "co-bg-wm";
-      wm.textContent = asset.name || "Job Radar";
-      layer.append(wm);
+      tile.append(makeFallback());
     }
-    const scrim = document.createElement("div");
-    scrim.className = "co-bg-scrim";
-    layer.append(scrim);
-    return layer;
+    return tile;
   }
 
   function renderFilteredAlerts() {
@@ -664,20 +673,23 @@ function initPopup() {
       card.className = "job-item" + (asset?.style === "cartoon" ? " co-cartoon" : "");
       card.setAttribute("role", "button"); card.tabIndex = 0;
 
-      // Top zone: vivid translucent company background behind title, company, Hebrew location & tags
+      // Top zone: Right = title, score & Hebrew tags; Left corner = crisp structured 1:1 full-color company image tile!
       const top = document.createElement("div");
       top.className = "job-item-top";
-      const bgLayer = buildExtCoBgLayer(asset);
-      if (bgLayer) top.append(bgLayer);
+      const topMain = document.createElement("div");
+      topMain.className = "job-item-top-main";
       const head = document.createElement("div"); head.className = "job-item-head";
       const t = document.createElement("div"); t.className = "job-item-title"; t.textContent = item.title || "משרה חדשה";
       const sc = document.createElement("span"); sc.className = "score-pill"; sc.textContent = `${item.score || 80}%`;
       head.append(t, sc);
-      const meta = document.createElement("div"); meta.className = "job-item-meta";
+      const meta = document.createElement("div"); meta.className = "job-item-meta"; meta.style.marginTop = "2px";
       const addM = (txt, cls = "") => { if (!txt) return; const s = document.createElement("span"); s.className = "mini-tag" + (cls ? " " + cls : ""); s.textContent = txt; meta.append(s); };
       addM(item.company || "מעסיק"); addM(`${locHe(item.location)}${item.distKm != null ? ` (~${item.distKm} ק"מ)` : ""}`);
       if (item.work_mode) addM(wmHe(item.work_mode)); if (item.is_direct_ats) addM("🏢 ישיר", "direct");
-      top.append(head, meta);
+      topMain.append(head, meta);
+      top.append(topMain);
+      const cornerTile = buildExtCoCornerTile(asset);
+      if (cornerTile) top.append(cornerTile);
       card.append(top);
 
       // Bottom zone: 100% clean solid surface for requirements preview
