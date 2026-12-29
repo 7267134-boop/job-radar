@@ -1,4 +1,4 @@
-// Job Radar Copilot Pro v10.0 — Shared Bilingual Q&A Bank, Israeli Geo Coords & URL Canonicalizer
+// Job Radar Copilot Pro v10.5 — Comprehensive Bilingual (HE+EN) Q&A Bank (52+ Rules), Israeli Geo Coords & URL Canonicalizer
 (() => {
   if (typeof globalThis.JR_SHARED_V10 !== "undefined") return;
 
@@ -35,27 +35,185 @@
     alertPreferredDomains: [],
     alertWorkModes: [],
     alertLevels: [],
+    alertIncludeKeywords: [],
+    alertExcludeKeywords: [],
+    onboardingDone: false,
     userCity: "לוד",
     userCoords: null,
     uiMood: "calm",
+    bgMode: "company_mix",
     uiTheme: "light",
+    showHelpDots: true,
     quietHoursEnabled: true,
     quietStart: "22:00",
     quietEnd: "08:00"
   };
 
-  // 34 Canonical Bilingual (HE + EN) Recurring Israeli Hi-Tech Screening Q&A Rules
+  // 52 Canonical Bilingual (HE + EN) Israeli & International ATS Screening Q&A Rules
   const DEFAULT_QA_BANK = [
+    // === NAMES & IDENTITY (HE + EN) ===
+    {
+      id: "first_name_he",
+      category: "identity",
+      labelHe: "שם פרטי בעברית",
+      controlTypes: ["text"],
+      keywordsHe: ["שם פרטי", "שם פרטי בעברית", "שם בעברית"],
+      keywordsEn: ["first name in hebrew", "hebrew first name", "given name hebrew"],
+      regex: ["שם פרטי.{0,12}(בעברית|עברית)?", "(first|given).{0,10}name.{0,12}hebrew|hebrew.{0,10}first.?name"],
+      negativeRegex: ["אנגלית|english|latin|לועזית|משפחה|last|family|surname"],
+      answer: { text: "{{profile.first_name_he||}}", textHe: "{{profile.first_name_he||}}" },
+      autoFillAllowed: true,
+      priority: 99,
+      source: "default"
+    },
+    {
+      id: "last_name_he",
+      category: "identity",
+      labelHe: "שם משפחה בעברית",
+      controlTypes: ["text"],
+      keywordsHe: ["שם משפחה", "שם משפחה בעברית"],
+      keywordsEn: ["last name in hebrew", "hebrew last name", "family name hebrew", "surname hebrew"],
+      regex: ["שם משפחה.{0,12}(בעברית|עברית)?", "(last|family|sur).?name.{0,12}hebrew|hebrew.{0,10}(last|family).?name"],
+      negativeRegex: ["אנגלית|english|latin|לועזית"],
+      answer: { text: "{{profile.last_name_he||}}", textHe: "{{profile.last_name_he||}}" },
+      autoFillAllowed: true,
+      priority: 99,
+      source: "default"
+    },
+    {
+      id: "first_name_en",
+      category: "identity",
+      labelHe: "שם פרטי באנגלית (First Name)",
+      controlTypes: ["text"],
+      keywordsHe: ["שם פרטי באנגלית", "שם פרטי בלועזית"],
+      keywordsEn: ["first name", "given name", "first name in english", "legal first name"],
+      regex: ["(legal |preferred )?(first|given).{0,6}name", "שם פרטי.{0,12}(באנגלית|אנגלית|לועזית)"],
+      negativeRegex: ["hebrew|עברית|last|family|surname|middle|אמצעי"],
+      answer: { text: "{{profile.first_name_en||}}", textHe: "{{profile.first_name_en||}}" },
+      autoFillAllowed: true,
+      priority: 98,
+      source: "default"
+    },
+    {
+      id: "last_name_en",
+      category: "identity",
+      labelHe: "שם משפחה באנגלית (Last Name)",
+      controlTypes: ["text"],
+      keywordsHe: ["שם משפחה באנגלית", "שם משפחה בלועזית"],
+      keywordsEn: ["last name", "family name", "surname", "last name in english", "legal last name"],
+      regex: ["(legal )?(last|family|sur).{0,6}name", "שם משפחה.{0,12}(באנגלית|אנגלית|לועזית)"],
+      negativeRegex: ["hebrew|עברית|first|given|middle"],
+      answer: { text: "{{profile.last_name_en||}}", textHe: "{{profile.last_name_en||}}" },
+      autoFillAllowed: true,
+      priority: 98,
+      source: "default"
+    },
+    {
+      id: "full_name_he",
+      category: "identity",
+      labelHe: "שם מלא בעברית",
+      controlTypes: ["text"],
+      keywordsHe: ["שם מלא", "שם ושם משפחה", "שם המועמד", "שם מלא בעברית"],
+      keywordsEn: ["full name in hebrew", "hebrew full name"],
+      regex: ["שם מלא|שם ושם משפחה|שם המועמד", "hebrew.{0,10}full.?name|full.?name.{0,10}hebrew"],
+      negativeRegex: ["אנגלית|english|latin|לועזית|company|חברה|ממליץ|reference|referral|מנהל"],
+      answer: { text: "{{profile.full_name_he||{{profile.full_name||}}}}", textHe: "{{profile.full_name_he||}}" },
+      autoFillAllowed: true,
+      priority: 97,
+      source: "default"
+    },
+    {
+      id: "preferred_name",
+      category: "identity",
+      labelHe: "שם מועדף / כינוי (Preferred Name)",
+      controlTypes: ["text"],
+      keywordsHe: ["שם מועדף", "כינוי", "איך לקרוא לך"],
+      keywordsEn: ["preferred name", "nickname", "preferred first name", "what should we call you"],
+      regex: ["preferred.{0,10}(first )?name|nickname|what should we call you", "שם מועדף|כינוי"],
+      answer: { text: "{{profile.first_name_en||}}", textHe: "{{profile.first_name_he||}}" },
+      autoFillAllowed: true,
+      priority: 82,
+      source: "default"
+    },
+    {
+      id: "address_street",
+      category: "location",
+      labelHe: "כתובת מגורים (רחוב ומספר)",
+      controlTypes: ["text"],
+      keywordsHe: ["כתובת", "כתובת מגורים", "רחוב"],
+      keywordsEn: ["street address", "home address", "address line 1", "mailing address", "address"],
+      regex: ["(street|home|mailing|residential).{0,8}address|address.{0,6}line.{0,3}1|\\baddress\\b", "כתובת מגורים|רחוב ומספר"],
+      negativeRegex: ["email|ip|web|url|linkedin|mac|מייל|דוא\"ל|אלקטרוני"],
+      answer: { text: "{{profile.address||}}", textHe: "{{profile.address||}}" },
+      autoFillAllowed: true,
+      priority: 83,
+      source: "default"
+    },
+    {
+      id: "postal_code",
+      category: "location",
+      labelHe: "מיקוד (Postal / Zip Code)",
+      controlTypes: ["text", "number"],
+      keywordsHe: ["מיקוד"],
+      keywordsEn: ["postal code", "zip code", "zip", "postcode"],
+      regex: ["postal.{0,6}code|\\bzip\\b|postcode", "מיקוד"],
+      answer: { text: "{{profile.postal_code||}}", textHe: "{{profile.postal_code||}}" },
+      autoFillAllowed: true,
+      priority: 82,
+      source: "default"
+    },
+    {
+      id: "country_residence",
+      category: "location",
+      labelHe: "מדינה (Country)",
+      controlTypes: ["select", "combobox", "text"],
+      keywordsHe: ["מדינה", "ארץ מגורים"],
+      keywordsEn: ["country", "country of residence", "location country"],
+      regex: ["\\bcountry\\b|country of residence", "מדינ(ה|ת מגורים)|ארץ מגורים"],
+      negativeRegex: ["citizenship|אזרחות|phone|code|קידומת"],
+      answer: { text: "{{profile.country||Israel}}", textHe: "ישראל", selectAliases: ["Israel", "IL", "ישראל", "ISR"] },
+      autoFillAllowed: true,
+      priority: 88,
+      source: "default"
+    },
+
+    // === LEGAL, VISAS & RELOCATION ===
     {
       id: "work_auth_il",
       category: "legal",
       labelHe: "אישור עבודה / אזרחות בישראל",
       controlTypes: ["radio", "select", "checkbox", "combobox", "text"],
       keywordsHe: ["אישור עבודה", "זכאי לעבוד", "אזרח ישראלי", "אזרחות ישראלית", "היתר עבודה"],
-      keywordsEn: ["authorized to work", "legally authorized", "eligible to work", "work permit", "israeli citizen"],
+      keywordsEn: ["authorized to work", "legally authorized", "eligible to work", "work permit", "israeli citizen", "right to work in israel"],
       regex: ["(authorized|eligible|legally).{0,25}(work|employ).{0,20}(israel|il)?", "אישור עבודה|זכאי.{0,10}לעבוד|אזרח.{0,6} ישראלי"],
-      negativeRegex: ["visa|sponsorship|ויזה|חסות"],
-      answer: { text: "Yes", textHe: "כן", selectAliases: ["Yes", "כן", "Authorized to work in Israel", "Citizen", "אזרח ישראלי"], boolean: true },
+      negativeRegex: ["visa|sponsorship|ויזה|חסות|united states|\\bu\\.s\\.|\\bus\\b|europe|\\beu\\b|\\buk\\b|canada"],
+      answer: { text: "{{profile.work_auth||Yes}}", textHe: "כן", selectAliases: ["Yes", "כן", "Authorized to work in Israel", "Citizen", "אזרח ישראלי"], boolean: true },
+      autoFillAllowed: true,
+      priority: 95,
+      source: "default"
+    },
+    {
+      id: "work_auth_us",
+      category: "legal",
+      labelHe: "אישור עבודה בארה״ב (US Work Auth)",
+      controlTypes: ["radio", "select", "combobox", "checkbox"],
+      keywordsHe: ["אישור עבודה בארה\"ב", "אזרחות אמריקאית", "גרין קארד"],
+      keywordsEn: ["authorized to work in the united states", "us work authorization", "legally authorized to work in the u.s", "green card", "us citizen"],
+      regex: ["(authorized|eligible).{0,25}work.{0,20}(united states|u\\.s\\.?|usa|america)", "אישור עבודה.{0,8}ארה|גרין קארד"],
+      answer: { text: "{{profile.work_auth_us||}}", textHe: "{{profile.work_auth_us||}}", selectAliases: ["No", "לא", "No, I am not authorized", "Yes", "כן"] },
+      autoFillAllowed: true,
+      priority: 96,
+      source: "default"
+    },
+    {
+      id: "work_auth_eu",
+      category: "legal",
+      labelHe: "אישור עבודה באירופה / בריטניה (EU/UK)",
+      controlTypes: ["radio", "select", "combobox", "checkbox"],
+      keywordsHe: ["דרכון אירופי", "אזרחות אירופית", "אישור עבודה באירופה"],
+      keywordsEn: ["eu citizenship", "work in the eu", "work in europe", "uk work permit", "eu passport", "right to work in the uk"],
+      regex: ["(authorized|eligible|right).{0,20}work.{0,15}(europe|\\beu\\b|\\buk\\b|united kingdom)|(eu|european).{0,10}(citizen|passport)", "דרכון אירופי|אזרחות אירופית|עבודה באירופה"],
+      answer: { text: "{{profile.work_auth_eu||}}", textHe: "{{profile.work_auth_eu||}}", selectAliases: ["No", "לא", "Yes", "כן"] },
       autoFillAllowed: true,
       priority: 95,
       source: "default"
@@ -63,16 +221,44 @@
     {
       id: "visa_sponsorship",
       category: "legal",
-      labelHe: "צורך בוויזה / Sponsorship",
+      labelHe: "צורך בוויזת עבודה / Sponsorship (הווה או עתיד)",
       controlTypes: ["radio", "select", "combobox", "checkbox"],
-      keywordsHe: ["ויזה", "אשרת עבודה", "חסות", "ספונסרשיפ"],
-      keywordsEn: ["visa", "sponsorship", "require sponsorship", "future sponsorship"],
-      regex: ["(require|need).{0,25}(visa|sponsorship)", "זקוק.{0,10}(לויזה|לאשרת עבודה|חסות|ספונסרשיפ)"],
-      answer: { text: "No", textHe: "לא", selectAliases: ["No", "לא", "No sponsorship required", "Not required"], boolean: false },
+      keywordsHe: ["ויזה", "אשרת עבודה", "חסות", "ספונסרשיפ", "תזדקק לוויזה"],
+      keywordsEn: ["visa", "sponsorship", "require sponsorship", "future sponsorship", "employment visa"],
+      regex: ["(require|need).{0,25}(visa|sponsorship)|sponsorship.{0,15}(now|future)", "זקוק.{0,10}(לויזה|לאשרת עבודה|חסות|ספונסרשיפ)|תזדקק.{0,10}לויזה"],
+      answer: { text: "{{profile.visa_sponsorship||No}}", textHe: "לא", selectAliases: ["No", "לא", "No sponsorship required", "Not required", "No, I do not require sponsorship"], boolean: false },
       autoFillAllowed: true,
       priority: 96,
       source: "default"
     },
+    {
+      id: "relocation_willing",
+      category: "location",
+      labelHe: "נכונות לרילוקיישן / מעבר דירה (Relocation)",
+      controlTypes: ["radio", "select", "combobox", "checkbox", "text"],
+      keywordsHe: ["רילוקיישן", "מעבר דירה", "מעבר לאזור", "מוכן לעבור"],
+      keywordsEn: ["relocate", "relocation", "willing to relocate", "open to relocation", "move to"],
+      regex: ["(willing|open|able).{0,15}relocat|relocation.{0,12}(support|assist|package)?", "רילוקיישן|מעבר דירה|מוכן לעבור"],
+      answer: { text: "{{profile.relocation_note||Open to discussion}}", textHe: "{{profile.relocation_note||פתוח לבחינה}}", selectAliases: ["Yes", "כן", "Open to relocation", "No", "לא", "Maybe"], boolean: false },
+      autoFillAllowed: false,
+      priority: 85,
+      source: "default"
+    },
+    {
+      id: "willing_to_travel",
+      category: "location",
+      labelHe: "נכונות לנסיעות עבודה / טיסות",
+      controlTypes: ["radio", "select", "combobox", "text"],
+      keywordsHe: ["נסיעות עבודה", "טיסות", "נסיעות לחו\"ל", "נכונות לנסוע"],
+      keywordsEn: ["willing to travel", "business travel", "percentage of travel", "travel required"],
+      regex: ["(willing|able|open).{0,12}travel|business travel|travel.{0,10}percentage", "נסיעות (עבודה|לחו\"ל)|טיסות עבודה"],
+      answer: { text: "Up to 10-20%", textHe: "כן, במידה סבירה", selectAliases: ["Yes", "כן", "Up to 25%", "Up to 10%", "Occasionally"], boolean: true },
+      autoFillAllowed: false,
+      priority: 72,
+      source: "default"
+    },
+
+    // === ACADEMIC / EDUCATION ===
     {
       id: "student_status",
       category: "academic",
@@ -89,28 +275,54 @@
     {
       id: "university_name",
       category: "academic",
-      labelHe: "מוסד לימודים",
+      labelHe: "מוסד לימודים (University / Institution)",
       controlTypes: ["text", "select", "combobox"],
       keywordsHe: ["מוסד לימודים", "אוניברסיטה", "מכללה", "מוסד אקדמי"],
-      keywordsEn: ["university", "institution", "school name", "college", "academic institution"],
+      keywordsEn: ["university", "institution", "school name", "college", "academic institution", "school"],
       regex: ["(university|institution|school|college)", "מוסד לימודים|אוניברסיטה|מכללה|מוסד אקדמי"],
-      negativeRegex: ["high school|תיכון"],
-      answer: { text: "{{profile.university||The Open University of Israel}}", textHe: "האוניברסיטה הפתוחה", selectAliases: ["The Open University of Israel", "Open University of Israel", "Open University", "האוניברסיטה הפתוחה"] },
+      negativeRegex: ["high school|תיכון|secondary"],
+      answer: { text: "{{profile.university||The Open University of Israel}}", textHe: "{{profile.university||האוניברסיטה הפתוחה}}", selectAliases: ["The Open University of Israel", "Open University of Israel", "Open University", "האוניברסיטה הפתוחה"] },
       autoFillAllowed: true,
       priority: 88,
       source: "default"
     },
     {
+      id: "degree_type",
+      category: "academic",
+      labelHe: "סוג תואר / השכלה (B.Sc. / Bachelor's)",
+      controlTypes: ["select", "combobox", "radio", "text"],
+      keywordsHe: ["סוג תואר", "השכלה", "רמת השכלה", "תואר אקדמי"],
+      keywordsEn: ["education level", "highest degree", "degree type", "bachelor", "b.sc", "degree level"],
+      regex: ["(highest|current).{0,10}(degree|education)|education.{0,8}level|degree.{0,8}type", "רמת השכלה|סוג תואר|השכלה אקדמית"],
+      answer: { text: "{{profile.degree_type||B.Sc. (Bachelor's Degree)}}", textHe: "תואר ראשון (B.Sc.)", selectAliases: ["Bachelor's", "Bachelor", "B.Sc", "BSc", "B.A", "Undergraduate", "תואר ראשון", "סטודנט לתואר ראשון"] },
+      autoFillAllowed: true,
+      priority: 85,
+      source: "default"
+    },
+    {
       id: "degree_major",
       category: "academic",
-      labelHe: "תואר ותחום לימודים",
+      labelHe: "תואר ותחום לימודים (Major / Discipline)",
       controlTypes: ["text", "select", "combobox"],
-      keywordsHe: ["תחום לימודים", "חוג", "מגמה", "תואר ב", "פקולטה"],
-      keywordsEn: ["major", "field of study", "degree", "discipline", "program"],
-      regex: ["(major|field of study|degree program|discipline|faculty)", "תחום לימודים|חוג|מגמה|תואר ב"],
-      answer: { text: "{{profile.degree||B.Sc. Computer Science}}", textHe: "מדעי המחשב (B.Sc.)", selectAliases: ["Computer Science", "B.Sc. Computer Science", "Bachelor", "B.Sc", "מדעי המחשב"] },
+      keywordsHe: ["תחום לימודים", "חוג", "מגמה", "תואר ב", "פקולטה", "מקצוע לימודים"],
+      keywordsEn: ["major", "field of study", "degree", "discipline", "program", "area of study"],
+      regex: ["(major|field of study|degree program|discipline|faculty|area of study)", "תחום לימודים|חוג|מגמה|תואר ב|מקצוע לימודים"],
+      answer: { text: "{{profile.degree||B.Sc. Computer Science}}", textHe: "{{profile.degree||מדעי המחשב (B.Sc.)}}", selectAliases: ["Computer Science", "B.Sc. Computer Science", "Software Engineering", "Bachelor", "B.Sc", "מדעי המחשב"] },
       autoFillAllowed: true,
       priority: 86,
+      source: "default"
+    },
+    {
+      id: "study_year",
+      category: "academic",
+      labelHe: "שנת לימודים נוכחית (Year of Study)",
+      controlTypes: ["select", "combobox", "number", "text"],
+      keywordsHe: ["שנת לימודים", "באיזו שנה", "שנה אקדמית"],
+      keywordsEn: ["current year of study", "year of study", "academic year", "which year"],
+      regex: ["year.{0,8}of.{0,6}study|current.{0,8}year.{0,10}(degree|uni|school)", "שנת לימודים|באיזו שנה.{0,10}לומד"],
+      answer: { text: "{{profile.study_year||}}", textHe: "{{profile.study_year||}}", selectAliases: ["2", "2nd Year", "Sophomore", "Junior", "3", "3rd Year", "שנה ב", "שנה ג"] },
+      autoFillAllowed: true,
+      priority: 81,
       source: "default"
     },
     {
@@ -118,7 +330,7 @@
       category: "academic",
       labelHe: "יתרת סמסטרים לסיום",
       controlTypes: ["number", "text", "select", "combobox"],
-      keywordsHe: ["סמסטרים", "יתרת לימודים", "נותרו לסיום", "שנת לימודים"],
+      keywordsHe: ["סמסטרים", "יתרת לימודים", "נותרו לסיום", "כמה סמסטרים"],
       keywordsEn: ["semesters remaining", "semesters left", "remaining semesters", "years left"],
       regex: ["(semesters?|years?).{0,18}(remaining|left|to graduat)", "סמסטרים.{0,12}(נותר|עד לסיום)|יתרת (לימודים|סמסטרים)"],
       answer: { text: "{{profile.semesters_left||4}}", textHe: "{{profile.semesters_left||4}}", selectAliases: ["4", "3", "3-4", "4+", "2+ years"] },
@@ -129,12 +341,12 @@
     {
       id: "graduation_year",
       category: "academic",
-      labelHe: "צפי שנת סיום תואר",
+      labelHe: "צפי שנת סיום תואר (Expected Graduation)",
       controlTypes: ["number", "text", "select", "combobox"],
       keywordsHe: ["שנת סיום", "צפי סיום", "מועד סיום תואר"],
-      keywordsEn: ["expected graduation", "graduation year", "estimated graduation"],
-      regex: ["(expected|estimated).{0,15}graduat|graduat.{0,10}year", "שנת סיום|צפי סיום"],
-      answer: { text: "{{profile.graduation_year||2027}}", textHe: "{{profile.graduation_year||2027}}", selectAliases: ["2027", "2028"] },
+      keywordsEn: ["expected graduation", "graduation year", "estimated graduation", "graduation date"],
+      regex: ["(expected|estimated|anticipated).{0,15}graduat|graduat.{0,10}(year|date)", "שנת סיום|צפי סיום|מועד סיום תואר"],
+      answer: { text: "{{profile.graduation_year||2027}}", textHe: "{{profile.graduation_year||2027}}", selectAliases: ["2027", "2028", "2029"] },
       autoFillAllowed: true,
       priority: 84,
       source: "default"
@@ -148,18 +360,221 @@
       keywordsEn: ["gpa", "grade point average", "academic average", "grade average"],
       regex: ["\\bgpa\\b|grade.{0,12}average|academic.{0,10}score", "ממוצע.{0,10}(ציונים|תואר|אקדמי)"],
       answer: { text: "{{profile.gpa||}}", textHe: "{{profile.gpa||}}" },
-      autoFillAllowed: false,
+      autoFillAllowed: true,
       priority: 82,
       source: "default"
     },
+    {
+      id: "transcript_note",
+      category: "academic",
+      labelHe: "הערה על גיליון ציונים / אישור לימודים",
+      controlTypes: ["text", "textarea"],
+      keywordsHe: ["גיליון ציונים", "גליון ציונים", "אישור לימודים", "הערה על לימודים"],
+      keywordsEn: ["transcript", "grade sheet", "academic transcript", "enrollment confirmation"],
+      regex: ["(grade|academic).{0,10}(sheet|transcript)|\\btranscript\\b", "גל?יון ציונים|אישור לימודים"],
+      answer: { text: "Available upon request (Open University B.Sc. Computer Science).", textHe: "זמין על פי דרישה (האוניברסיטה הפתוחה, מדעי המחשב)." },
+      autoFillAllowed: false,
+      priority: 71,
+      source: "default"
+    },
+
+    // === WORK HISTORY, COMPANY TIES & REFERRAL ===
+    {
+      id: "worked_here_before",
+      category: "history",
+      labelHe: "האם עבדת / התראיינת בעבר בחברה? (משתנה לחברה)",
+      controlTypes: ["radio", "select", "combobox", "checkbox"],
+      keywordsHe: ["עבדת בעבר", "התראיינת בעבר", "מועמדות קודמת", "עובד לשעבר", "הגשת בעבר"],
+      keywordsEn: ["previously worked", "worked for us", "previously applied", "former employee", "interviewed before", "ever worked", "ever been employed"],
+      regex: ["(previously|ever).{0,18}(worked|employed|applied|interviewed)|former.{0,8}employee", "(עבדת|התראיינת|הגשת).{0,18}(בעבר|לפני כן)|עובד לשעבר|מועמדות קודמת"],
+      answer: { text: "No", textHe: "לא", selectAliases: ["No", "לא", "Never", "No, I have not"], boolean: false },
+      autoFillAllowed: false,
+      priority: 90,
+      source: "default"
+    },
+    {
+      id: "relatives_in_company",
+      category: "history",
+      labelHe: "קרובי משפחה / ניגוד עניינים בחברה (משתנה לחברה)",
+      controlTypes: ["radio", "select", "combobox", "checkbox", "text"],
+      keywordsHe: ["קרוב משפחה", "קרובי משפחה", "קרבה משפחתית", "ניגוד עניינים"],
+      keywordsEn: ["relatives working", "relatives currently working", "family member", "conflict of interest", "related to anyone"],
+      regex: ["(relatives?|family members?|related to).{0,28}(work|working|employ|company|organization)|conflict of interest", "קרוב.{0,4} משפחה|קרבה משפחתית|ניגוד עניינים"],
+      answer: { text: "No", textHe: "לא", selectAliases: ["No", "לא", "None", "N/A"], boolean: false },
+      autoFillAllowed: false,
+      priority: 89,
+      source: "default"
+    },
+    {
+      id: "employee_referral",
+      category: "history",
+      labelHe: "הפניית עובד / חבר מביא חבר",
+      controlTypes: ["text", "radio", "select"],
+      keywordsHe: ["חבר מביא חבר", "הפניית עובד", "מכיר עובד", "מי הפנה אותך"],
+      keywordsEn: ["referred by", "employee referral", "know someone", "referral name"],
+      regex: ["employee.{0,10}referral|referred.{0,8}by|referral.{0,8}name", "חבר מביא חבר|הפניית עובד|מכיר עובד"],
+      answer: { text: "No / N/A", textHe: "לא", selectAliases: ["No", "לא", "None", "N/A"], boolean: false },
+      autoFillAllowed: false,
+      priority: 73,
+      source: "default"
+    },
+    {
+      id: "how_heard",
+      category: "history",
+      labelHe: "איך שמעת עלינו? (Source)",
+      controlTypes: ["select", "combobox", "text"],
+      keywordsHe: ["איך שמעת", "מאיפה הגעת", "כיצד הגעת למשרה", "מקור הגעה"],
+      keywordsEn: ["how did you hear", "where did you find", "referral source", "how did you learn"],
+      regex: ["(how did you hear|where did you find|referral source|how did you learn)", "איך שמעת|מאיפה הגעת|כיצד הגעת"],
+      answer: { text: "Company Website", textHe: "אתר החברה", selectAliases: ["Company Website", "LinkedIn", "Job Board", "Other", "לינקדאין", "אתר החברה", "אחר"] },
+      autoFillAllowed: true,
+      priority: 81,
+      source: "default"
+    },
+    {
+      id: "current_company",
+      category: "history",
+      labelHe: "חברה / מעסיק נוכחי (Current Company)",
+      controlTypes: ["text"],
+      keywordsHe: ["חברה נוכחית", "מעסיק נוכחי", "מקום עבודה נוכחי"],
+      keywordsEn: ["current company", "current employer", "most recent company"],
+      regex: ["current.{0,8}(company|employer|organization)|most recent.{0,8}company", "חברה נוכחית|מעסיק נוכחי|מקום עבודה נוכחי"],
+      answer: { text: "{{profile.current_company||}}", textHe: "{{profile.current_company||}}" },
+      autoFillAllowed: true,
+      priority: 78,
+      source: "default"
+    },
+
+    // === MILITARY, SECURITY & LOGISTICS ===
+    {
+      id: "gov_official_former",
+      category: "history",
+      labelHe: "עובד/ת ממשלה או בכיר/ה לשעבר (Government Official — Amazon/Global)",
+      controlTypes: ["radio", "select", "combobox", "checkbox"],
+      keywordsHe: ["עובד ממשלה", "שירות המדינה", "פקיד ממשלתי", "משרד ממשלתי", "תפקיד ציבורי"],
+      keywordsEn: ["government official", "government employee", "former government", "current or former government", "senior government", "public sector official"],
+      regex: ["(current|former|senior).{0,18}government.{0,12}(official|employee|worker)|government.{0,10}(official|employee)", "עובד.{0,6} ממשלה|שירות המדינה|תפקיד ציבורי"],
+      answer: { text: "No", textHe: "לא", selectAliases: ["No", "לא", "No, never", "None", "Not applicable"], boolean: false },
+      autoFillAllowed: true,
+      priority: 91,
+      source: "default"
+    },
+    {
+      id: "military_currently_serving",
+      category: "background",
+      labelHe: "משרת/ת כיום בצבא / שירות פעיל או קבע (קבוע — Amazon/Global)",
+      controlTypes: ["radio", "select", "combobox", "checkbox"],
+      keywordsHe: ["משרת כיום", "שירות פעיל", "כרגע בצבא", "בשירות סדיר", "בקבע"],
+      keywordsEn: ["currently serving", "active duty", "actively serving", "currently in the military", "serving in the armed forces", "military active duty"],
+      regex: ["currently.{0,12}(serving|active duty|in the military)|active.?duty.{0,10}(military|service)", "משרת.{0,8}(כיום|עכשיו|בשירות פעיל|בקבע|בסדיר)"],
+      answer: { text: "{{profile.military_current||}}", textHe: "{{profile.military_current||}}", selectAliases: ["No", "לא", "Yes", "כן", "Reserve / National Guard"] },
+      autoFillAllowed: true,
+      priority: 86,
+      source: "default"
+    },
+    {
+      id: "military_veteran_served",
+      category: "background",
+      labelHe: "האם שירתת בעבר בצבא / חייל משוחרר (קבוע)",
+      controlTypes: ["radio", "select", "combobox", "checkbox"],
+      keywordsHe: ["האם שירתת", "שירתת בעבר", "חייל משוחרר", "יוצא צבא", "שירות צבאי מלא"],
+      keywordsEn: ["previously served", "ever served", "have you served", "military veteran", "prior military", "armed forces veteran"],
+      regex: ["(previously|ever|have you).{0,12}served.{0,15}(military|army|idf|armed)?|prior.{0,8}military|military.{0,8}veteran", "(האם )?שירתת|חייל.{0,4} משוחרר|יוצא.{0,4} צבא"],
+      negativeRegex: ["protected veteran"],
+      answer: { text: "{{profile.military_served||}}", textHe: "{{profile.military_served||}}", selectAliases: ["Yes", "כן", "Veteran", "No", "לא"] },
+      autoFillAllowed: true,
+      priority: 85,
+      source: "default"
+    },
+    {
+      id: "military_spouse",
+      category: "background",
+      labelHe: "בן/בת זוג של משרת/ת בצבא (Military Spouse — Amazon/US)",
+      controlTypes: ["radio", "select", "combobox"],
+      keywordsHe: ["בן זוג של משרת", "בת זוג של משרת"],
+      keywordsEn: ["military spouse", "spouse of a veteran", "spouse of an active"],
+      regex: ["military.{0,8}spouse|spouse.{0,12}(veteran|active duty)", "בן.{0,3} זוג של משרת"],
+      answer: { text: "No", textHe: "לא", selectAliases: ["No", "לא", "No, I am not"], boolean: false },
+      autoFillAllowed: true,
+      priority: 74,
+      source: "default"
+    },
+    {
+      id: "military_service",
+      category: "background",
+      labelHe: "פירוט שירות צבאי / יחידה / תאריכים / סיבת פטור (קבוע)",
+      controlTypes: ["text", "textarea", "select", "radio", "combobox"],
+      keywordsHe: ["שירות צבאי", "שירות לאומי", "רקע צבאי", "יחידה צבאית", "צבא", "צה\"ל", "פטור"],
+      keywordsEn: ["military service", "army service", "idf", "national service", "military background", "military unit", "branch of service"],
+      regex: ["(military|army|idf|national).{0,15}(service|background|unit|branch)", "שירות (צבאי|לאומי|טכנולוגי)|רקע צבאי|יחידה צבאית|צה.?ל|סיבת פטור"],
+      negativeRegex: ["veteran status|protected veteran|currently serving|military spouse"],
+      answer: { text: "{{profile.military_service||}}", textHe: "{{profile.military_service||}}", selectAliases: ["Yes", "כן", "Full service", "Completed", "שירות מלא", "פטור"] },
+      autoFillAllowed: true,
+      priority: 80,
+      source: "default"
+    },
+    {
+      id: "foreign_citizenship_abroad",
+      category: "legal",
+      labelHe: "אזרחות זרה / כפולה / שהייה ממושכת בחו״ל (קבוע)",
+      controlTypes: ["radio", "select", "text", "textarea"],
+      keywordsHe: ["אזרחות זרה", "אזרחות כפולה", "דרכון זר", "שהייה בחו\"ל", "מדינות זרות"],
+      keywordsEn: ["dual citizenship", "foreign citizenship", "other citizenship", "additional nationalities"],
+      regex: ["(dual|foreign|other|second).{0,10}citizen|additional.{0,8}nationalit", "אזרחות (זרה|כפולה)|דרכון זר|שהייה.{0,8}בחו.?ל"],
+      answer: { text: "{{profile.dual_citizenship||}}", textHe: "{{profile.dual_citizenship||}}", selectAliases: ["No", "לא", "Yes", "כן"] },
+      autoFillAllowed: true,
+      priority: 83,
+      source: "default"
+    },
+    {
+      id: "reserve_duty",
+      category: "background",
+      labelHe: "שירות מילואים פעיל (קבוע)",
+      controlTypes: ["radio", "select", "text", "combobox"],
+      keywordsHe: ["מילואים", "שירות מילואים", "ימי מילואים"],
+      keywordsEn: ["reserve duty", "idf reserves", "military reserves", "reservist"],
+      regex: ["reserve.{0,8}(duty|service)|reservist", "שירות מילואים|עושה מילואים|מילואים"],
+      answer: { text: "{{profile.reserve_duty||}}", textHe: "{{profile.reserve_duty||}}", selectAliases: ["Yes", "כן", "No", "לא"] },
+      autoFillAllowed: true,
+      priority: 75,
+      source: "default"
+    },
+    {
+      id: "security_clearance",
+      category: "background",
+      labelHe: "סיווג ביטחוני (קבוע — נכנס רק אם הזנת בפרופיל)",
+      controlTypes: ["radio", "select", "combobox", "text"],
+      keywordsHe: ["סיווג ביטחוני", "סיווג בטחוני", "תחקיר ביטחוני"],
+      keywordsEn: ["security clearance", "clearance level", "active clearance"],
+      regex: ["security.{0,10}clearance|clearance.{0,10}level", "סיווג בי?טחוני|תחקיר בי?טחוני"],
+      answer: { text: "{{profile.security_clearance||}}", textHe: "{{profile.security_clearance||}}", selectAliases: ["No", "לא", "Eligible", "זכאי"] },
+      autoFillAllowed: true,
+      priority: 78,
+      source: "default"
+    },
+    {
+      id: "drivers_license",
+      category: "background",
+      labelHe: "רישיון נהיגה / רכב פרטי (קבוע)",
+      controlTypes: ["radio", "select", "checkbox", "combobox"],
+      keywordsHe: ["רישיון נהיגה", "רשיון נהיגה", "רכב פרטי", "ניידות עם רכב"],
+      keywordsEn: ["driver's license", "drivers license", "driving license", "own a car", "reliable transportation"],
+      regex: ["driv(er'?s?|ing).{0,10}licen[cs]e|own.{0,8}car", "רי?שיון נהיגה|רכב פרטי"],
+      answer: { text: "{{profile.drivers_license||}}", textHe: "{{profile.drivers_license||}}", selectAliases: ["Yes", "כן", "Category B", "B"] },
+      autoFillAllowed: true,
+      priority: 74,
+      source: "default"
+    },
+
+    // === AVAILABILITY, WORK MODE & COMPENSATION ===
     {
       id: "availability_days",
       category: "availability",
       labelHe: "ימי עבודה בשבוע / היקף משרה",
       controlTypes: ["text", "number", "select", "combobox", "radio"],
-      keywordsHe: ["ימי עבודה", "כמה ימים", "היקף משרה", "זמינות שבועית"],
-      keywordsEn: ["days per week", "hours per week", "weekly availability", "work scope", "part time"],
-      regex: ["(days?|hours?).{0,15}(per week|available|commit)", "ימי עבודה|כמה ימים.{0,10}(זמין|יכול)|היקף משרה"],
+      keywordsHe: ["ימי עבודה", "כמה ימים", "היקף משרה", "זמינות שבועית", "אחוז משרה"],
+      keywordsEn: ["days per week", "hours per week", "weekly availability", "work scope", "part time", "full time or part time"],
+      regex: ["(days?|hours?).{0,15}(per week|available|commit)|work.{0,6}scope", "ימי עבודה|כמה ימים.{0,10}(זמין|יכול)|היקף משרה|אחוז משרה"],
       answer: { text: "{{profile.availability||3-4 days/week (flexible)}}", textHe: "{{profile.availability||3-4 ימים בשבוע (גמיש)}}", selectAliases: ["3-4", "3", "4", "Part-time", "Student", "Full-time", "חלקית", "משרת סטודנט", "גמיש"] },
       autoFillAllowed: false,
       priority: 80,
@@ -168,11 +583,11 @@
     {
       id: "availability_shifts",
       category: "availability",
-      labelHe: "זמינות למשמרות / ערב / סופ\"ש",
+      labelHe: "זמינות למשמרות / ערב / סופ״ש",
       controlTypes: ["radio", "select", "checkbox", "combobox"],
       keywordsHe: ["משמרות", "עבודה בלילה", "סופ\"ש", "משמרות 24/7"],
-      keywordsEn: ["shifts", "night shift", "weekend", "24/7", "flexible hours"],
-      regex: ["(shift|evening|night|weekend|24/7).{0,15}(work|available|willing)?", "משמרות|עבודה ב(ערב|לילה|סופ.?ש)"],
+      keywordsEn: ["shifts", "night shift", "weekend", "24/7", "flexible hours", "on-call"],
+      regex: ["(shift|evening|night|weekend|24/7|on.?call).{0,15}(work|available|willing)?", "משמרות|עבודה ב(ערב|לילה|סופ.?ש)"],
       answer: { text: "Yes, flexible", textHe: "כן, גמיש", selectAliases: ["Yes", "כן", "Flexible", "גמיש"], boolean: true },
       autoFillAllowed: false,
       priority: 78,
@@ -185,7 +600,7 @@
       controlTypes: ["text", "select", "combobox", "number"],
       keywordsHe: ["הודעה מוקדמת", "זמינות לתחילת עבודה", "מתי תוכל להתחיל", "תאריך התחלה"],
       keywordsEn: ["notice period", "earliest start", "when can you start", "start date", "available to start"],
-      regex: ["(notice period|earliest start|when can you start|available to start)", "הודעה מוקדמת|זמינות לתחילת עבודה|מתי.{0,10}להתחיל"],
+      regex: ["(notice period|earliest start|when can you start|available to start|start date)", "הודעה מוקדמת|זמינות לתחילת עבודה|מתי.{0,10}להתחיל|תאריך התחלה"],
       answer: { text: "{{profile.notice_period||Immediate}}", textHe: "{{profile.notice_period||מיידי}}", selectAliases: ["Immediate", "Immediately", "ASAP", "0", "מיידי", "מיידית"] },
       autoFillAllowed: true,
       priority: 86,
@@ -193,34 +608,21 @@
     },
     {
       id: "salary_expectations",
-      category: "comp",
-      labelHe: "ציפיות שכר",
+      category: "availability",
+      labelHe: "ציפיות שכר (משתנה למשרה)",
       controlTypes: ["text", "number"],
       keywordsHe: ["ציפיות שכר", "שכר מבוקש", "שכר שעתי", "דרישות שכר"],
-      keywordsEn: ["salary expectation", "expected salary", "desired salary", "compensation", "hourly rate"],
-      regex: ["(salary|compensation|expected.{0,10}(pay|wage|rate))", "ציפיות שכר|שכר מבוקש|דרישות שכר"],
-      answer: { text: "{{profile.salary_expect||Flexible / Market Standard}}", textHe: "{{profile.salary_expect||גמיש / בהתאם למקובל}}" },
+      keywordsEn: ["salary expectation", "expected salary", "expected monthly salary", "desired salary", "compensation", "hourly rate", "desired pay"],
+      regex: ["(expected|desired).{0,18}(salary|compensation|pay|wage|rate)|salary.{0,10}expect", "ציפיות שכר|שכר מבוקש|דרישות שכר|שכר שעתי"],
+      answer: { text: "{{profile.salary_expect||}}", textHe: "{{profile.salary_expect||}}" },
       autoFillAllowed: false,
       priority: 82,
       source: "default"
     },
     {
-      id: "years_experience",
-      category: "experience",
-      labelHe: "שנות ניסיון",
-      controlTypes: ["number", "text", "select", "combobox"],
-      keywordsHe: ["שנות ניסיון", "כמה שנות ניסיון", "ותק"],
-      keywordsEn: ["years of experience", "how many years", "total experience"],
-      regex: ["(how many|total).{0,12}years?.{0,15}experience|years? of experience", "שנות ניסיון|כמה שנות ניסיון"],
-      answer: { text: "0-1", textHe: "0-1", selectAliases: ["0", "0-1", "Less than 1 year", "1", "ללא ניסיון", "פחות משנה"] },
-      autoFillAllowed: false,
-      priority: 75,
-      source: "default"
-    },
-    {
       id: "location_city",
       category: "location",
-      labelHe: "עיר / מיקום מגורים",
+      labelHe: "עיר / מיקום מגורים (City)",
       controlTypes: ["text", "combobox", "select"],
       keywordsHe: ["עיר מגורים", "מקום מגורים", "יישוב", "מיקום"],
       keywordsEn: ["current location", "city", "where are you located", "residence"],
@@ -233,60 +635,48 @@
     {
       id: "work_mode_hybrid",
       category: "location",
-      labelHe: "עבודה היברידית / מהמשרד / ניידות",
+      labelHe: "עבודה היברידית / מהמשרד (משתנה למשרה)",
       controlTypes: ["radio", "select", "checkbox", "combobox"],
       keywordsHe: ["היברידי", "מהמשרד", "מרחוק", "הגעה למשרדי", "ניידות"],
-      keywordsEn: ["hybrid", "on-site", "in-office", "commute", "willing to work on-site"],
+      keywordsEn: ["hybrid", "on-site", "in-office", "commute", "willing to work on-site", "work arrangement"],
       regex: ["(hybrid|on.?site|in.?office|commute)", "היברידי|מהמשרד|הגעה למשרדי"],
       answer: { text: "Yes", textHe: "כן", selectAliases: ["Yes", "כן", "Hybrid", "היברידי", "On-site"], boolean: true },
-      autoFillAllowed: true,
+      autoFillAllowed: false,
       priority: 79,
       source: "default"
     },
+
+    // === EXPERIENCE, LANGUAGES & LINKS ===
     {
-      id: "privacy_consent",
-      category: "consent",
-      labelHe: "אישור מדיניות פרטיות ותנאי שימוש",
-      controlTypes: ["checkbox"],
-      keywordsHe: ["מדיניות הפרטיות", "תנאי השימוש", "שמירת נתונים", "מאשר שמירת"],
-      keywordsEn: ["privacy policy", "terms of service", "gdpr", "consent to process", "retain my data", "privacy notice"],
-      regex: ["(privacy policy|privacy notice|terms.{0,10}(use|service)|gdpr|consent.{0,20}(process|store|data))", "מדיניות הפרטיות|תנאי השימוש|מאשר.{0,15}(שמירת|עיבוד)"],
-      negativeRegex: ["newsletter|marketing|promotional|דיוור|שיווקי|ניוזלטר"],
-      answer: { boolean: true },
-      autoFillAllowed: true,
-      priority: 92,
+      id: "years_experience",
+      category: "background",
+      labelHe: "שנות ניסיון",
+      controlTypes: ["number", "text", "select", "combobox"],
+      keywordsHe: ["שנות ניסיון", "כמה שנות ניסיון", "ותק"],
+      keywordsEn: ["years of experience", "how many years", "total experience"],
+      regex: ["(how many|total).{0,12}years?.{0,15}experience|years? of experience", "שנות ניסיון|כמה שנות ניסיון"],
+      answer: { text: "{{profile.years_exp||0-1}}", textHe: "{{profile.years_exp||0-1}}", selectAliases: ["0", "0-1", "Less than 1 year", "1", "ללא ניסיון", "פחות משנה"] },
+      autoFillAllowed: false,
+      priority: 75,
       source: "default"
     },
     {
-      id: "marketing_opt_in",
-      category: "consent",
-      labelHe: "סירוב לדיוור שיווקי",
-      controlTypes: ["checkbox"],
-      keywordsHe: ["דיוור", "שיווקי", "ניוזלטר"],
-      keywordsEn: ["newsletter", "marketing", "promotional", "future offers"],
-      regex: ["(newsletter|marketing|promotional|future offers)", "דיוור|שיווקי|ניוזלטר"],
-      answer: { boolean: false },
+      id: "programming_languages",
+      category: "background",
+      labelHe: "שפות תכנות / טכנולוגיות מרכזיות (קבוע)",
+      controlTypes: ["text", "textarea"],
+      keywordsHe: ["שפות תכנות", "טכנולוגיות עיקריות", "ידע טכני", "כלי פיתוח"],
+      keywordsEn: ["programming languages", "tech stack", "main technologies", "coding languages"],
+      regex: ["programming.{0,10}language|tech.{0,8}stack|primary.{0,10}technolog", "שפות תכנות|טכנולוגיות.{0,10}עיקריות"],
+      answer: { text: "{{profile.tech_stack||}}", textHe: "{{profile.tech_stack||}}" },
       autoFillAllowed: true,
-      priority: 93,
-      source: "default"
-    },
-    {
-      id: "how_heard",
-      category: "meta",
-      labelHe: "איך שמעת עלינו?",
-      controlTypes: ["select", "combobox", "text"],
-      keywordsHe: ["איך שמעת", "מאיפה הגעת", "כיצד הגעת למשרה", "מקור הגעה"],
-      keywordsEn: ["how did you hear", "where did you find", "referral source", "how did you learn"],
-      regex: ["(how did you hear|where did you find|referral source|how did you learn)", "איך שמעת|מאיפה הגעת|כיצד הגעת"],
-      answer: { text: "Company Website", textHe: "אתר החברה", selectAliases: ["Company Website", "LinkedIn", "Job Board", "Other", "לינקדאין", "אתר החברה", "אחר"] },
-      autoFillAllowed: true,
-      priority: 81,
+      priority: 76,
       source: "default"
     },
     {
       id: "english_level",
       category: "academic",
-      labelHe: "רמת אנגלית",
+      labelHe: "רמת אנגלית (English Proficiency)",
       controlTypes: ["select", "radio", "combobox", "text"],
       keywordsHe: ["רמת אנגלית", "אנגלית ברמה"],
       keywordsEn: ["english proficiency", "english level", "fluent in english"],
@@ -294,6 +684,19 @@
       answer: { text: "High / Fluent", textHe: "גבוהה מאוד", selectAliases: ["Fluent", "High", "Advanced", "Professional", "גבוהה", "גבוהה מאוד", "Yes", "כן"], boolean: true },
       autoFillAllowed: true,
       priority: 80,
+      source: "default"
+    },
+    {
+      id: "hebrew_level",
+      category: "academic",
+      labelHe: "רמת עברית (Hebrew Proficiency)",
+      controlTypes: ["select", "radio", "combobox", "text"],
+      keywordsHe: ["רמת עברית", "ידיעת עברית", "שפת אם עברית"],
+      keywordsEn: ["hebrew proficiency", "hebrew level", "fluent in hebrew", "speak hebrew"],
+      regex: ["hebrew.{0,15}(level|proficien|fluen|native)", "רמת עברית|שליטה בעברית"],
+      answer: { text: "Native / Mother tongue", textHe: "שפת אם", selectAliases: ["Native", "Fluent", "Mother tongue", "שפת אם", "גבוהה מאוד", "Yes", "כן"], boolean: true },
+      autoFillAllowed: true,
+      priority: 83,
       source: "default"
     },
     {
@@ -323,71 +726,6 @@
       source: "default"
     },
     {
-      id: "cover_letter_dynamic",
-      category: "cover",
-      labelHe: "מכתב מקדים / הערות נוספות",
-      controlTypes: ["textarea"],
-      keywordsHe: ["מכתב מקדים", "הערות נוספות", "ספר על עצמך", "מידע נוסף"],
-      keywordsEn: ["cover letter", "why do you want", "tell us about yourself", "additional information", "anything else"],
-      regex: ["(cover letter|why do you want|tell us about yourself|additional info|anything else)", "מכתב מקדים|הערות נוספות|ספר על עצמך|מידע נוסף"],
-      answer: { text: "{{profile.intro_template||Hi {company} team, I'm a B.Sc. Computer Science student at The Open University of Israel applying for the {title} role. I'd be glad to share relevant production projects and discuss how I can contribute.}}" },
-      autoFillAllowed: false,
-      priority: 72,
-      source: "default"
-    },
-    {
-      id: "id_number_policy",
-      category: "legal",
-      labelHe: "מספר תעודת זהות (ידני בלבד — אבטחה)",
-      controlTypes: ["text", "number"],
-      keywordsHe: ["תעודת זהות", "ת.ז", "ת״ז", "מספר זהות"],
-      keywordsEn: ["national id", "israeli id", "id number", "passport number"],
-      regex: ["(national|israeli|citizen).{0,10}id.{0,8}(number|num)?|\\bssn\\b", "תעודת זהות|מספר זהות|ת\\.?\"?ז"],
-      answer: { text: "", textHe: "" },
-      autoFillAllowed: false,
-      priority: 99,
-      source: "default"
-    },
-    {
-      id: "military_service",
-      category: "background",
-      labelHe: "שירות צבאי / לאומי / טכנולוגי",
-      controlTypes: ["text", "textarea", "select", "radio", "combobox"],
-      keywordsHe: ["שירות צבאי", "שירות לאומי", "רקע צבאי", "יחידה צבאית", "צבא"],
-      keywordsEn: ["military service", "army service", "idf", "national service", "veteran"],
-      regex: ["(military|army|idf|national).{0,15}service", "שירות (צבאי|לאומי|טכנולוגי)|רקע צבאי"],
-      answer: { text: "Completed full service", textHe: "שירות מלא", selectAliases: ["Yes", "כן", "Full service", "Completed", "שירות מלא", "פטור"] },
-      autoFillAllowed: false,
-      priority: 77,
-      source: "default"
-    },
-    {
-      id: "security_clearance",
-      category: "legal",
-      labelHe: "סיווג ביטחוני",
-      controlTypes: ["radio", "select", "combobox", "text"],
-      keywordsHe: ["סיווג ביטחוני", "סיווג בטחוני", "תחקיר ביטחוני"],
-      keywordsEn: ["security clearance", "clearance level", "active clearance"],
-      regex: ["security.{0,10}clearance|clearance.{0,10}level", "סיווג בי?טחוני|תחקיר בי?טחוני"],
-      answer: { text: "Eligible / No active clearance", textHe: "זכאי לעבור סיווג / אין סיווג פעיל", selectAliases: ["No", "לא", "Eligible", "זכאי"] },
-      autoFillAllowed: false,
-      priority: 78,
-      source: "default"
-    },
-    {
-      id: "drivers_license",
-      category: "logistics",
-      labelHe: "רישיון נהיגה / רכב פרטי",
-      controlTypes: ["radio", "select", "checkbox", "combobox"],
-      keywordsHe: ["רישיון נהיגה", "רשיון נהיגה", "רכב פרטי", "ניידות עם רכב"],
-      keywordsEn: ["driver's license", "drivers license", "driving license", "own a car", "reliable transportation"],
-      regex: ["driv(er'?s?|ing).{0,10}licen[cs]e|own.{0,8}car", "רי?שיון נהיגה|רכב פרטי"],
-      answer: { text: "Yes", textHe: "כן", selectAliases: ["Yes", "כן", "Category B", "B"], boolean: true },
-      autoFillAllowed: false,
-      priority: 74,
-      source: "default"
-    },
-    {
       id: "portfolio_website",
       category: "links",
       labelHe: "אתר אישי / תיק עבודות (Portfolio)",
@@ -401,55 +739,61 @@
       source: "default"
     },
     {
-      id: "hebrew_level",
-      category: "academic",
-      labelHe: "רמת עברית",
-      controlTypes: ["select", "radio", "combobox", "text"],
-      keywordsHe: ["רמת עברית", "ידיעת עברית", "שפת אם עברית"],
-      keywordsEn: ["hebrew proficiency", "hebrew level", "fluent in hebrew", "speak hebrew"],
-      regex: ["hebrew.{0,15}(level|proficien|fluen|native)", "רמת עברית|שליטה בעברית"],
-      answer: { text: "Native / Mother tongue", textHe: "שפת אם", selectAliases: ["Native", "Fluent", "Mother tongue", "שפת אם", "גבוהה מאוד", "Yes", "כן"], boolean: true },
-      autoFillAllowed: true,
-      priority: 83,
-      source: "default"
-    },
-    {
-      id: "worked_here_before",
-      category: "meta",
-      labelHe: "האם עבדת / התראיינת בעבר בחברה?",
-      controlTypes: ["radio", "select", "combobox", "checkbox"],
-      keywordsHe: ["עבדת בעבר", "התראיינת בעבר", "מועמדות קודמת", "עובד לשעבר"],
-      keywordsEn: ["previously worked", "worked for us", "previously applied", "former employee", "interviewed before"],
-      regex: ["(previously|ever).{0,15}(worked|employed|applied|interviewed)", "(עבדת|התראיינת|הגשת).{0,12}(בעבר|לפני כן)|עובד לשעבר"],
-      answer: { text: "No", textHe: "לא", selectAliases: ["No", "לא", "Never"], boolean: false },
-      autoFillAllowed: true,
-      priority: 87,
-      source: "default"
-    },
-    {
-      id: "employee_referral",
-      category: "meta",
-      labelHe: "הפניית עובד / חבר מביא חבר",
-      controlTypes: ["text", "radio", "select"],
-      keywordsHe: ["חבר מביא חבר", "הפניית עובד", "מכיר עובד", "מי הפנה אותך"],
-      keywordsEn: ["referred by", "employee referral", "know someone", "referral name"],
-      regex: ["employee.{0,10}referral|referred.{0,8}by|referral.{0,8}name", "חבר מביא חבר|הפניית עובד|מכיר עובד"],
-      answer: { text: "No / N/A", textHe: "לא", selectAliases: ["No", "לא", "None", "N/A"], boolean: false },
+      id: "cover_letter_dynamic",
+      category: "links",
+      labelHe: "מכתב מקדים / הערות נוספות",
+      controlTypes: ["textarea"],
+      keywordsHe: ["מכתב מקדים", "הערות נוספות", "ספר על עצמך", "מידע נוסף"],
+      keywordsEn: ["cover letter", "why do you want", "tell us about yourself", "additional information", "anything else", "why are you interested"],
+      regex: ["(cover letter|why do you want|why are you interested|tell us about yourself|additional info|anything else)", "מכתב מקדים|הערות נוספות|ספר על עצמך|מידע נוסף"],
+      answer: { text: "{{profile.intro_template||Hi {company} team, I'm a B.Sc. Computer Science student at The Open University of Israel applying for the {title} role. I'd be glad to share relevant production projects and discuss how I can contribute.}}" },
       autoFillAllowed: false,
-      priority: 73,
+      priority: 72,
       source: "default"
     },
     {
-      id: "programming_languages",
-      category: "experience",
-      labelHe: "שפות תכנות / טכנולוגיות מרכזיות",
-      controlTypes: ["text", "textarea"],
-      keywordsHe: ["שפות תכנות", "טכנולוגיות עיקריות", "ידע טכני", "כלי פיתוח"],
-      keywordsEn: ["programming languages", "tech stack", "main technologies", "coding languages"],
-      regex: ["programming.{0,10}language|tech.{0,8}stack|primary.{0,10}technolog", "שפות תכנות|טכנולוגיות.{0,10}עיקריות"],
-      answer: { text: "Python, JavaScript/TypeScript, C, C#, SQL, Git, Linux", textHe: "Python, JavaScript/TypeScript, C, C#, SQL, Git, Linux" },
+      id: "proud_project",
+      category: "links",
+      labelHe: "פרויקט טכני שאתה גאה בו",
+      controlTypes: ["textarea", "text"],
+      keywordsHe: ["פרויקט שאתה גאה", "ספר על פרויקט"],
+      keywordsEn: ["proud project", "project you are proud", "tell us about a project", "most impressive project"],
+      regex: ["project.{0,18}(proud|impressive|built|challenging)", "פרויקט.{0,12}(גאה|מאתגר|שבנית)"],
+      answer: { text: "{{profile.intro_template||I built full-stack production tools including Job Radar (Cloudflare Workers + D1 + Chrome MV3 Extension) and interactive academic platforms.}}" },
       autoFillAllowed: false,
-      priority: 76,
+      priority: 69,
+      source: "default"
+    },
+
+    // === CONSENT, LEGAL & INTERNATIONAL EEO ===
+    {
+      id: "privacy_consent",
+      category: "legal",
+      labelHe: "אישור מדיניות פרטיות, תנאי שימוש ועיבוד נתונים (ללא דיוור)",
+      controlTypes: ["checkbox", "radio"],
+      keywordsHe: ["מדיניות הפרטיות", "מדיניות פרטיות", "תנאי השימוש", "תנאי שימוש", "שמירת נתונים", "שמירת פרטי", "מאשר שמירת", "קראתי ואני מאשר", "אני מאשר", "הסכמה לעיבוד", "מאגר המועמדים"],
+      keywordsEn: ["privacy policy", "privacy notice", "candidate privacy", "applicant privacy", "terms of service", "terms and conditions", "gdpr", "consent to process", "data processing", "retain my data", "i acknowledge", "i agree to the", "i have read and agree", "i confirm that"],
+      regex: [
+        "(privacy.{0,12}(policy|notice|statement)|terms.{0,12}(use|service|conditions)|gdpr|data.{0,10}process|consent.{0,22}(process|store|retain|collect)|i (acknowledge|confirm|agree|have read).{0,30}(privacy|terms|policy|accurate|true|data))",
+        "מדיניות ה?פרטיות|תנאי ה?שימוש|קראתי.{0,12}(ומאשר|ואני מאשר)|מאשר.{0,20}(שמירת|עיבוד|תנאי|פרטיות|מאגר|נכונות)|הסכמה.{0,12}(לשמירת|לעיבוד)"
+      ],
+      negativeRegex: ["newsletter|marketing|promotional|future offers|commercial|דיוור|שיווקי|ניוזלטר|פרסומי|background.{0,8}check|בדיקת רקע|non.?compete|אי.?תחרות"],
+      answer: { text: "Yes", textHe: "כן", selectAliases: ["Yes", "כן", "I agree", "Agree", "Accept", "מאשר", "אני מאשר"], boolean: true },
+      autoFillAllowed: true,
+      priority: 92,
+      source: "default"
+    },
+    {
+      id: "marketing_opt_in",
+      category: "legal",
+      labelHe: "סירוב לדיוור שיווקי",
+      controlTypes: ["checkbox"],
+      keywordsHe: ["דיוור", "שיווקי", "ניוזלטר"],
+      keywordsEn: ["newsletter", "marketing", "promotional", "future offers"],
+      regex: ["(newsletter|marketing|promotional|future offers)", "דיוור|שיווקי|ניוזלטר"],
+      answer: { boolean: false },
+      autoFillAllowed: true,
+      priority: 93,
       source: "default"
     },
     {
@@ -466,29 +810,55 @@
       source: "default"
     },
     {
-      id: "bg_check_consent",
-      category: "consent",
-      labelHe: "הסכמה לבדיקת רקע (ידני בלבד)",
+      id: "non_compete_agreement",
+      category: "legal",
+      labelHe: "התחייבות אי-תחרות (Non-Compete — ידני)",
       controlTypes: ["radio", "select", "checkbox"],
-      keywordsHe: ["בדיקת רקע", "בדיקות מהימנות", "מבחני אמינות"],
-      keywordsEn: ["background check", "background screening", "reliability test"],
-      regex: ["background.{0,10}(check|screening|verification)", "בדיק(ת|ות) (רקע|מהימנות|אמינות)"],
-      answer: { text: "", textHe: "" },
+      keywordsHe: ["אי תחרות", "הגבלת תחרות", "הסכם סודיות"],
+      keywordsEn: ["non-compete", "non compete", "restrictive covenant", "non-solicitation"],
+      regex: ["non[- ]?compete|restrictive covenant|non[- ]?solicitation", "אי[- ]?תחרות|הגבלת תחרות"],
+      answer: { text: "No", textHe: "לא", selectAliases: ["No", "לא"], boolean: false },
       autoFillAllowed: false,
-      priority: 94,
+      priority: 88,
       source: "default"
     },
     {
-      id: "transcript_note",
-      category: "academic",
-      labelHe: "הערה על גיליון ציונים / אישור לימודים",
-      controlTypes: ["text", "textarea"],
-      keywordsHe: ["גיליון ציונים", "גליון ציונים", "אישור לימודים", "הערה על לימודים"],
-      keywordsEn: ["transcript", "grade sheet", "academic transcript", "enrollment confirmation"],
-      regex: ["(grade|academic).{0,10}(sheet|transcript)|\\btranscript\\b", "גל?יון ציונים|אישור לימודים"],
-      answer: { text: "Available upon request (Open University B.Sc. Computer Science).", textHe: "זמין על פי דרישה (האוניברסיטה הפתוחה, מדעי המחשב)." },
+      id: "eeo_decline_default",
+      category: "legal",
+      labelHe: "שאלון שוויון/גיוון בינלאומי (EEO / Gender / Disability / Veteran)",
+      controlTypes: ["select", "combobox", "radio"],
+      keywordsHe: ["מגדר", "מוגבלות", "שוויון הזדמנויות"],
+      keywordsEn: ["gender", "pronouns", "hispanic", "race", "ethnicity", "veteran status", "protected veteran", "disability status", "voluntary self-identification"],
+      regex: ["(gender|pronouns|hispanic|ethnicity|protected veteran|disability status|self[- ]?identification|\\beeoc?\\b)", "מגדר|שוויון הזדמנויות"],
+      answer: { text: "Decline to self-identify", textHe: "מעדיף לא לציין", selectAliases: ["Decline to self-identify", "Prefer not to say", "Prefer not to answer", "I don't wish to answer", "Decline to answer", "Do not want to answer"] },
       autoFillAllowed: false,
-      priority: 71,
+      priority: 68,
+      source: "default"
+    },
+    {
+      id: "id_number_policy",
+      category: "legal",
+      labelHe: "מספר תעודת זהות (ידני בלבד — אבטחה)",
+      controlTypes: ["text", "number"],
+      keywordsHe: ["תעודת זהות", "ת.ז", "ת״ז", "מספר זהות"],
+      keywordsEn: ["national id", "israeli id", "id number", "passport number"],
+      regex: ["(national|israeli|citizen).{0,10}id.{0,8}(number|num)?|\\bssn\\b", "תעודת זהות|מספר זהות|ת\\.?\"?ז"],
+      answer: { text: "", textHe: "" },
+      autoFillAllowed: false,
+      priority: 99,
+      source: "default"
+    },
+    {
+      id: "bg_check_consent",
+      category: "legal",
+      labelHe: "הסכמה לבדיקת רקע / עבר פלילי (ידני בלבד)",
+      controlTypes: ["radio", "select", "checkbox"],
+      keywordsHe: ["בדיקת רקע", "בדיקות מהימנות", "מבחני אמינות", "עבר פלילי"],
+      keywordsEn: ["background check", "background screening", "reliability test", "criminal history", "felony"],
+      regex: ["background.{0,10}(check|screening|verification)|criminal.{0,8}(history|record)|felony", "בדיק(ת|ות) (רקע|מהימנות|אמינות)|עבר פלילי"],
+      answer: { text: "", textHe: "" },
+      autoFillAllowed: false,
+      priority: 94,
       source: "default"
     }
   ];
@@ -610,7 +980,6 @@
           u.searchParams.delete(key);
         }
       }
-      // LinkedIn canonical /jobs/view/<id>/
       if (/linkedin\.com$/i.test(u.hostname)) {
         const currentId = u.searchParams.get("currentJobId");
         const pathMatch = u.pathname.match(/\/jobs\/view\/(\d+)/);
@@ -642,8 +1011,63 @@
       .trim();
   }
 
+  function interpolateTemplate(raw, profile, jobCtx) {
+    if (!raw) return "";
+    let out = String(raw);
+    // Support nested fallbacks and single-brace {company}/{title} inside {{profile.key||fallback}}!
+    for (let pass = 0; pass < 3; pass++) {
+      const next = out.replace(/\{\{profile\.([a-zA-Z0-9_]+)(?:\|\|([\s\S]*?))?\}\}/g, (_m, key, fallback) => {
+        const v = profile && profile[key];
+        return v !== undefined && v !== null && String(v).trim() !== "" ? String(v).trim() : (fallback || "");
+      });
+      if (next === out) break;
+      out = next;
+    }
+    out = out
+      .replaceAll("{company}", (jobCtx && jobCtx.company) || "your team")
+      .replaceAll("{title}", (jobCtx && jobCtx.title) || "this role");
+    return out.trim();
+  }
+
+  // Canonical Smart Merge: ALWAYS upgrades default rule categories/keywords/regex to latest schema,
+  // preserves user-edited answers & autoFillAllowed flags, and keeps all manual/learned rules!
+  function mergeQaBankCanonical(existingList, incomingList) {
+    const defaultById = new Map();
+    for (const d of DEFAULT_QA_BANK) {
+      if (d && d.id) defaultById.set(d.id, d);
+    }
+    const result = new Map();
+    for (const d of DEFAULT_QA_BANK) {
+      if (d && d.id) result.set(d.id, { ...d });
+    }
+    for (const list of [existingList, incomingList]) {
+      if (!Array.isArray(list)) continue;
+      for (const r of list) {
+        if (!r || !r.id) continue;
+        const canon = defaultById.get(r.id);
+        if (canon) {
+          // Keep latest canonical metadata (category, label, regex, keywords), only preserve explicit user edits!
+          if (r.customEdited || r.source === "manual" || r.source === "learned") {
+            result.set(r.id, {
+              ...canon,
+              answer: r.answer || canon.answer,
+              autoFillAllowed: typeof r.autoFillAllowed === "boolean" ? r.autoFillAllowed : canon.autoFillAllowed,
+              customEdited: true
+            });
+          } else {
+            result.set(r.id, { ...canon });
+          }
+        } else {
+          // Custom or learned rule — keep it intact!
+          result.set(r.id, r);
+        }
+      }
+    }
+    return Array.from(result.values()).slice(0, 140);
+  }
+
   globalThis.JR_SHARED_V10 = {
-    VERSION: "10.2.0",
+    VERSION: "10.8.1",
     DEFAULT_API_BASE,
     DEFAULT_WEB_BASE,
     MODE3_ALLOWED_ATS,
@@ -656,6 +1080,8 @@
     distanceFromLodKm,
     cleanJobUrl,
     normalizeText,
-    normalizeCompany
+    normalizeCompany,
+    interpolateTemplate,
+    mergeQaBankCanonical
   };
 })();

@@ -76,7 +76,37 @@ function doGet(e) {
   const action = params.action || "health";
   try {
     if (action === "health") {
-      return jsonOut_({ ok: true, service: "JobRadar-DriveBridge/11.5.0", ts: new Date().toISOString() });
+      return jsonOut_({ ok: true, service: "JobRadar-DriveBridge/14.5.0", ts: new Date().toISOString() });
+    }
+
+    if (action === "list_company_logo_folders") {
+      const sqId = String(params.square_folder_id || "122oNpbnhuDuhAOIQudUuHOJhQw_bx1Z7").trim();
+      const caId = String(params.cartoon_folder_id || "1sSanZzkgeu2FmBrGGfRsCpwdqRcq50hQ").trim();
+      const scanFolder = (fid, suffixRe) => {
+        const out = {};
+        if (!fid) return out;
+        try {
+          const it = DriveApp.getFolderById(fid).getFiles();
+          while (it.hasNext()) {
+            const f = it.next();
+            const nm = String(f.getName() || "").trim();
+            if (!/\.(webp|png|jpg|jpeg)$/i.test(nm)) continue;
+            const slug = nm.replace(/\.(webp|png|jpg|jpeg)$/i, "").replace(suffixRe, "").toLowerCase();
+            if (slug) out[slug] = f.getId();
+          }
+        } catch (ignore) {}
+        return out;
+      };
+      const square = scanFolder(sqId, /(_square|-square)$/i);
+      const cartoon = scanFolder(caId, /(_cartoon|-cartoon)$/i);
+      return jsonOut_({
+        ok: true,
+        square,
+        cartoon,
+        square_count: Object.keys(square).length,
+        cartoon_count: Object.keys(cartoon).length,
+        ts: new Date().toISOString(),
+      });
     }
 
     if (action === "download_cv") {

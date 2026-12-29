@@ -1,73 +1,87 @@
 {
   "check-point": {
-    "name": "Check Point Software Technologies",
+    "name": "Check Point",
     "domain": "checkpoint.com",
     "brand_color": "#E91E63",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=checkpoint.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1iTnlogT69WhOzcISgi7uHyHyL07xx3PP&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1iTnlogT69WhOzcISgi7uHyHyL07xx3PP&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1AjGIX6pPl5S88bBmbZYQTIMyS53BhzFf&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Check Point"
+    ]
   },
   "wiz": {
     "name": "Wiz",
     "domain": "wiz.io",
     "brand_color": "#0054FF",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=wiz.io&sz=128"
+    "logo_url": ""
   },
   "palo-alto-networks": {
     "name": "Palo Alto Networks",
     "domain": "paloaltonetworks.com",
     "brand_color": "#FA582D",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=paloaltonetworks.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1aRTeA1k7G2xugAWRWSyVmBAvtpLlfg2l&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1aRTeA1k7G2xugAWRWSyVmBAvtpLlfg2l&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1XnN8c-buNljJHHQeAFPIuaEAk8-ZRG1l&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Palo Alto Networks"
+    ]
   },
   "cyberark": {
     "name": "CyberArk",
     "domain": "cyberark.com",
     "brand_color": "#00529B",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=cyberark.com&sz=128"
+    "logo_url": ""
   },
   "sentinelone": {
     "name": "SentinelOne",
     "domain": "sentinelone.com",
     "brand_color": "#6B21A8",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=sentinelone.com&sz=128"
+    "logo_url": ""
   },
   "armis": {
     "name": "Armis",
     "domain": "armis.com",
     "brand_color": "#0066CC",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=armis.com&sz=128"
+    "logo_url": ""
   },
   "orca-security": {
     "name": "Orca Security",
     "domain": "orca.security",
     "brand_color": "#0055FF",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=orca.security&sz=128"
+    "logo_url": ""
   },
   "claroty": {
     "name": "Claroty",
     "domain": "claroty.com",
     "brand_color": "#0052CC",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=claroty.com&sz=128"
+    "logo_url": ""
   },
   "snyk": {
     "name": "Snyk",
     "domain": "snyk.io",
     "brand_color": "#4C4A73",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=snyk.io&sz=128"
+    "logo_url": ""
   },
   "cato-networks": {
     "name": "Cato Networks",
     "domain": "catonetworks.com",
     "brand_color": "#00A859",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=catonetworks.com&sz=128"
+    "logo_url": ""
   },
   "aqua-security": {
     "name": "Aqua Security",
@@ -80,35 +94,35 @@
     "domain": "pentera.io",
     "brand_color": "#E11D48",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=pentera.io&sz=128"
+    "logo_url": ""
   },
   "cyera": {
     "name": "Cyera",
     "domain": "cyera.io",
     "brand_color": "#6366F1",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=cyera.io&sz=128"
+    "logo_url": ""
   },
   "torq": {
     "name": "Torq",
     "domain": "torq.io",
     "brand_color": "#00C853",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=torq.io&sz=128"
+    "logo_url": ""
   },
   "island": {
     "name": "Island",
     "domain": "island.io",
     "brand_color": "#2563EB",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=island.io&sz=128"
+    "logo_url": ""
   },
   "silverfort": {
     "name": "Silverfort",
     "domain": "silverfort.com",
     "brand_color": "#1E40AF",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=silverfort.com&sz=128"
+    "logo_url": ""
   },
   "sygnia": {
     "name": "Sygnia",
@@ -121,14 +135,21 @@
     "domain": "axonius.com",
     "brand_color": "#2563EB",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=axonius.com&sz=128"
+    "logo_url": ""
   },
   "salt-security": {
     "name": "Salt Security",
     "domain": "salt.security",
     "brand_color": "#0F172A",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=salt.security&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1UNW2kBPx4qXM4Wu5p2EfPWZGe-ukcBzO&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1UNW2kBPx4qXM4Wu5p2EfPWZGe-ukcBzO&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=17VcOGAJB5nesMmo-MMvXrsRHX2zx1RIW&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Salt Security"
+    ]
   },
   "hunters": {
     "name": "Hunters",
@@ -141,7 +162,7 @@
     "domain": "imperva.com",
     "brand_color": "#0033A0",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=imperva.com&sz=128"
+    "logo_url": ""
   },
   "akamai": {
     "name": "Akamai",
@@ -154,7 +175,14 @@
     "domain": "upwind.io",
     "brand_color": "#0EA5E9",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=upwind.io&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1YOlJstaBrQxR5Sz0Flc9AjfIeKMm5IfB&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1YOlJstaBrQxR5Sz0Flc9AjfIeKMm5IfB&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1qDsEuyNTJ3YlYlx93ZuaS669uJQabqvb&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Upwind Security"
+    ]
   },
   "upwind": {
     "name": "Upwind",
@@ -167,14 +195,21 @@
     "domain": "morphisec.com",
     "brand_color": "#DC2626",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=morphisec.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1TsJh1I7bXsKhh4g9J7nHB7n02X6Ul71r&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1TsJh1I7bXsKhh4g9J7nHB7n02X6Ul71r&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1y7cAdd5qud5PW21_BMAbgdHjtJ7NdoIO&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Morphisec"
+    ]
   },
   "transmit-security": {
     "name": "Transmit Security",
     "domain": "transmitsecurity.com",
     "brand_color": "#111827",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=transmitsecurity.com&sz=128"
+    "logo_url": ""
   },
   "drata": {
     "name": "Drata",
@@ -187,14 +222,14 @@
     "domain": "varonis.com",
     "brand_color": "#0055A5",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=varonis.com&sz=128"
+    "logo_url": ""
   },
   "radware": {
     "name": "Radware",
     "domain": "radware.com",
     "brand_color": "#E31837",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=radware.com&sz=128"
+    "logo_url": ""
   },
   "guardicore": {
     "name": "Guardicore",
@@ -207,7 +242,7 @@
     "domain": "wix.com",
     "brand_color": "#0C6EFC",
     "category": "Software",
-    "logo_url": "https://www.google.com/s2/favicons?domain=wix.com&sz=128"
+    "logo_url": ""
   },
   "monday": {
     "name": "monday.com",
@@ -220,7 +255,14 @@
     "domain": "monday.com",
     "brand_color": "#FF3D57",
     "category": "Software",
-    "logo_url": "https://www.google.com/s2/favicons?domain=monday.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1zMdY-GJIUUvNJtBfrLFMykbd9W9iJaIT&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1zMdY-GJIUUvNJtBfrLFMykbd9W9iJaIT&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1DqpcPK-fUg2o_bcqGpDG0qsTntuOdSat&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "monday.com"
+    ]
   },
   "jfrog": {
     "name": "JFrog",
@@ -234,35 +276,49 @@
     "domain": "appsflyer.com",
     "brand_color": "#10B981",
     "category": "AI/Data",
-    "logo_url": "https://www.google.com/s2/favicons?domain=appsflyer.com&sz=128"
+    "logo_url": ""
   },
   "melio": {
     "name": "Melio",
     "domain": "meliopayments.com",
     "brand_color": "#6366F1",
     "category": "Fintech",
-    "logo_url": "https://www.google.com/s2/favicons?domain=meliopayments.com&sz=128"
+    "logo_url": ""
   },
   "papaya-global": {
     "name": "Papaya Global",
     "domain": "papayaglobal.com",
     "brand_color": "#FF5A5F",
     "category": "Fintech",
-    "logo_url": "https://www.google.com/s2/favicons?domain=papayaglobal.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1G2TcdcasxGWw8L1GDrMx0AjJ5eIQOI3l&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1G2TcdcasxGWw8L1GDrMx0AjJ5eIQOI3l&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1coMTzBUDLrUICkufIT7w7DSlYQeeVzq6&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Papaya Global"
+    ]
   },
   "hibob": {
     "name": "HiBob",
     "domain": "hibob.com",
     "brand_color": "#E50051",
     "category": "Software",
-    "logo_url": "https://www.google.com/s2/favicons?domain=hibob.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1N3-4a5yP07oUDtDJUebOvVxWki6HMjpU&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1N3-4a5yP07oUDtDJUebOvVxWki6HMjpU&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1b3EagOoJdFUXHjerNiiYiK2emUq4SDwZ&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "HiBob"
+    ]
   },
   "gong": {
     "name": "Gong",
     "domain": "gong.io",
     "brand_color": "#7C3AED",
     "category": "AI/Data",
-    "logo_url": "https://www.google.com/s2/favicons?domain=gong.io&sz=128"
+    "logo_url": ""
   },
   "deel": {
     "name": "Deel",
@@ -275,113 +331,152 @@
     "domain": "tipalti.com",
     "brand_color": "#002E5D",
     "category": "Fintech",
-    "logo_url": "https://www.google.com/s2/favicons?domain=tipalti.com&sz=128"
+    "logo_url": ""
   },
   "payoneer": {
     "name": "Payoneer",
     "domain": "payoneer.com",
     "brand_color": "#FF4800",
     "category": "Fintech",
-    "logo_url": "https://www.google.com/s2/favicons?domain=payoneer.com&sz=128"
+    "logo_url": ""
   },
   "lemonade": {
     "name": "Lemonade",
     "domain": "lemonade.com",
     "brand_color": "#FF0083",
     "category": "Fintech",
-    "logo_url": "https://www.google.com/s2/favicons?domain=lemonade.com&sz=128"
+    "logo_url": ""
   },
   "fiverr": {
     "name": "Fiverr",
     "domain": "fiverr.com",
     "brand_color": "#1DBF73",
     "category": "Software",
-    "logo_url": "https://www.google.com/s2/favicons?domain=fiverr.com&sz=128"
+    "logo_url": ""
   },
   "similarweb": {
     "name": "Similarweb",
     "domain": "similarweb.com",
     "brand_color": "#195AFE",
     "category": "AI/Data",
-    "logo_url": "https://www.google.com/s2/favicons?domain=similarweb.com&sz=128"
+    "logo_url": ""
   },
   "riskified": {
     "name": "Riskified",
     "domain": "riskified.com",
     "brand_color": "#1D4ED8",
     "category": "Fintech",
-    "logo_url": "https://www.google.com/s2/favicons?domain=riskified.com&sz=128"
+    "logo_url": ""
   },
   "forter": {
     "name": "Forter",
     "domain": "forter.com",
     "brand_color": "#00B4D8",
     "category": "Fintech",
-    "logo_url": "https://www.google.com/s2/favicons?domain=forter.com&sz=128"
+    "logo_url": ""
   },
   "earnix": {
     "name": "Earnix",
     "domain": "earnix.com",
     "brand_color": "#1D4ED8",
     "category": "Fintech",
-    "logo_url": "https://www.google.com/s2/favicons?domain=earnix.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1RtHL9YB7S013RncuAbLJw06d6UMTFVug&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1RtHL9YB7S013RncuAbLJw06d6UMTFVug&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1Bt9P3QftgKQkFABXYm4ZzDmwVbdIF2Ni&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Earnix"
+    ]
   },
   "pagaya": {
     "name": "Pagaya",
     "domain": "pagaya.com",
     "brand_color": "#0F172A",
     "category": "Fintech",
-    "logo_url": "https://www.google.com/s2/favicons?domain=pagaya.com&sz=128"
+    "logo_url": ""
   },
   "rapyd": {
     "name": "Rapyd",
     "domain": "rapyd.net",
     "brand_color": "#000000",
     "category": "Fintech",
-    "logo_url": "https://www.google.com/s2/favicons?domain=rapyd.net&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1i0E8YZ4_7L--2DPgiBCuSihdpVve6NWs&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1i0E8YZ4_7L--2DPgiBCuSihdpVve6NWs&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=11bg5t599mdfVvwqbIGJzd2lusU-EydTh&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Rapyd"
+    ]
   },
   "fireblocks": {
     "name": "Fireblocks",
     "domain": "fireblocks.com",
     "brand_color": "#111827",
     "category": "Fintech",
-    "logo_url": "https://www.google.com/s2/favicons?domain=fireblocks.com&sz=128"
+    "logo_url": ""
   },
   "matrix": {
-    "name": "מטריקס (Matrix)",
+    "name": "Matrix (מטריקס)",
     "domain": "matrix.co.il",
-    "brand_color": "#0f766e",
+    "brand_color": "#E11D48",
     "category": "Enterprise/IT",
-    "logo_url": "https://www.google.com/s2/favicons?domain=matrix.co.il&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1vjoWie0O7rCwlsrZMg8RZdgADE7I2ArX&sz=w640",
     "aliases": [
       "מטריקס",
-      "matrix"
-    ]
+      "matrix",
+      "Matrix (מטריקס)",
+      "צפון matrix",
+      "Matrix"
+    ],
+    "square_url": "https://drive.google.com/thumbnail?id=1vjoWie0O7rCwlsrZMg8RZdgADE7I2ArX&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1_52IcnWo9TnDeIm0seyouJN50l_0KRIr&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "ness": {
-    "name": "נס טכנולוגיות (Ness)",
+    "name": "Ness",
     "domain": "ness-tech.co.il",
-    "brand_color": "#e11d48",
+    "brand_color": "#0033A0",
     "category": "Enterprise/IT",
-    "logo_url": "https://www.google.com/s2/favicons?domain=ness-tech.co.il&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1jaBuotqQtxWSsRtYyWlzQTv4kaaPBR-d&sz=w640",
     "aliases": [
       "נס",
       "נס טכנולוגיות",
-      "ness"
-    ]
+      "ness",
+      "Ness"
+    ],
+    "square_url": "https://drive.google.com/thumbnail?id=1jaBuotqQtxWSsRtYyWlzQTv4kaaPBR-d&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1QBFtliXJiaw1ExUOLTeZQCr9Jk8pcH6n&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "malamteam": {
-    "name": "MalamTeam",
+    "name": "MalamTeam (Malam מערכות)",
     "domain": "malamteam.com",
-    "brand_color": "#004b87",
-    "category": "Enterprise/IT"
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "logo_url": "https://drive.google.com/thumbnail?id=1P8NhVKEJrkOk5QPuLR0KwAn-uG8RCX_h&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1P8NhVKEJrkOk5QPuLR0KwAn-uG8RCX_h&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1MiEHwQYc5NOik7E_sX96PYBWtOacuXPh&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "MalamTeam (Malam מערכות)",
+      "Mertens – Malam Team",
+      "Mertens Malam Team",
+      "Malam Team",
+      "מלם תים",
+      "מרטנס הופמן"
+    ]
   },
   "malam-team": {
     "name": "מלם תים (Malam Team)",
     "domain": "malamteam.com",
     "brand_color": "#1d4ed8",
     "category": "Enterprise/IT",
-    "logo_url": "https://www.google.com/s2/favicons?domain=malamteam.com&sz=128",
+    "logo_url": "",
     "aliases": [
       "מלם תים",
       "malam"
@@ -404,7 +499,17 @@
     "domain": "abra-it.com",
     "brand_color": "#1D4ED8",
     "category": "Enterprise/IT",
-    "logo_url": "https://www.google.com/s2/favicons?domain=abra-it.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1pppjjjT9LqJyndhBTTsAb2nvFLDsH8Uq&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1pppjjjT9LqJyndhBTTsAb2nvFLDsH8Uq&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1kH75sXs1wM2NCGrCa1FrhzdWEWha5CHx&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "abra",
+      "abra R&D",
+      "אברא",
+      "Abra IT"
+    ]
   },
   "abra-r-d": {
     "name": "abra R&D",
@@ -417,7 +522,14 @@
     "domain": "inmanage.co.il",
     "brand_color": "#2563EB",
     "category": "Software",
-    "logo_url": "https://www.google.com/s2/favicons?domain=inmanage.co.il&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1Tdb75MPXHTtc-itPE2NdrHOxaVz_JD7D&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1Tdb75MPXHTtc-itPE2NdrHOxaVz_JD7D&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1fBuTv7RQwXVlZGwLzCFTiWvWKMwR3Fby&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "inManage"
+    ]
   },
   "codevalue": {
     "name": "CodeValue",
@@ -430,49 +542,91 @@
     "domain": "dealhub.io",
     "brand_color": "#0066FF",
     "category": "Software",
-    "logo_url": "https://www.google.com/s2/favicons?domain=dealhub.io&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1ILpVyH2_80Cp1X8gd0GGzqQS28mJ85dj&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1ILpVyH2_80Cp1X8gd0GGzqQS28mJ85dj&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1qnik2DQYGvnFBKqKoJBJKhacJS84LEGr&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "DealHub"
+    ]
   },
   "vast-data": {
     "name": "VAST Data",
     "domain": "vastdata.com",
     "brand_color": "#00A3E0",
     "category": "AI/Data",
-    "logo_url": "https://www.google.com/s2/favicons?domain=vastdata.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=194rS57f2t2SlmW2-NtCHbSiQMrwKsLoQ&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=194rS57f2t2SlmW2-NtCHbSiQMrwKsLoQ&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1xvrv6mLrdRdtRPzSks8Go-Fqg6w7jBSR&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "VAST Data"
+    ]
   },
   "rise": {
     "name": "Rise",
     "domain": "risecodes.com",
     "brand_color": "#4F46E5",
     "category": "Software",
-    "logo_url": "https://www.google.com/s2/favicons?domain=risecodes.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1d5JVKtSJrcESxVzekU4sKaWjhEKH_N67&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1d5JVKtSJrcESxVzekU4sKaWjhEKH_N67&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=14dExM3TSh-uuDVC4-ivvxrL_DCoGST6a&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Rise"
+    ]
   },
   "final": {
     "name": "Final",
     "domain": "final.co.il",
     "brand_color": "#0F172A",
     "category": "Fintech",
-    "logo_url": "https://www.google.com/s2/favicons?domain=final.co.il&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=18sX8UM-pLpZMLtBDpin0CrvA3K_wloKq&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=18sX8UM-pLpZMLtBDpin0CrvA3K_wloKq&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1SwL0eFxm3-a5srRXkdth7_d-L1CioHig&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Final"
+    ]
   },
   "google": {
     "name": "Google Israel",
     "domain": "google.com",
     "brand_color": "#4285F4",
     "category": "AI/Data",
-    "logo_url": "https://www.google.com/s2/favicons?domain=google.com&sz=128"
+    "logo_url": ""
   },
   "microsoft": {
     "name": "Microsoft",
     "domain": "microsoft.com",
     "brand_color": "#00A4EF",
     "category": "Cloud/DevOps",
-    "logo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Microsoft_logo_%282012%29.svg/640px-Microsoft_logo_%282012%29.svg.png"
+    "logo_url": "https://drive.google.com/thumbnail?id=1pHt-WOY1t-sLn1Yl-iMvmschwqFlR6Sc&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1pHt-WOY1t-sLn1Yl-iMvmschwqFlR6Sc&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1O0o3YDk9reWJwCvV3uh5rKna8BWUr1z4&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Microsoft"
+    ]
   },
   "amazon": {
     "name": "Amazon",
     "domain": "amazon.com",
     "brand_color": "#FF9900",
     "category": "Cloud/DevOps",
-    "logo_url": "https://www.google.com/s2/favicons?domain=amazon.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1f47A818Lybjfq5uCxcRS8eCsSE4R0RPN&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1f47A818Lybjfq5uCxcRS8eCsSE4R0RPN&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1IsLjTYdOn_DVaUYylc3hngOky2VJa0T9&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Amazon"
+    ]
   },
   "aws": {
     "name": "AWS",
@@ -485,84 +639,140 @@
     "domain": "meta.com",
     "brand_color": "#0668E1",
     "category": "AI/Data",
-    "logo_url": "https://www.google.com/s2/favicons?domain=meta.com&sz=128"
+    "logo_url": ""
   },
   "apple": {
     "name": "Apple",
     "domain": "apple.com",
     "brand_color": "#000000",
     "category": "Semiconductors",
-    "logo_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/fa/Apple_logo_black.svg/768px-Apple_logo_black.svg.png"
+    "logo_url": "https://drive.google.com/thumbnail?id=1hc6Uz9WFpnQW_r-GCnLHRehLyOOluUac&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1hc6Uz9WFpnQW_r-GCnLHRehLyOOluUac&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1fkrq6Fk9KJIS_OWL7-wVWs_E1Xgw7WMk&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Apple"
+    ]
   },
   "nvidia": {
     "name": "NVIDIA",
     "domain": "nvidia.com",
     "brand_color": "#76B900",
     "category": "Semiconductors",
-    "logo_url": "https://upload.wikimedia.org/wikipedia/sco/2/21/Nvidia_logo.svg"
+    "logo_url": "https://drive.google.com/thumbnail?id=1kOz3Jq6ZXyKmhO-J91GQTLR6GOyE4P3j&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1kOz3Jq6ZXyKmhO-J91GQTLR6GOyE4P3j&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1clsdX--Y_bSbq4ZrxurwYJeumBMRQYJX&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "NVIDIA"
+    ]
   },
   "intel": {
     "name": "Intel Israel",
     "domain": "intel.com",
     "brand_color": "#0071C5",
     "category": "Semiconductors",
-    "logo_url": "https://www.google.com/s2/favicons?domain=intel.com&sz=128"
+    "logo_url": ""
   },
   "mobileye": {
     "name": "Mobileye",
     "domain": "mobileye.com",
     "brand_color": "#0071C5",
     "category": "AI/Data",
-    "logo_url": "https://www.google.com/s2/favicons?domain=mobileye.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=17UYYaP9h07o6kj8nCn4xYKK5-qJerozl&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=17UYYaP9h07o6kj8nCn4xYKK5-qJerozl&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1TDF-Na8G4jpX174uJkSY8j8QaIlkVNty&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Mobileye"
+    ]
   },
   "qualcomm": {
-    "name": "Qualcomm Israel",
+    "name": "Qualcomm Israel Ltd.",
     "domain": "qualcomm.com",
     "brand_color": "#3253DC",
     "category": "Semiconductors",
-    "logo_url": "https://www.google.com/s2/favicons?domain=qualcomm.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1nQmPhkVyNlji7-H851ihoHNlyd2fxMa7&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1nQmPhkVyNlji7-H851ihoHNlyd2fxMa7&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=158EH29jmXlbfWNTe_wa99-PvpIu5EcQT&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Qualcomm Israel Ltd."
+    ]
   },
   "broadcom": {
     "name": "Broadcom Israel",
     "domain": "broadcom.com",
     "brand_color": "#CC092F",
     "category": "Semiconductors",
-    "logo_url": "https://www.google.com/s2/favicons?domain=broadcom.com&sz=128"
+    "logo_url": ""
   },
   "marvell": {
     "name": "Marvell",
     "domain": "marvell.com",
     "brand_color": "#C8102E",
     "category": "Semiconductors",
-    "logo_url": "https://www.google.com/s2/favicons?domain=marvell.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=15EnOrinHX0CViOVQg1oLB_jdG4MycRkj&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=15EnOrinHX0CViOVQg1oLB_jdG4MycRkj&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1LgTrzdjssFR2w7jVnmzzRDA4LYFhYaLw&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Marvell"
+    ]
   },
   "sap": {
     "name": "SAP",
     "domain": "sap.com",
     "brand_color": "#0FAAFF",
     "category": "Enterprise/IT",
-    "logo_url": "https://upload.wikimedia.org/wikipedia/commons/5/59/SAP_2011_logo.svg"
+    "logo_url": "https://drive.google.com/thumbnail?id=1UZACVFZnE4KwWt5p8BSVzaxj8QNZnvvk&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1UZACVFZnE4KwWt5p8BSVzaxj8QNZnvvk&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1YekjD2ZhH-dmpnMN_wA9U7dmwkSH1ran&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "SAP"
+    ]
   },
   "salesforce": {
     "name": "Salesforce Israel",
     "domain": "salesforce.com",
     "brand_color": "#00A1E0",
     "category": "Software",
-    "logo_url": "https://www.google.com/s2/favicons?domain=salesforce.com&sz=128"
+    "logo_url": ""
   },
   "servicenow": {
     "name": "ServiceNow",
     "domain": "servicenow.com",
     "brand_color": "#81B5A1",
     "category": "Cloud/DevOps",
-    "logo_url": "https://upload.wikimedia.org/wikipedia/commons/5/57/ServiceNow_logo.svg"
+    "logo_url": "https://drive.google.com/thumbnail?id=1UaNZ0Fn-NQ_HyGwggBPs17agpouXdk5_&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1UaNZ0Fn-NQ_HyGwggBPs17agpouXdk5_&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1H_ySVZzrJnmc6fHqI7yhTjDPHYViImR1&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "ServiceNow"
+    ]
   },
   "intuit": {
     "name": "Intuit",
     "domain": "intuit.com",
     "brand_color": "#365EBF",
     "category": "Fintech",
-    "logo_url": "https://upload.wikimedia.org/wikipedia/commons/5/57/Intuit_logo_2022.svg"
+    "logo_url": "https://drive.google.com/thumbnail?id=1tJJDD49PLNu9sZV9Ns-yOBGVazN9Zip-&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1tJJDD49PLNu9sZV9Ns-yOBGVazN9Zip-&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=11xx-IdLa9l5mUOnip1rua8cSw8Uht-IY&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Intuit"
+    ]
   },
   "paypal": {
     "name": "PayPal",
@@ -587,14 +797,14 @@
     "domain": "ridewithvia.com",
     "brand_color": "#00A3E0",
     "category": "Software",
-    "logo_url": "https://www.google.com/s2/favicons?domain=ridewithvia.com&sz=128"
+    "logo_url": ""
   },
   "ai21-labs": {
     "name": "AI21 Labs",
     "domain": "ai21.com",
     "brand_color": "#E11D48",
     "category": "AI/Data",
-    "logo_url": "https://www.google.com/s2/favicons?domain=ai21.com&sz=128"
+    "logo_url": ""
   },
   "ai21": {
     "name": "AI21",
@@ -607,14 +817,14 @@
     "domain": "hailo.ai",
     "brand_color": "#0066FF",
     "category": "Semiconductors",
-    "logo_url": "https://www.google.com/s2/favicons?domain=hailo.ai&sz=128"
+    "logo_url": ""
   },
   "redis": {
     "name": "Redis",
     "domain": "redis.io",
     "brand_color": "#DC382D",
     "category": "Cloud/DevOps",
-    "logo_url": "https://www.google.com/s2/favicons?domain=redis.io&sz=128"
+    "logo_url": ""
   },
   "elastic": {
     "name": "Elastic",
@@ -633,28 +843,28 @@
     "domain": "lightricks.com",
     "brand_color": "#111827",
     "category": "AI/Data",
-    "logo_url": "https://www.google.com/s2/favicons?domain=lightricks.com&sz=128"
+    "logo_url": ""
   },
   "taboola": {
     "name": "Taboola",
     "domain": "taboola.com",
     "brand_color": "#0057FF",
     "category": "AI/Data",
-    "logo_url": "https://www.google.com/s2/favicons?domain=taboola.com&sz=128"
+    "logo_url": ""
   },
   "outbrain": {
     "name": "Outbrain",
     "domain": "outbrain.com",
     "brand_color": "#EE6513",
     "category": "AI/Data",
-    "logo_url": "https://www.google.com/s2/favicons?domain=outbrain.com&sz=128"
+    "logo_url": ""
   },
   "playtika": {
     "name": "Playtika",
     "domain": "playtika.com",
     "brand_color": "#E11D48",
     "category": "Gaming/Media",
-    "logo_url": "https://www.google.com/s2/favicons?domain=playtika.com&sz=128"
+    "logo_url": ""
   },
   "unity": {
     "name": "Unity",
@@ -667,14 +877,21 @@
     "domain": "amdocs.com",
     "brand_color": "#FF4D00",
     "category": "Enterprise/IT",
-    "logo_url": "https://www.google.com/s2/favicons?domain=amdocs.com&sz=128"
+    "logo_url": ""
   },
   "nice": {
-    "name": "NICE",
+    "name": "NiCE",
     "domain": "nice.com",
     "brand_color": "#00529B",
     "category": "Software",
-    "logo_url": "https://www.google.com/s2/favicons?domain=nice.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1rB3KhChSlkVsPhn_Ppq3NxYxJk21Z8b0&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1rB3KhChSlkVsPhn_Ppq3NxYxJk21Z8b0&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1iNHapvuAbBnXrIfGjV9blBdk3Y8NFSnb&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "NiCE"
+    ]
   },
   "verint": {
     "name": "Verint",
@@ -687,37 +904,58 @@
     "domain": "elbitsystems.com",
     "brand_color": "#003366",
     "category": "Defense/Gov",
-    "logo_url": "https://www.google.com/s2/favicons?domain=elbitsystems.com&sz=128"
-  },
-  "rafael": {
-    "name": "רפאל (Rafael)",
-    "domain": "rafael.co.il",
-    "brand_color": "#0033a0",
-    "category": "Defense/Gov",
-    "logo_url": "https://www.google.com/s2/favicons?domain=rafael.co.il&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1UA8zotpeaAqwRHISm5xumh_mRYLJpR5U&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1UA8zotpeaAqwRHISm5xumh_mRYLJpR5U&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1Z3im9Pna-MK9N_ZMsvV2nDgpQ4Z8Iexy&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
     "aliases": [
-      "רפאל",
-      "rafael"
+      "Elbit Systems",
+      "Elbit",
+      "אלביט",
+      "אלביט מערכות"
     ]
   },
-  "iai": {
-    "name": "התעשייה האווירית (IAI)",
-    "domain": "iai.co.il",
-    "brand_color": "#0038b8",
+  "rafael": {
+    "name": "Rafael",
+    "domain": "rafael.co.il",
+    "brand_color": "#003366",
     "category": "Defense/Gov",
-    "logo_url": "https://www.google.com/s2/favicons?domain=iai.co.il&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1nxv7z2c9eJKShi1aHPGbSMiFYjxCUi5H&sz=w640",
+    "aliases": [
+      "רפאל",
+      "rafael",
+      "Rafael",
+      "Rafael Advanced Defense Systems"
+    ],
+    "square_url": "https://drive.google.com/thumbnail?id=1nxv7z2c9eJKShi1aHPGbSMiFYjxCUi5H&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1u4UtC56lZQMbDOpSEAnwNcr3UQGmGVmr&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
+  },
+  "iai": {
+    "name": "IAI - ELTA (התעשייה האווירית - אלתא)",
+    "domain": "iai.co.il",
+    "brand_color": "#003366",
+    "category": "Defense/Gov",
+    "logo_url": "https://drive.google.com/thumbnail?id=12jG7szT9Bv4voaVoalX8BVGHKP8RzX-I&sz=w640",
     "aliases": [
       "תעשייה אווירית",
       "התעשייה האווירית",
-      "iai"
-    ]
+      "iai",
+      "IAI - ELTA (התעשייה האווירית - אלתא)"
+    ],
+    "square_url": "https://drive.google.com/thumbnail?id=12jG7szT9Bv4voaVoalX8BVGHKP8RzX-I&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1YZe7Jj6tnjh6NbefVD7i3B5KWL5yGhr8&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "bank-leumi": {
     "name": "בנק לאומי",
     "domain": "leumi.co.il",
     "brand_color": "#0066cc",
     "category": "Finance",
-    "logo_url": "https://www.google.com/s2/favicons?domain=leumi.co.il&sz=128",
+    "logo_url": "",
     "aliases": [
       "לאומי",
       "בנק לאומי",
@@ -729,7 +967,7 @@
     "domain": "bankhapoalim.co.il",
     "brand_color": "#dc2626",
     "category": "Finance",
-    "logo_url": "https://www.google.com/s2/favicons?domain=bankhapoalim.co.il&sz=128",
+    "logo_url": "",
     "aliases": [
       "הפועלים",
       "בנק הפועלים",
@@ -737,15 +975,21 @@
     ]
   },
   "discount-bank": {
-    "name": "בנק דיסקונט",
+    "name": "Discount Bank (בנק דיסקונט)",
     "domain": "discountbank.co.il",
     "brand_color": "#16a34a",
     "category": "Finance",
     "aliases": [
       "דיסקונט",
       "בנק דיסקונט",
-      "discount"
-    ]
+      "discount",
+      "Discount Bank (בנק דיסקונט)"
+    ],
+    "logo_url": "https://drive.google.com/thumbnail?id=1gSxqh28a--fk9IdQkbF1Sfi4Iu31dBzq&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1gSxqh28a--fk9IdQkbF1Sfi4Iu31dBzq&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1XaYI08XZHgNJYbHPMTl_eMuUlaNc8vtr&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "mizrahi-tefahot": {
     "name": "בנק מזרחי טפחות",
@@ -782,18 +1026,32 @@
     "category": "Fintech"
   },
   "gotfriends": {
-    "name": "GotFriends (Placement Agency)",
+    "name": "Gotfriends",
     "domain": "gotfriends.co.il",
-    "brand_color": "#0d9488",
-    "category": "Anonymous",
-    "logo_url": "mascot"
+    "brand_color": "#64748B",
+    "category": "Placement/Confidential",
+    "logo_url": "mascot",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "Gotfriends"
+    ]
   },
   "sqlink": {
-    "name": "SQLink (Placement Agency)",
+    "name": "SQLink",
     "domain": "sqlink.com",
-    "brand_color": "#0d9488",
-    "category": "Anonymous",
-    "logo_url": "mascot"
+    "brand_color": "#64748B",
+    "category": "Placement/Confidential",
+    "logo_url": "mascot",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "SQLink"
+    ]
   },
   "allstars-it": {
     "name": "AllSTARS IT",
@@ -806,7 +1064,14 @@
     "domain": "voicespin.com",
     "brand_color": "#2563EB",
     "category": "Software",
-    "logo_url": "https://www.google.com/s2/favicons?domain=voicespin.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1ZZbfDuVYDkLNiYWzsuDzMxKGtfjh-gKD&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1ZZbfDuVYDkLNiYWzsuDzMxKGtfjh-gKD&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1ZsSTtCvZXaJ98xDTjDEaP-UtugJnGnNM&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "voicespin"
+    ]
   },
   "klarna": {
     "name": "Klarna",
@@ -819,28 +1084,28 @@
     "domain": "cisco.com",
     "brand_color": "#049FD9",
     "category": "Cyber",
-    "logo_url": "https://www.google.com/s2/favicons?domain=cisco.com&sz=128"
+    "logo_url": ""
   },
   "ibm": {
     "name": "IBM Israel",
     "domain": "ibm.com",
     "brand_color": "#054ADA",
     "category": "Enterprise/IT",
-    "logo_url": "https://www.google.com/s2/favicons?domain=ibm.com&sz=128"
+    "logo_url": ""
   },
   "oracle": {
     "name": "Oracle Israel",
     "domain": "oracle.com",
     "brand_color": "#F80000",
     "category": "Enterprise/IT",
-    "logo_url": "https://www.google.com/s2/favicons?domain=oracle.com&sz=128"
+    "logo_url": ""
   },
   "dell": {
     "name": "Dell Technologies Israel",
     "domain": "dell.com",
     "brand_color": "#007DB8",
     "category": "Enterprise/IT",
-    "logo_url": "https://www.google.com/s2/favicons?domain=dell.com&sz=128"
+    "logo_url": ""
   },
   "hpe": {
     "name": "HPE",
@@ -853,28 +1118,49 @@
     "domain": "kla.com",
     "brand_color": "#0072CE",
     "category": "Semiconductors",
-    "logo_url": "https://www.google.com/s2/favicons?domain=kla.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=10d_vub2ht5LM3_aS7qpaWLN49s3y-gSy&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=10d_vub2ht5LM3_aS7qpaWLN49s3y-gSy&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1uRFTBsApsUv-5FdrEbfMP8DtCIpEuc0A&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "KLA"
+    ]
   },
   "applied-materials": {
-    "name": "Applied Materials Israel",
+    "name": "Applied Materials",
     "domain": "appliedmaterials.com",
     "brand_color": "#0071CE",
     "category": "Semiconductors",
-    "logo_url": "https://www.google.com/s2/favicons?domain=appliedmaterials.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=12X7UBvnILMv_FlBqQzl7yQodiwdOn874&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=12X7UBvnILMv_FlBqQzl7yQodiwdOn874&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1RechFRmjF5hvc7Ww3HdALQUEt3XN3E4Z&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Applied Materials"
+    ]
   },
   "cadence": {
     "name": "Cadence Israel",
     "domain": "cadence.com",
     "brand_color": "#E31837",
     "category": "Semiconductors",
-    "logo_url": "https://www.google.com/s2/favicons?domain=cadence.com&sz=128"
+    "logo_url": ""
   },
   "synopsys": {
     "name": "Synopsys",
     "domain": "synopsys.com",
     "brand_color": "#5A2A82",
     "category": "Semiconductors",
-    "logo_url": "https://www.google.com/s2/favicons?domain=synopsys.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1q2jOCc7BTMnc9KN4-qYEQgE5YdgeVLHT&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1q2jOCc7BTMnc9KN4-qYEQgE5YdgeVLHT&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1mlth8IzDShvGsPhFZHZx1Ijj6F9tXGq4&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Synopsys"
+    ]
   },
   "amd": {
     "name": "AMD Israel",
@@ -888,7 +1174,14 @@
     "domain": "arm.com",
     "brand_color": "#0091BD",
     "category": "Semiconductors",
-    "logo_url": "https://www.google.com/s2/favicons?domain=arm.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1i1PeR1uErVyjyLYz5aI_0wklt6bEhUjz&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1i1PeR1uErVyjyLYz5aI_0wklt6bEhUjz&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1tXRwldySpBwaT2GDyoqDY7To1vRwE6DR&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Arm"
+    ]
   },
   "hp": {
     "name": "HP",
@@ -901,7 +1194,7 @@
     "domain": "walkme.com",
     "brand_color": "#0066FF",
     "category": "Software",
-    "logo_url": "https://www.google.com/s2/favicons?domain=walkme.com&sz=128"
+    "logo_url": ""
   },
   "natural-intelligence": {
     "name": "Natural Intelligence",
@@ -914,14 +1207,14 @@
     "domain": "moonactive.com",
     "brand_color": "#F59E0B",
     "category": "Gaming/Media",
-    "logo_url": "https://www.google.com/s2/favicons?domain=moonactive.com&sz=128"
+    "logo_url": ""
   },
   "plarium": {
     "name": "Plarium",
     "domain": "plarium.com",
     "brand_color": "#111827",
     "category": "Gaming/Media",
-    "logo_url": "https://www.google.com/s2/favicons?domain=plarium.com&sz=128"
+    "logo_url": ""
   },
   "overwolf": {
     "name": "Overwolf",
@@ -952,21 +1245,21 @@
     "domain": "env0.com",
     "brand_color": "#6366F1",
     "category": "Cloud/DevOps",
-    "logo_url": "https://www.google.com/s2/favicons?domain=env0.com&sz=128"
+    "logo_url": ""
   },
   "coralogix": {
     "name": "Coralogix",
     "domain": "coralogix.com",
     "brand_color": "#10B981",
     "category": "Cloud/DevOps",
-    "logo_url": "https://www.google.com/s2/favicons?domain=coralogix.com&sz=128"
+    "logo_url": ""
   },
   "logz-io": {
     "name": "Logz.io",
     "domain": "logz.io",
     "brand_color": "#1E88E5",
     "category": "Cloud/DevOps",
-    "logo_url": "https://www.google.com/s2/favicons?domain=logz.io&sz=128"
+    "logo_url": ""
   },
   "sisense": {
     "name": "Sisense",
@@ -997,7 +1290,7 @@
     "domain": "innoviz.tech",
     "brand_color": "#0066FF",
     "category": "Semiconductors",
-    "logo_url": "https://www.google.com/s2/favicons?domain=innoviz.tech&sz=128"
+    "logo_url": ""
   },
   "solar-edge": {
     "name": "SolarEdge",
@@ -1010,14 +1303,28 @@
     "domain": "solaredge.com",
     "brand_color": "#E31837",
     "category": "Semiconductors",
-    "logo_url": "https://www.google.com/s2/favicons?domain=solaredge.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1wzxYDl6_voL3mDZbdQjzhKD88N4cSRoZ&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1wzxYDl6_voL3mDZbdQjzhKD88N4cSRoZ&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1dxkiHExJD0Q3DVJDBDqfe9MrItZqg8Ji&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "SolarEdge"
+    ]
   },
   "stratasys": {
     "name": "Stratasys",
     "domain": "stratasys.com",
     "brand_color": "#009FDF",
     "category": "Enterprise/IT",
-    "logo_url": "https://www.google.com/s2/favicons?domain=stratasys.com&sz=128"
+    "logo_url": "https://drive.google.com/thumbnail?id=1oQ_5jNzN5RdDirgqmRVq5WSPNZY-g4No&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1oQ_5jNzN5RdDirgqmRVq5WSPNZY-g4No&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=17R7Qiwy0k7yaSIvXB79P-1WPWinT61m3&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Stratasys"
+    ]
   },
   "cornami": {
     "name": "Cornami",
@@ -1070,120 +1377,208 @@
   "8fig": {
     "name": "8fig",
     "domain": "8fig.co",
-    "logo_url": "https://www.google.com/s2/favicons?domain=8fig.co&sz=128",
+    "logo_url": "",
     "brand_color": "#0052FF",
     "category": "Fintech"
   },
   "accessfintech": {
     "name": "AccessFintech",
     "domain": "accessfintech.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=accessfintech.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1goxDDmTlKvem-MnbhxS9sztfeoImek8z&sz=w640",
     "brand_color": "#0F172A",
-    "category": "Fintech"
+    "category": "Fintech",
+    "square_url": "https://drive.google.com/thumbnail?id=1goxDDmTlKvem-MnbhxS9sztfeoImek8z&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1i1PkmPPtVZucoy9vCNrIk8Fb4QGtoUFk&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "AccessFintech"
+    ]
   },
   "accomplish": {
     "name": "Accomplish",
     "domain": "accomplish.co",
-    "logo_url": "https://www.google.com/s2/favicons?domain=accomplish.co&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1Jac-4hhJFjMo26XnszAld-lCeQbb3h19&sz=w640",
     "brand_color": "#2563EB",
-    "category": "Software"
+    "category": "Software",
+    "square_url": "https://drive.google.com/thumbnail?id=1Jac-4hhJFjMo26XnszAld-lCeQbb3h19&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1clYEWJydvkTrfhn2-HFC_DCi9dHuWptW&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Accomplish"
+    ]
   },
   "admetec": {
-    "name": "אדמטק (Admetec)",
+    "name": "Admetec (אדמטק)",
     "domain": "admetec.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=admetec.com&sz=128",
-    "brand_color": "#0ea5e9",
-    "category": "MedTech",
+    "logo_url": "https://drive.google.com/thumbnail?id=1DkjEp0nruOqPNPz880Fc068rRUj6hQFH&sz=w640",
+    "brand_color": "#0EA5E9",
+    "category": "Enterprise/IT",
     "aliases": [
       "אדמטק",
-      "admetec"
-    ]
+      "admetec",
+      "Admetec (אדמטק)"
+    ],
+    "square_url": "https://drive.google.com/thumbnail?id=1DkjEp0nruOqPNPz880Fc068rRUj6hQFH&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=179gpgslH0XMkNVDy3s6eKCprTgZ5bn1_&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "aeronautics": {
     "name": "Aeronautics",
     "domain": "aeronautics-sys.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=aeronautics-sys.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1QSfliX9LVpznrcFtQFhDuEnP5t_r79Eu&sz=w640",
     "brand_color": "#1E3A8A",
-    "category": "Defense/Gov"
+    "category": "Defense/Gov",
+    "square_url": "https://drive.google.com/thumbnail?id=1QSfliX9LVpznrcFtQFhDuEnP5t_r79Eu&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1XkHNSHCGpe0q5REyyjRxGEl6I5mNQ4VL&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Aeronautics"
+    ]
   },
   "alice": {
     "name": "Alice",
     "domain": "alice.io",
-    "logo_url": "https://www.google.com/s2/favicons?domain=alice.io&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1GR4RKyjszgnOxM07uPzt5BrcDz-FT5z4&sz=w640",
     "brand_color": "#6D28D9",
-    "category": "Cyber"
+    "category": "Cyber",
+    "square_url": "https://drive.google.com/thumbnail?id=1GR4RKyjszgnOxM07uPzt5BrcDz-FT5z4&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1eDJZBdGOWtsKUodT2lrN-mO-VT8fnkNI&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Alice"
+    ]
   },
   "allot": {
     "name": "Allot",
     "domain": "allot.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=allot.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1PqG8SAWjZVGMQLeSCxSso2YCt0DHNVQm&sz=w640",
     "brand_color": "#00A3E0",
-    "category": "Cyber"
+    "category": "Cyber",
+    "square_url": "https://drive.google.com/thumbnail?id=1PqG8SAWjZVGMQLeSCxSso2YCt0DHNVQm&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1LYpDBQD1fXnYQnpw6edxNovnI58o1fyA&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Allot"
+    ]
   },
   "altera": {
     "name": "Altera",
     "domain": "altera.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=altera.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1VRhWWz1Y63EnhqGnmQHQOyN_6OjGoURl&sz=w640",
     "brand_color": "#0068B5",
-    "category": "Semiconductors"
+    "category": "Semiconductors",
+    "square_url": "https://drive.google.com/thumbnail?id=1VRhWWz1Y63EnhqGnmQHQOyN_6OjGoURl&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1HYTHonCD5B79b00YEriagkQCwd59IzR_&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Altera"
+    ]
   },
   "amarel": {
-    "name": "אמרל (Amarel)",
+    "name": "Amarel (אמרל בע\"מ)",
     "domain": "amarel.net",
-    "logo_url": "https://www.google.com/s2/favicons?domain=amarel.net&sz=128",
-    "brand_color": "#1d4ed8",
+    "logo_url": "https://drive.google.com/thumbnail?id=1SsBwouQOjUJp1UoMoIioL_GZRGrYa179&sz=w640",
+    "brand_color": "#1E40AF",
     "category": "Defense/Gov",
     "aliases": [
       "אמרל",
-      "amarel"
-    ]
+      "amarel",
+      "Amarel (אמרל בע\"מ)",
+      "אמרל בע\"מ"
+    ],
+    "square_url": "https://drive.google.com/thumbnail?id=1SsBwouQOjUJp1UoMoIioL_GZRGrYa179&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1t--Ebfd-gaghRuR14yFBKLJ1SGsunisb&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "amimon": {
     "name": "Amimon",
     "domain": "amimon.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=amimon.com&sz=128",
+    "logo_url": "",
     "brand_color": "#0284C7",
     "category": "Semiconductors"
   },
   "annapurna-labs-aws": {
     "name": "Annapurna Labs (AWS)",
     "domain": "aws.amazon.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=aws.amazon.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1UWIddFkleC1hM_vUKos1EgGdDaNRWf0K&sz=w640",
     "brand_color": "#FF9900",
-    "category": "Semiconductors"
+    "category": "Semiconductors",
+    "square_url": "https://drive.google.com/thumbnail?id=1UWIddFkleC1hM_vUKos1EgGdDaNRWf0K&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1UKY7Stfv5gHOqMQr3XeYFWt6za_m23sP&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Annapurna Labs (AWS)"
+    ]
   },
   "astera-labs": {
     "name": "Astera Labs",
     "domain": "asteralabs.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=asteralabs.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1oWV_xbSRhZnZw9pNpLHiu95kKC0FgXc4&sz=w640",
     "brand_color": "#0F172A",
-    "category": "Semiconductors"
+    "category": "Semiconductors",
+    "square_url": "https://drive.google.com/thumbnail?id=1oWV_xbSRhZnZw9pNpLHiu95kKC0FgXc4&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1ef7BmXTPobYUWRJ5T9wUR35zdyEiNyl0&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Astera Labs"
+    ]
   },
   "canonical": {
     "name": "Canonical",
     "domain": "canonical.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=canonical.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1a5K3SS2xxsaUY0rDE_nqobVkH1S8Lab9&sz=w640",
     "brand_color": "#E95420",
-    "category": "Cloud/DevOps"
+    "category": "Cloud/DevOps",
+    "square_url": "https://drive.google.com/thumbnail?id=1a5K3SS2xxsaUY0rDE_nqobVkH1S8Lab9&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1j-HVWWH7jIWrIvkY-vuRG8EhhOtYSCs6&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Canonical"
+    ]
   },
   "citybook-services": {
     "name": "Citybook Services LTD",
     "domain": "citybookservices.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=citybookservices.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1bgvVBmSULG0ohH2wbuU8eymzylE73_0W&sz=w640",
     "brand_color": "#1E3A8A",
-    "category": "Enterprise/IT"
+    "category": "Enterprise/IT",
+    "square_url": "https://drive.google.com/thumbnail?id=1bgvVBmSULG0ohH2wbuU8eymzylE73_0W&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1SfRMfU4I5eh8HO1yVVjWoLaX33b4erni&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Citybook Services LTD"
+    ]
   },
   "cyabra": {
     "name": "Cyabra",
     "domain": "cyabra.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=cyabra.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1TfH4PBUgSJ6KqKNtF3N4gGoLhgxpX9Qm&sz=w640",
     "brand_color": "#7C3AED",
-    "category": "AI/Data"
+    "category": "AI/Data",
+    "square_url": "https://drive.google.com/thumbnail?id=1TfH4PBUgSJ6KqKNtF3N4gGoLhgxpX9Qm&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=18EXJx6yoH7DmLhRdabwA799XlLcHX8wO&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Cyabra"
+    ]
   },
   "elad-systems": {
     "name": "אלעד מערכות (Elad)",
     "domain": "eladsoft.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=elad.co.il&sz=128",
+    "logo_url": "",
     "brand_color": "#2563eb",
     "category": "Enterprise/IT",
     "aliases": [
@@ -1192,198 +1587,378 @@
     ]
   },
   "experis-israel": {
-    "name": "Experis Israel",
+    "name": "Experis Cyber",
     "domain": "experis.co.il",
-    "logo_url": "https://www.google.com/s2/favicons?domain=experis.co.il&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=13nV8uPJz11r6NHs-29ZxaUmcrmvOMF1c&sz=w640",
     "brand_color": "#005587",
-    "category": "Enterprise/IT"
+    "category": "Enterprise/IT",
+    "square_url": "https://drive.google.com/thumbnail?id=13nV8uPJz11r6NHs-29ZxaUmcrmvOMF1c&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1G3WKDd8vGTC1A2KOFOkOPCABq-Vamkrp&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Experis Cyber"
+    ]
   },
   "ey": {
     "name": "EY",
     "domain": "ey.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=ey.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1au5HTlATnVwAW6eoLp-Q82ukUVMSmgyz&sz=w640",
     "brand_color": "#FFE600",
-    "category": "Enterprise/IT"
+    "category": "Enterprise/IT",
+    "square_url": "https://drive.google.com/thumbnail?id=1au5HTlATnVwAW6eoLp-Q82ukUVMSmgyz&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1kU4-iD8NIdTwMTVsvt2AiKNkHVaKK6u9&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "EY"
+    ]
   },
   "fansapi": {
     "name": "FansAPI",
     "domain": "fansapi.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=fansapi.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1Ol33OnpyoxUZ7CWOr_-DoTlqfE9HCqO7&sz=w640",
     "brand_color": "#2563EB",
-    "category": "Software"
+    "category": "Software",
+    "square_url": "https://drive.google.com/thumbnail?id=1Ol33OnpyoxUZ7CWOr_-DoTlqfE9HCqO7&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=19O9UPfuFfvNd0bJjVWg8EUmM8L1Coo_E&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "FansAPI"
+    ]
   },
   "g-stat": {
     "name": "G STAT",
     "domain": "g-stat.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=g-stat.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1D3xFQCQCtRIqcQ-fEL-H2vwyvfTHFVdw&sz=w640",
     "brand_color": "#0284C7",
-    "category": "AI/Data"
+    "category": "AI/Data",
+    "square_url": "https://drive.google.com/thumbnail?id=1D3xFQCQCtRIqcQ-fEL-H2vwyvfTHFVdw&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1c8Xy-MuYLvFZwbgtP6Dg1tM6S1YrP29r&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "G STAT"
+    ]
   },
   "glassesusa": {
-    "name": "GlassesUSA",
+    "name": "GlassesUSA.com",
     "domain": "glassesusa.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=glassesusa.com&sz=128",
-    "brand_color": "#0072CE",
-    "category": "Software"
+    "logo_url": "https://drive.google.com/thumbnail?id=1-sg8aD2LBW4h-_DYtMP2qBop6kQOmstd&sz=w640",
+    "brand_color": "#0284C7",
+    "category": "Software",
+    "square_url": "https://drive.google.com/thumbnail?id=1-sg8aD2LBW4h-_DYtMP2qBop6kQOmstd&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1y2o7NsM0GH9Wy8XaIHvz-cn_XXVo0isg&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "GlassesUSA.com"
+    ]
   },
   "glow": {
     "name": "Glow",
     "domain": "glow.io",
-    "logo_url": "https://www.google.com/s2/favicons?domain=glow.io&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1VVI2bgfEOE28fIQWQUJpatP-nBrxfm4E&sz=w640",
     "brand_color": "#4F46E5",
-    "category": "Cyber"
+    "category": "Cyber",
+    "square_url": "https://drive.google.com/thumbnail?id=1VVI2bgfEOE28fIQWQUJpatP-nBrxfm4E&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1rt89EgueUzd_1XXGtXFQMhhw5-RPRKco&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Glow"
+    ]
   },
   "helfy": {
     "name": "Helfy",
     "domain": "helfy.co",
-    "logo_url": "https://www.google.com/s2/favicons?domain=helfy.co&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1iQXnHd522PCnG_MwipVVvpdLRgSbEB-4&sz=w640",
     "brand_color": "#10B981",
-    "category": "Software"
+    "category": "Software",
+    "square_url": "https://drive.google.com/thumbnail?id=1iQXnHd522PCnG_MwipVVvpdLRgSbEB-4&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1zReSYSshHxMC6-QifY5s-9-jf0Ez0Bo2&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Helfy"
+    ]
   },
   "ibi-capital": {
     "name": "IBI Capital (IBI בית השקעות)",
     "domain": "ibi.co.il",
-    "logo_url": "https://www.google.com/s2/favicons?domain=ibi.co.il&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1V3y4Yhsvz_vDIH1o4T5o3OLbUaNvlzm2&sz=w640",
     "brand_color": "#003366",
-    "category": "Fintech"
+    "category": "Fintech",
+    "square_url": "https://drive.google.com/thumbnail?id=1V3y4Yhsvz_vDIH1o4T5o3OLbUaNvlzm2&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1PwzrW7bwqcbp-G2UqRH8QiAxsAZ2u8Rh&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "IBI Capital (IBI בית השקעות)"
+    ]
   },
   "infinidat": {
     "name": "INFINIDAT",
     "domain": "infinidat.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=infinidat.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1A-wS_B6PtUV_-HNIZ2ilre1QuL1DWkUY&sz=w640",
     "brand_color": "#00A3E0",
-    "category": "Enterprise/IT"
+    "category": "Enterprise/IT",
+    "square_url": "https://drive.google.com/thumbnail?id=1A-wS_B6PtUV_-HNIZ2ilre1QuL1DWkUY&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1LnDWAbOCeC3zLdSlgeefdSSAOcIScaLU&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "INFINIDAT"
+    ]
   },
   "insightec": {
     "name": "Insightec",
     "domain": "insightec.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=insightec.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1i3Y46ovqcwsh1aX5UlNnSv7s64NYU0KC&sz=w640",
     "brand_color": "#005EB8",
-    "category": "Enterprise/IT"
+    "category": "Enterprise/IT",
+    "square_url": "https://drive.google.com/thumbnail?id=1i3Y46ovqcwsh1aX5UlNnSv7s64NYU0KC&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1KFi5ynELMl6_dKa2KBKyaeaX4qK1Xw_e&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Insightec"
+    ]
   },
   "irregular": {
     "name": "Irregular",
     "domain": "irregular.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=irregular.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1s-KPCs3piOsVjh7Yr_aveLDb9QvTCWmZ&sz=w640",
     "brand_color": "#111827",
-    "category": "Cyber"
+    "category": "Cyber",
+    "square_url": "https://drive.google.com/thumbnail?id=1s-KPCs3piOsVjh7Yr_aveLDb9QvTCWmZ&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=10PR42-ggkYZ5mD_xQRC-ZtjD4jLkmg4k&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Irregular"
+    ]
   },
   "logica-it": {
     "name": "Logica IT",
     "domain": "logica-it.co.il",
-    "logo_url": "https://www.google.com/s2/favicons?domain=logica-it.co.il&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=10DPzOE9rz3F9zIrhUdK-kjFVnWwtf5hq&sz=w640",
     "brand_color": "#0F172A",
-    "category": "Enterprise/IT"
+    "category": "Enterprise/IT",
+    "square_url": "https://drive.google.com/thumbnail?id=10DPzOE9rz3F9zIrhUdK-kjFVnWwtf5hq&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1_dHyEgFEJ_XN9H9cfPHielM5nUbpTTxz&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Logica IT"
+    ]
   },
   "mazebolt": {
     "name": "MazeBolt",
     "domain": "mazebolt.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=mazebolt.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1NAkzW2VQJ_o0H6hGNXzjH6hXGJ1jXs-i&sz=w640",
     "brand_color": "#0EA5E9",
-    "category": "Cyber"
+    "category": "Cyber",
+    "square_url": "https://drive.google.com/thumbnail?id=1NAkzW2VQJ_o0H6hGNXzjH6hXGJ1jXs-i&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=19eJ1Jt05XYmXL72rmbqUdEcy1hy_K-xY&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "MazeBolt"
+    ]
   },
   "medtronic": {
     "name": "Medtronic",
     "domain": "medtronic.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=medtronic.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1JDAz8x-7M3adAqj8WhCc8QKCdIigz0-a&sz=w640",
     "brand_color": "#004B87",
-    "category": "Enterprise/IT"
+    "category": "Enterprise/IT",
+    "square_url": "https://drive.google.com/thumbnail?id=1JDAz8x-7M3adAqj8WhCc8QKCdIigz0-a&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=17F3ouTJaIyGm39n8DOmLKaYhxKzDa2gS&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Medtronic"
+    ]
   },
   "mentee-robotics": {
     "name": "Mentee Robotics",
     "domain": "menteebot.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=menteebot.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1jXCVEhzM068dVgLkZrfT55YXDwbQOPqe&sz=w640",
     "brand_color": "#111827",
-    "category": "AI/Data"
+    "category": "AI/Data",
+    "square_url": "https://drive.google.com/thumbnail?id=1jXCVEhzM068dVgLkZrfT55YXDwbQOPqe&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1V8qeQko3H11jAnDmnBbnH_cSITZjU4xb&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Mentee Robotics"
+    ]
   },
   "mize": {
     "name": "Mize",
     "domain": "mize.tech",
-    "logo_url": "https://www.google.com/s2/favicons?domain=mize.tech&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=13LgHY0znYUFOqA9yujzltaxtLyi7fGE9&sz=w640",
     "brand_color": "#2563EB",
-    "category": "AI/Data"
+    "category": "AI/Data",
+    "square_url": "https://drive.google.com/thumbnail?id=13LgHY0znYUFOqA9yujzltaxtLyi7fGE9&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=11rUjXKvuSBo8Ar_Oar1RVrXfgZUxce6x&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Mize"
+    ]
   },
   "moovingon": {
     "name": "MoovingON",
     "domain": "moovingon.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=moovingon.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1kDxOB3aRkzG9AqmM5pFqWi1uSWqHIlOC&sz=w640",
     "brand_color": "#0EA5E9",
-    "category": "Cloud/DevOps"
+    "category": "Cloud/DevOps",
+    "square_url": "https://drive.google.com/thumbnail?id=1kDxOB3aRkzG9AqmM5pFqWi1uSWqHIlOC&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1kIybc0BcUfUswOyqdOyaIjDw_4jk-me5&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "MoovingON"
+    ]
   },
   "motorola-solutions": {
     "name": "Motorola Solutions",
     "domain": "motorolasolutions.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=motorolasolutions.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1g6kkNz6TK4kJtyZ7H1ibgQBLADtXLxO8&sz=w640",
     "brand_color": "#000000",
-    "category": "Enterprise/IT"
+    "category": "Enterprise/IT",
+    "square_url": "https://drive.google.com/thumbnail?id=1g6kkNz6TK4kJtyZ7H1ibgQBLADtXLxO8&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1xEJhkDRcdpggg_s9u96qvrNFb0B2oR-S&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Motorola Solutions"
+    ]
   },
   "nextvision": {
     "name": "NextVision",
     "domain": "nextvision-sys.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=nextvision-sys.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1a-yQsnC1bX20q_CikcGfYrIvK_IU4nB4&sz=w640",
     "brand_color": "#1E3A8A",
-    "category": "Defense/Gov"
+    "category": "Defense/Gov",
+    "square_url": "https://drive.google.com/thumbnail?id=1a-yQsnC1bX20q_CikcGfYrIvK_IU4nB4&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1Uj6KatFIBbH9LzQZhzWW8g3jsIwAGjDv&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "NextVision"
+    ]
   },
   "ngsoft": {
     "name": "NGSoft",
     "domain": "ngsoft.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=ngsoft.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1_S7Cu6zHkse45ybEydt0hWwPJ4dS5ab3&sz=w640",
     "brand_color": "#2563EB",
-    "category": "Software"
+    "category": "Software",
+    "square_url": "https://drive.google.com/thumbnail?id=1_S7Cu6zHkse45ybEydt0hWwPJ4dS5ab3&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1Ihs-rrzCuklXyShwh_iHTFHJrmb6Zq6u&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "NGSoft"
+    ]
   },
   "notraffic": {
     "name": "NoTraffic",
     "domain": "notraffic.tech",
-    "logo_url": "https://www.google.com/s2/favicons?domain=notraffic.tech&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=13oP3hC8LSNs1OsHZZV6-raQFd9loyoLx&sz=w640",
     "brand_color": "#10B981",
-    "category": "AI/Data"
+    "category": "AI/Data",
+    "square_url": "https://drive.google.com/thumbnail?id=13oP3hC8LSNs1OsHZZV6-raQFd9loyoLx&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1h1WVaak-x0ZFCXP1nJLcB6i3skk6LKIN&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "NoTraffic"
+    ]
   },
   "novidea": {
     "name": "Novidea",
     "domain": "novidea.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=novidea.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1vs55JvHSZJj8VMg5i_AQFTJalqiNAPiI&sz=w640",
     "brand_color": "#0284C7",
-    "category": "Fintech"
+    "category": "Fintech",
+    "square_url": "https://drive.google.com/thumbnail?id=1vs55JvHSZJj8VMg5i_AQFTJalqiNAPiI&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1UpiaoZbvVgruKR31ysm8NcwpdKhlyQuy&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Novidea"
+    ]
   },
   "nso-group": {
     "name": "NSO Group",
     "domain": "nsogroup.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=nsogroup.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1Deq0gewgu3KGxtvZmuxfLLPu-5jMGC_s&sz=w640",
     "brand_color": "#0F172A",
-    "category": "Cyber"
+    "category": "Cyber",
+    "square_url": "https://drive.google.com/thumbnail?id=1Deq0gewgu3KGxtvZmuxfLLPu-5jMGC_s&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=14H3nBH4nwT90iMb5GuxQeMCCd-58XOLE&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "NSO Group"
+    ]
   },
   "one-systems": {
-    "name": "ONE Technologies (וואן)",
+    "name": "ONE Technologies",
     "domain": "one1.co.il",
-    "logo_url": "https://www.google.com/s2/favicons?domain=one1.co.il&sz=128",
-    "brand_color": "#e11d48",
+    "logo_url": "https://drive.google.com/thumbnail?id=16LSoDLE-kBJryTw16RRkzDjkWsCqAVmV&sz=w640",
+    "brand_color": "#003399",
     "category": "Enterprise/IT",
     "aliases": [
       "וואן",
       "one systems",
-      "one1"
-    ]
+      "one1",
+      "ONE Technologies"
+    ],
+    "square_url": "https://drive.google.com/thumbnail?id=16LSoDLE-kBJryTw16RRkzDjkWsCqAVmV&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1ySkjkXC01jndzZlKR5fGhECE71lUOzor&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "pango": {
     "name": "Pango",
     "domain": "pango.co.il",
-    "logo_url": "https://www.google.com/s2/favicons?domain=pango.co.il&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1imuU-GaQcIcRK2vOjGbcG_RYq7QedMe0&sz=w640",
     "brand_color": "#0055A5",
-    "category": "Software"
+    "category": "Software",
+    "square_url": "https://drive.google.com/thumbnail?id=1imuU-GaQcIcRK2vOjGbcG_RYq7QedMe0&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1WN6kzmV1vczdN5PQiyLR5FiB84dMz76v&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Pango"
+    ]
   },
   "qualitest": {
     "name": "QualityAI (Qualitest)",
     "domain": "qualitestgroup.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=qualitestgroup.com&sz=128",
+    "logo_url": "",
     "brand_color": "#0052CC",
     "category": "Software"
   },
   "riverside-fm": {
     "name": "Riverside.fm",
     "domain": "riverside.fm",
-    "logo_url": "https://www.google.com/s2/favicons?domain=riverside.fm&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1NFperhlnd6y48kdYbc_idhq8Hs_HTC00&sz=w640",
     "brand_color": "#7C3AED",
-    "category": "Gaming/Media"
+    "category": "Gaming/Media",
+    "square_url": "https://drive.google.com/thumbnail?id=1NFperhlnd6y48kdYbc_idhq8Hs_HTC00&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1i6_RpTNG7ralIWBiBZtil2IEooLG42i7&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Riverside.fm"
+    ]
   },
   "tcmcareer-tigbur": {
     "name": "TCMCAREER / תיגבור (Placement Agency)",
@@ -1395,16 +1970,30 @@
   "tether": {
     "name": "Tether",
     "domain": "tether.to",
-    "logo_url": "https://www.google.com/s2/favicons?domain=tether.to&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1tQjlnLtaeEx7NotPSkCWU5wsDjT_7vcw&sz=w640",
     "brand_color": "#26A17B",
-    "category": "Fintech"
+    "category": "Fintech",
+    "square_url": "https://drive.google.com/thumbnail?id=1tQjlnLtaeEx7NotPSkCWU5wsDjT_7vcw&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1meBpNR8MMFa6z3pCBj3xg8m2oIOFnUqt&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Tether"
+    ]
   },
   "tomax": {
     "name": "Tomax Think Academy",
     "domain": "tomax.io",
-    "logo_url": "https://www.google.com/s2/favicons?domain=tomax.io&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1jtm1I0wR4oO1KxB2pCag04S9w4SUHS9h&sz=w640",
     "brand_color": "#2563EB",
-    "category": "Software"
+    "category": "Software",
+    "square_url": "https://drive.google.com/thumbnail?id=1jtm1I0wR4oO1KxB2pCag04S9w4SUHS9h&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1R6mZj5EgtbfOYN5oq13-iDElsslBmbTe&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Tomax Think Academy"
+    ]
   },
   "totali": {
     "name": "ToTali (Placement Agency)",
@@ -1416,91 +2005,155 @@
   "trustnet": {
     "name": "TrustNet",
     "domain": "trustnet.co.il",
-    "logo_url": "https://www.google.com/s2/favicons?domain=trustnet.co.il&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=13MAaK44kaCGqekpiXGeXiFUTG9Qp7P6t&sz=w640",
     "brand_color": "#0284C7",
-    "category": "Cyber"
+    "category": "Cyber",
+    "square_url": "https://drive.google.com/thumbnail?id=13MAaK44kaCGqekpiXGeXiFUTG9Qp7P6t&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1Yo7UYyQYvjY4nj3U4aEFj0b0PRsGNo8D&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "TrustNet"
+    ]
   },
   "unilink": {
-    "name": "Unilink - יונילינק (Placement Agency)",
+    "name": "יונילינק (Unilink)",
     "domain": "unilink.co.il",
     "logo_url": "mascot",
-    "brand_color": "#0d9488",
-    "category": "Anonymous"
+    "brand_color": "#64748B",
+    "category": "Placement/Confidential",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "יונילינק (Unilink)"
+    ]
   },
   "unitronics": {
-    "name": "Unitronics (יוניטרוניקס)",
+    "name": "Unitronics (יוניטרוניקס 89 בע\"מ)",
     "domain": "unitronicsplc.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=unitronicsplc.com&sz=128",
-    "brand_color": "#00529b",
-    "category": "Industrial/IoT",
+    "logo_url": "https://drive.google.com/thumbnail?id=16FCHOECBbw89v5BktwpdAHpB1Au0RIxf&sz=w640",
+    "brand_color": "#005596",
+    "category": "Enterprise/IT",
     "aliases": [
       "יוניטרוניקס",
-      "unitronics"
-    ]
+      "unitronics",
+      "Unitronics (יוניטרוניקס 89 בע\"מ)"
+    ],
+    "square_url": "https://drive.google.com/thumbnail?id=16FCHOECBbw89v5BktwpdAHpB1Au0RIxf&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1F7XHJk6urRvF0F5tUKvjZlUg_-iyA1oH&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "ursa-group": {
     "name": "URSA GROUP",
     "domain": "ursa-group.co.il",
     "logo_url": "mascot",
-    "brand_color": "#0d9488",
-    "category": "Anonymous"
+    "brand_color": "#64748B",
+    "category": "Placement/Confidential",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "URSA GROUP"
+    ]
   },
   "white-hat": {
     "name": "White-Hat",
     "domain": "white-hat.co.il",
-    "logo_url": "https://www.google.com/s2/favicons?domain=white-hat.co.il&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1XuE2N0vWaJOBvBiF-yveV9Ref7LhijZx&sz=w640",
     "brand_color": "#111827",
-    "category": "Cyber"
+    "category": "Cyber",
+    "square_url": "https://drive.google.com/thumbnail?id=1XuE2N0vWaJOBvBiF-yveV9Ref7LhijZx&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=14ZWrYOCD4edvI1_chEUTvlI7Azm1bWM4&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "White-Hat"
+    ]
   },
   "wisor-ai": {
     "name": "Wisor.AI (Team8)",
     "domain": "wisor.ai",
-    "logo_url": "https://www.google.com/s2/favicons?domain=wisor.ai&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1WxKTjx6M6LILO0Hye5vjjAIXH0IqLIjh&sz=w640",
     "brand_color": "#1D4ED8",
-    "category": "AI/Data"
+    "category": "AI/Data",
+    "square_url": "https://drive.google.com/thumbnail?id=1WxKTjx6M6LILO0Hye5vjjAIXH0IqLIjh&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1Xs6itpgL5eUe4LCJ4nMqxckfz8gAV6KY&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Wisor.AI (Team8)"
+    ]
   },
   "zadara": {
     "name": "Zadara",
     "domain": "zadara.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=zadara.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1z4_sHZYfrCATEDbqASgMeRjccJIkIc3_&sz=w640",
     "brand_color": "#00A3E0",
-    "category": "Cloud/DevOps"
+    "category": "Cloud/DevOps",
+    "square_url": "https://drive.google.com/thumbnail?id=1z4_sHZYfrCATEDbqASgMeRjccJIkIc3_&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1IPd8uktCYiMv8OlLf2i0uAvHDxxRqZ5w&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Zadara"
+    ]
   },
   "zedge": {
     "name": "ZEDGE",
     "domain": "zedge.net",
-    "logo_url": "https://www.google.com/s2/favicons?domain=zedge.net&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1g9M2EP4I_f9OwyGXmsPnLth76-j-AkWk&sz=w640",
     "brand_color": "#7C3AED",
-    "category": "Gaming/Media"
+    "category": "Gaming/Media",
+    "square_url": "https://drive.google.com/thumbnail?id=1g9M2EP4I_f9OwyGXmsPnLth76-j-AkWk&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1fdR0hwYxnUxKFmxtQd-Lx8J-Yv5cVU06&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "ZEDGE"
+    ]
   },
   "zim": {
-    "name": "ZIM (צים)",
+    "name": "ZIM",
     "domain": "zim.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=zim.com&sz=128",
-    "brand_color": "#003087",
-    "category": "Maritime/Tech",
+    "logo_url": "https://drive.google.com/thumbnail?id=1q4OAWw0PR7nS1adVDBMtXanY-l08Gi-p&sz=w640",
+    "brand_color": "#003366",
+    "category": "Enterprise/IT",
     "aliases": [
       "צים",
-      "zim"
-    ]
+      "zim",
+      "ZIM"
+    ],
+    "square_url": "https://drive.google.com/thumbnail?id=1q4OAWw0PR7nS1adVDBMtXanY-l08Gi-p&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1CJwQ-cNlBZx001yh1ZPqe0_rnZeSO2Ar&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "national-digital-agency": {
     "name": "מערך הדיגיטל הלאומי (יה\"ב - הגנת הסייבר בממשלה)",
     "domain": "gov.il",
-    "logo_url": "https://www.google.com/s2/favicons?domain=gov.il&sz=128",
+    "logo_url": "",
     "brand_color": "#0038B8",
     "category": "Defense/Gov"
   },
   "yael-group": {
     "name": "קבוצת יעל (Yael Group)",
     "domain": "yaelgroup.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=yaelgroup.com&sz=128",
-    "brand_color": "#1d4ed8",
+    "logo_url": "https://drive.google.com/thumbnail?id=1dbQAfanAA6N2iLw0SPK95Hs0vhxHa6aC&sz=w640",
+    "brand_color": "#0055A5",
     "category": "Enterprise/IT",
     "aliases": [
       "קבוצת יעל",
-      "yael"
-    ]
+      "yael",
+      "קבוצת יעל (Yael Group)"
+    ],
+    "square_url": "https://drive.google.com/thumbnail?id=1dbQAfanAA6N2iLw0SPK95Hs0vhxHa6aC&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1IDGYVWJYDHrl9n1dhbAbqh1ZCrAP2rxT&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "confidential": {
     "name": "חברה חסויה (Confidential)",
@@ -1519,90 +2172,151 @@
   "etoro": {
     "name": "eToro",
     "domain": "etoro.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=etoro.com&sz=128",
+    "logo_url": "",
     "brand_color": "#13C636",
     "category": "Fintech"
   },
   "run-ai": {
     "name": "Run:ai",
     "domain": "run.ai",
-    "logo_url": "https://www.google.com/s2/favicons?domain=run.ai&sz=128",
+    "logo_url": "",
     "brand_color": "#4F46E5",
     "category": "AI/Data"
   },
   "panda-tech": {
-    "name": "PandaTech",
+    "name": "Panda tech",
     "domain": "pandatech.co.il",
-    "logo_url": "https://www.google.com/s2/favicons?domain=pandatech.co.il&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1Ppi72ChoGR9J81IDLhl3tJhRGFhLfq_7&sz=w640",
     "brand_color": "#0F172A",
-    "category": "Defense/Gov"
+    "category": "Defense/Gov",
+    "square_url": "https://drive.google.com/thumbnail?id=1Ppi72ChoGR9J81IDLhl3tJhRGFhLfq_7&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=16wH2VAalKGGXOHWShupcdsEDz5pFzNze&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Panda tech"
+    ]
   },
   "comm-it": {
-    "name": "Comm-IT",
+    "name": "CommIT",
     "domain": "comm-it.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=comm-it.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=14_VWqXP4XYPvfJ8WqR-0ybe3Nr65jcj5&sz=w640",
     "brand_color": "#0052CC",
-    "category": "Enterprise/IT"
+    "category": "Enterprise/IT",
+    "square_url": "https://drive.google.com/thumbnail?id=14_VWqXP4XYPvfJ8WqR-0ybe3Nr65jcj5&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=14kk9ZsiH-fGFeInasZLkdTQdTrmMAOdK&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "CommIT"
+    ]
   },
   "hitechzone": {
     "name": "הייטק זון (HitechZone)",
     "domain": "htzone.co.il",
-    "logo_url": "https://www.google.com/s2/favicons?domain=htzone.co.il&sz=128",
-    "brand_color": "#2563eb",
-    "category": "Consumer/Tech",
+    "logo_url": "https://drive.google.com/thumbnail?id=15azI4o-irmH-81yCKb2weWX8rFU_hPPO&sz=w640",
+    "brand_color": "#00AEEF",
+    "category": "Software",
     "aliases": [
       "הייטק זון",
-      "hitechzone"
-    ]
+      "hitechzone",
+      "הייטק זון (HitechZone)"
+    ],
+    "square_url": "https://drive.google.com/thumbnail?id=15azI4o-irmH-81yCKb2weWX8rFU_hPPO&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1m6QRh2P-QhVVVWjz_nvIZjGpiW-TE5ts&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "extreme-group": {
-    "name": "Extreme Group (Placement Agency)",
+    "name": "Extreme Group",
     "domain": "extreme.co.il",
     "logo_url": "mascot",
     "brand_color": "#64748B",
-    "category": "Anonymous"
+    "category": "Placement/Confidential",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "Extreme Group"
+    ]
   },
   "diskal": {
     "name": "קבוצת דיסקל (Diskal)",
     "domain": "diskal.co.il",
-    "logo_url": "https://www.google.com/s2/favicons?domain=diskal.co.il&sz=128",
+    "logo_url": "",
     "brand_color": "#1E3A8A",
     "category": "Enterprise/IT"
   },
   "signalz": {
     "name": "Signalz",
     "domain": "signalz.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=signalz.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1BYL0nvucY7tFrf-yd0CpIhVcbQodtb6z&sz=w640",
     "brand_color": "#1D4ED8",
-    "category": "Fintech"
+    "category": "Fintech",
+    "square_url": "https://drive.google.com/thumbnail?id=1BYL0nvucY7tFrf-yd0CpIhVcbQodtb6z&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1s7ZKTW31lKe2dH6xeQN78ngw38u3mlHY&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Signalz"
+    ]
   },
   "edwards-lifesciences": {
     "name": "Edwards Lifesciences",
     "domain": "edwards.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=edwards.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1MDSJ9HMdPtvteYcqjSLYeMAIrn0RaEk4&sz=w640",
     "brand_color": "#C8102E",
-    "category": "Enterprise/IT"
+    "category": "Enterprise/IT",
+    "square_url": "https://drive.google.com/thumbnail?id=1MDSJ9HMdPtvteYcqjSLYeMAIrn0RaEk4&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=170PEF_bgHYoIpOrJEgbLNOJGaHzBe-Bm&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Edwards Lifesciences"
+    ]
   },
   "novilis": {
     "name": "Novilis Software Systems",
     "domain": "novilis.co.il",
-    "logo_url": "https://www.google.com/s2/favicons?domain=novilis.co.il&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1XhzhC036n6Ss6S2S3i0cgVlzybXMAMpk&sz=w640",
     "brand_color": "#0284C7",
-    "category": "Software"
+    "category": "Software",
+    "square_url": "https://drive.google.com/thumbnail?id=1XhzhC036n6Ss6S2S3i0cgVlzybXMAMpk&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1nL0AtXPZPPJVR-LcaQcZI1zqEFVyzYA0&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Novilis Software Systems"
+    ]
   },
   "passportcard": {
     "name": "PassportCard",
     "domain": "passportcard.co.il",
-    "logo_url": "https://www.google.com/s2/favicons?domain=passportcard.co.il&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1WTeYIOsyRSUt5fKDBSBJYfbV-LD3QSnt&sz=w640",
     "brand_color": "#E30613",
-    "category": "Fintech"
+    "category": "Fintech",
+    "square_url": "https://drive.google.com/thumbnail?id=1WTeYIOsyRSUt5fKDBSBJYfbV-LD3QSnt&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1XOlyc27U2xqPsNmzlHejTHNiLp2xo74E&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "PassportCard"
+    ]
   },
   "nito-tech": {
-    "name": "ניטו טק בע\"מ (NITO Tech)",
+    "name": "ניטו טק בע\"מ",
     "domain": "nito.co.il",
-    "logo_url": "https://www.google.com/s2/favicons?domain=nito.co.il&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1nY1-b1rHeV7Oxxos_KJJdqwgaQTehiBQ&sz=w640",
     "brand_color": "#0D9488",
-    "category": "Enterprise/IT"
+    "category": "Enterprise/IT",
+    "square_url": "https://drive.google.com/thumbnail?id=1nY1-b1rHeV7Oxxos_KJJdqwgaQTehiBQ&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1cdl59-NC1X2y5K0WjiguaeS1-_fcrXQ-&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "ניטו טק בע\"מ"
+    ]
   },
   "recruitx": {
     "name": "ריקרוטיקס",
@@ -1615,43 +2329,75 @@
     ]
   },
   "hilan": {
-    "name": "חילן (Hilan)",
+    "name": "חילן",
     "domain": "hilan.co.il",
-    "logo_url": "https://www.google.com/s2/favicons?domain=hilan.co.il&sz=128",
-    "brand_color": "#0055a5",
-    "category": "Enterprise/SaaS",
+    "logo_url": "https://drive.google.com/thumbnail?id=100e8VR8ZThb8dKRcPgzWJyo0tFFkBLKY&sz=w640",
+    "brand_color": "#0055A5",
+    "category": "Enterprise/IT",
     "aliases": [
       "חילן",
       "hilan"
-    ]
+    ],
+    "square_url": "https://drive.google.com/thumbnail?id=100e8VR8ZThb8dKRcPgzWJyo0tFFkBLKY&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1SJFFq6RFV6nMxWnerGkmJGUyMx2RPU6F&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "global-e": {
     "name": "Global-e",
     "domain": "global-e.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=global-e.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1TmGB3qTo2JawMbItA3_q62JPKSiatDN6&sz=w640",
     "brand_color": "#00B2A9",
-    "category": "Fintech"
+    "category": "Fintech",
+    "square_url": "https://drive.google.com/thumbnail?id=1TmGB3qTo2JawMbItA3_q62JPKSiatDN6&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1lkbx1PaWuN2vjV7DUoGkhypOl2cId5OK&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Global-e"
+    ]
   },
   "deloitte": {
-    "name": "Deloitte Israel",
+    "name": "Deloitte",
     "domain": "deloitte.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=deloitte.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=18UQXtIHJqugxs2bLiEZZg12frIGsm3qg&sz=w640",
     "brand_color": "#86BC25",
-    "category": "Enterprise/IT"
+    "category": "Enterprise/IT",
+    "square_url": "https://drive.google.com/thumbnail?id=18UQXtIHJqugxs2bLiEZZg12frIGsm3qg&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1_lWBi7RiHlfAs48nHqvsPszorbGm7bgD&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Deloitte"
+    ]
   },
   "smart-school": {
-    "name": "סמארט סקול (Smart School)",
+    "name": "סמארט סקול (via Sahbak)",
     "domain": "smartschool.co.il",
-    "logo_url": "https://www.google.com/s2/favicons?domain=smartschool.co.il&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1ZbObB6I8rF398_B4aRqMz9XjsPyXRIEV&sz=w640",
     "brand_color": "#2563EB",
-    "category": "Software"
+    "category": "Software",
+    "square_url": "https://drive.google.com/thumbnail?id=1ZbObB6I8rF398_B4aRqMz9XjsPyXRIEV&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1ysaPucGQR5zQQmtXCdMHgJ5TbK5eGgtU&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "סמארט סקול (via Sahbak)"
+    ]
   },
   "uvision-air": {
     "name": "UVision Air",
     "domain": "uvisionuav.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=uvisionuav.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=18NaC23qos7F9cSUo_SJT-vzztC0QYSC_&sz=w640",
     "brand_color": "#1E293B",
-    "category": "Defense/Gov"
+    "category": "Defense/Gov",
+    "square_url": "https://drive.google.com/thumbnail?id=18NaC23qos7F9cSUo_SJT-vzztC0QYSC_&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1Y4QuP0granXGCi7Wi1JqVwUA_BDmb6xO&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "UVision Air"
+    ]
   },
   "afra": {
     "name": "אפרא",
@@ -1661,21 +2407,29 @@
     "category": "Anonymous"
   },
   "aman-group": {
-    "name": "קבוצת עמן (Aman Group)",
+    "name": "קבוצת Aman",
     "domain": "aman.co.il",
-    "logo_url": "https://www.google.com/s2/favicons?domain=aman.co.il&sz=128",
-    "brand_color": "#0f766e",
+    "logo_url": "https://drive.google.com/thumbnail?id=1AEsqsO4d0ZRfY-PGi2QhziViapg0DB8O&sz=w640",
+    "brand_color": "#004B87",
     "category": "Enterprise/IT",
     "aliases": [
       "קבוצת aman",
       "עמן",
-      "aman"
-    ]
+      "aman",
+      "קבוצת Aman",
+      "קבוצת אמן",
+      "Aman Group",
+      "אמן"
+    ],
+    "square_url": "https://drive.google.com/thumbnail?id=1AEsqsO4d0ZRfY-PGi2QhziViapg0DB8O&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1qtgt9VmIAk6C_ZTSVFPgCvkzIH7tTnEW&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "cal": {
     "name": "Cal (כאל)",
     "domain": "cal-online.co.il",
-    "logo_url": "https://www.google.com/s2/favicons?domain=cal-online.co.il&sz=128",
+    "logo_url": "",
     "brand_color": "#00A651",
     "category": "Fintech"
   },
@@ -1684,89 +2438,110 @@
     "domain": "",
     "logo_url": "mascot",
     "brand_color": "#64748B",
-    "category": "Anonymous"
+    "category": "Placement/Confidential",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "Seeka Technology"
+    ]
   },
   "bigid": {
     "name": "BigID",
     "domain": "bigid.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=bigid.com&sz=128",
+    "logo_url": "",
     "brand_color": "#4F46E5",
     "category": "Cyber"
   },
   "cybereason": {
     "name": "Cybereason",
     "domain": "cybereason.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=cybereason.com&sz=128",
+    "logo_url": "",
     "brand_color": "#F59E0B",
     "category": "Cyber"
   },
   "verbit": {
     "name": "Verbit",
     "domain": "verbit.ai",
-    "logo_url": "https://www.google.com/s2/favicons?domain=verbit.ai&sz=128",
+    "logo_url": "",
     "brand_color": "#00A8E8",
     "category": "AI/Data"
   },
   "next-insurance": {
     "name": "Next Insurance",
     "domain": "nextinsurance.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=nextinsurance.com&sz=128",
+    "logo_url": "",
     "brand_color": "#00A3E0",
     "category": "Fintech"
   },
   "bank-discount": {
     "name": "בנק דיסקונט (Discount Bank)",
     "domain": "discountbank.co.il",
-    "logo_url": "https://www.google.com/s2/favicons?domain=discountbank.co.il&sz=128",
+    "logo_url": "",
     "brand_color": "#00A651",
     "category": "Fintech"
   },
   "one-zero": {
     "name": "ONE ZERO Digital Bank",
     "domain": "onezerobank.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=onezerobank.com&sz=128",
+    "logo_url": "",
     "brand_color": "#111827",
     "category": "Fintech"
   },
   "tower-semiconductor": {
     "name": "Tower Semiconductor",
     "domain": "towersemi.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=towersemi.com&sz=128",
+    "logo_url": "",
     "brand_color": "#004B87",
     "category": "Semiconductors"
   },
   "valens": {
     "name": "Valens Semiconductor",
     "domain": "valens.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=valens.com&sz=128",
+    "logo_url": "",
     "brand_color": "#00A3E0",
     "category": "Semiconductors"
   },
   "classiq": {
     "name": "Classiq",
     "domain": "classiq.io",
-    "logo_url": "https://www.google.com/s2/favicons?domain=classiq.io&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1jofASJGvXU5W-_N9oBctIL6YN9ERy9oX&sz=w640",
     "brand_color": "#4F46E5",
-    "category": "AI/Data"
+    "category": "AI/Data",
+    "square_url": "https://drive.google.com/thumbnail?id=1jofASJGvXU5W-_N9oBctIL6YN9ERy9oX&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1h1A95C3yqHWszE_yOa4o92p8Y08fMuEt&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Classiq"
+    ]
   },
   "immunai": {
     "name": "Immunai",
     "domain": "immunai.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=immunai.com&sz=128",
+    "logo_url": "https://drive.google.com/thumbnail?id=1Lmjwg0UwU0ElIJesLs2o1HfJh3gUgEOF&sz=w640",
     "brand_color": "#7C3AED",
-    "category": "AI/Data"
+    "category": "AI/Data",
+    "square_url": "https://drive.google.com/thumbnail?id=1Lmjwg0UwU0ElIJesLs2o1HfJh3gUgEOF&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=19vLO4fKllms5rfwUfwq274jU7en7awuk&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Immunai"
+    ]
   },
   "sciplay": {
     "name": "SciPlay",
     "domain": "sciplay.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=sciplay.com&sz=128",
+    "logo_url": "",
     "brand_color": "#2563EB",
     "category": "Gaming/Media"
   },
   "red-hat": {
     "name": "Red Hat Israel",
     "domain": "redhat.com",
-    "logo_url": "https://www.google.com/s2/favicons?domain=redhat.com&sz=128",
+    "logo_url": "",
     "brand_color": "#EE0000",
     "category": "Cloud/DevOps"
   },
@@ -1777,8 +2552,14 @@
     "category": "QA/Enterprise",
     "aliases": [
       "qualityai",
-      "qualitest"
-    ]
+      "qualitest",
+      "QualityAI (Qualitest)"
+    ],
+    "logo_url": "https://drive.google.com/thumbnail?id=1PDwVVhBbpyYZAVteRRNZrzVKbIfLx6Fb&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1PDwVVhBbpyYZAVteRRNZrzVKbIfLx6Fb&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1EcmBonIUuJ_Qn900LwQrUNpJYTJSlkH4&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "israel-digital": {
     "name": "מערך הדיגיטל הלאומי",
@@ -1788,8 +2569,14 @@
     "aliases": [
       "מערך הדיגיטל הלאומי",
       "יה\"ב",
-      "הגנת הסייבר בממשלה"
-    ]
+      "הגנת הסייבר בממשלה",
+      "Israel National Digital Agency"
+    ],
+    "logo_url": "https://drive.google.com/thumbnail?id=1FTw4vnZvrLZFObC3_jFzOk5F7Z2xtFe_&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1FTw4vnZvrLZFObC3_jFzOk5F7Z2xtFe_&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1WijlZ6jkgl9C88znBhrXXRt5qdB_2tZO&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "iscar": {
     "name": "ישקר (ISCAR)",
@@ -1967,24 +2754,36 @@
     ]
   },
   "utron": {
-    "name": "יוטרון (Utron)",
+    "name": "Utron",
     "domain": "utron-parking.com",
     "brand_color": "#0284c7",
     "category": "Robotics/IoT",
     "aliases": [
       "יוטרון",
-      "utron"
-    ]
+      "utron",
+      "Utron"
+    ],
+    "logo_url": "https://drive.google.com/thumbnail?id=1zf_pIjtl2MKEhaz91PhNlsU0VivO_raS&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1zf_pIjtl2MKEhaz91PhNlsU0VivO_raS&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1e0QDNG_xeJwIWLuWkdkwpfPGv09vUWqE&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "dataway": {
-    "name": "Dataway (דאטה וויי)",
+    "name": "דאטה וויי - Dataway",
     "domain": "dataway.co.il",
     "brand_color": "#0f766e",
     "category": "Enterprise/IT",
     "aliases": [
       "דאטה וויי",
-      "dataway"
-    ]
+      "dataway",
+      "דאטה וויי - Dataway"
+    ],
+    "logo_url": "https://drive.google.com/thumbnail?id=11b062iZdAQBRXmwyb2Wl2Vmk9isinHAk&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=11b062iZdAQBRXmwyb2Wl2Vmk9isinHAk&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1M4eogo_m_O9b8uqZu2MsFJrZtZZ6vZRL&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "shav-security": {
     "name": "ש.ב שמירה וביטחון",
@@ -2006,14 +2805,20 @@
     ]
   },
   "bezeq-int": {
-    "name": "בזק בינלאומי",
+    "name": "בזק בינלאומי (Bezeq International)",
     "domain": "bezeqint.net",
     "brand_color": "#005baa",
     "category": "Telecom/Cyber",
     "aliases": [
       "בזק בינלאומי",
-      "bezeqint"
-    ]
+      "bezeqint",
+      "בזק בינלאומי (Bezeq International)"
+    ],
+    "logo_url": "https://drive.google.com/thumbnail?id=1JeTR5SklBtJqIZOSnRmqrbmhxOTSLfqq&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1JeTR5SklBtJqIZOSnRmqrbmhxOTSLfqq&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1EtjrGvMJoslbq9bOB3M0xJ10T4ip2tU0&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "discal": {
     "name": "קבוצת דיסקל",
@@ -2023,7 +2828,12 @@
     "aliases": [
       "דיסקל",
       "קבוצת דיסקל"
-    ]
+    ],
+    "logo_url": "https://drive.google.com/thumbnail?id=17MeiRppHGicAoNgGejCFrv5dvpmzLYSb&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=17MeiRppHGicAoNgGejCFrv5dvpmzLYSb&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1qO0J1HshfK_ZjCe-WXXAPhocWvQxcRRU&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "nitotech": {
     "name": "ניטו טק (NitoTech)",
@@ -2042,8 +2852,14 @@
     "category": "Cyber",
     "aliases": [
       "human security",
-      "human"
-    ]
+      "human",
+      "HUMAN Security"
+    ],
+    "logo_url": "https://drive.google.com/thumbnail?id=1xyhV-j75v0gD6qSH1RoHEcCkxjfgAarE&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1xyhV-j75v0gD6qSH1RoHEcCkxjfgAarE&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1vgMJmnMaV4Y1y_7N0vQSbRq8G8rkE-lD&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "moveo-boost": {
     "name": "Moveo Boost",
@@ -2087,14 +2903,20 @@
     ]
   },
   "spider-solution": {
-    "name": "Spider Solutions",
-    "domain": "spidersolutions.co.il",
+    "name": "Spider Solution",
+    "domain": "spider-solution.co.il",
     "brand_color": "#0f172a",
     "category": "Enterprise/IT",
     "aliases": [
       "spider solution",
-      "spider"
-    ]
+      "spider",
+      "Spider Solution"
+    ],
+    "logo_url": "https://drive.google.com/thumbnail?id=1e2b0GZHwHQg0ignV_ivBayn9-DC2J2qa&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1e2b0GZHwHQg0ignV_ivBayn9-DC2J2qa&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1R0xmCI0QAQ8GEeSy0kN11Cd2MaMW0FE3&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "cal-israel": {
     "name": "Cal (כאל)",
@@ -2103,8 +2925,14 @@
     "category": "Fintech",
     "aliases": [
       "כאל",
-      "cal"
-    ]
+      "cal",
+      "Cal (כאל)"
+    ],
+    "logo_url": "https://drive.google.com/thumbnail?id=1LD5jUet3EHQrROwSz4SX6Tsmf272GDuP&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1LD5jUet3EHQrROwSz4SX6Tsmf272GDuP&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1_JjC6uEQufKyiItOMA6xZT3rv6jfqtme&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "ibi": {
     "name": "IBI בית השקעות",
@@ -2127,14 +2955,20 @@
     ]
   },
   "bezeq": {
-    "name": "בזק (Bezeq)",
+    "name": "Bezeq (בזק)",
     "domain": "bezeq.co.il",
     "brand_color": "#004b93",
     "category": "Telecom",
     "aliases": [
       "בזק",
-      "bezeq"
-    ]
+      "bezeq",
+      "Bezeq (בזק)"
+    ],
+    "logo_url": "https://drive.google.com/thumbnail?id=1IoqrmO9GfwQH0bVjG2ACCZ69cS8CqhLu&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1IoqrmO9GfwQH0bVjG2ACCZ69cS8CqhLu&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1Ly8TC_523h9Bm4K5zyQqhQZoVdMUkQVL&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "pelephone": {
     "name": "פלאפון (Pelephone)",
@@ -2200,11 +3034,17 @@
   "sentra": {
     "name": "Sentra",
     "domain": "sentra.io",
-    "brand_color": "#4f46e5",
-    "category": "Cyber",
+    "brand_color": "#2563EB",
+    "category": "Tech",
     "aliases": [
-      "sentra"
-    ]
+      "sentra",
+      "Sentra"
+    ],
+    "logo_url": "https://drive.google.com/thumbnail?id=1Lw1e97pylPh347GyZemDeTdiG9VY80iY&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1Lw1e97pylPh347GyZemDeTdiG9VY80iY&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=16b_8edA6jfnKE_ThG902p9Z4xrF57fZf&sz=w640",
+    "asset_status": "READY_BOTH",
+    "is_agency": false
   },
   "commit": {
     "name": "Comm-IT (CommIT)",
@@ -2214,6 +3054,1157 @@
     "aliases": [
       "commit",
       "comm-it"
+    ]
+  },
+  "appcharge": {
+    "name": "Appcharge",
+    "domain": "appcharge.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1bU7vsqUb3olsDaEi-dJMgOFvo0hvSVF2&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1bU7vsqUb3olsDaEi-dJMgOFvo0hvSVF2&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1Jts4inGCHa2h75_pLiOmkBE8Lm2UnNCt&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Appcharge"
+    ]
+  },
+  "ask-ai": {
+    "name": "Ask-AI (Mosaic AI)",
+    "domain": "ask-ai.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1CdI5kqDJugsvz2ou4LM_1WltZcmniqc3&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1CdI5kqDJugsvz2ou4LM_1WltZcmniqc3&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1Hg1S7_8MOf7Dy_iw8xN3cT0xUejAe7aH&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Ask-AI (Mosaic AI)"
+    ]
+  },
+  "bruker": {
+    "name": "Bruker Technologies Ltd",
+    "domain": "bruker.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1sUj17ggH0qsYKDHQt72rTcbQ6kJzKl1S&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1sUj17ggH0qsYKDHQt72rTcbQ6kJzKl1S&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1Vnf53rtJ4n3mcksjGImN1K7Aoa88ofHc&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Bruker Technologies Ltd"
+    ]
+  },
+  "bynet": {
+    "name": "בינת מערכות תכנה (Bynet Software Systems)",
+    "domain": "bynet.co.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=1rZvslI8hal05PJvAv5_AK_zI-W1zDjLV&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1rZvslI8hal05PJvAv5_AK_zI-W1zDjLV&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1k6sfdr8JCOPddo21T1UnvV7lBh0PKxsD&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "בינת מערכות תכנה (Bynet Software Systems)"
+    ]
+  },
+  "calanit-by-one": {
+    "name": "Calanit by One",
+    "domain": "calanit.co.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=1HIzNNYS_vea_MlObYz01oLRhAOqKxj8h&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1HIzNNYS_vea_MlObYz01oLRhAOqKxj8h&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1JXukQ7uajELKtzhPCBEISY9pCJM06qxt&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Calanit by One"
+    ]
+  },
+  "cbs-israel": {
+    "name": "הלשכה המרכזית לסטטיסטיקה (CBS / Gov.il)",
+    "domain": "cbs.gov.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=1f70Tt-oPUohP2Ll7wnk4GsugYOivFUJh&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1f70Tt-oPUohP2Ll7wnk4GsugYOivFUJh&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1frhL9kk-c4PViqHy5pOJh39E8997_HJK&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "הלשכה המרכזית לסטטיסטיקה (CBS / Gov.il)"
+    ]
+  },
+  "comax": {
+    "name": "COMAX",
+    "domain": "comax.co.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=1Ljv5mM8_fP2kX4_TjhYeLjo2YZnHkUBh&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1Ljv5mM8_fP2kX4_TjhYeLjo2YZnHkUBh&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1WFuL7DHgEM3kN1O6geMzXMDhEJfwaQO0&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "COMAX"
+    ]
+  },
+  "copyleaks": {
+    "name": "Copyleaks",
+    "domain": "copyleaks.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=18PaluFWRtPAjxT8cx8dkIVfR1Pb2XUH3&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=18PaluFWRtPAjxT8cx8dkIVfR1Pb2XUH3&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1XrAOYhqGh9GZchlSKWFpUctbqLeeL6dX&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "AI/Data",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Copyleaks"
+    ]
+  },
+  "corgi": {
+    "name": "Corgi",
+    "domain": "corgi.insure",
+    "logo_url": "https://drive.google.com/thumbnail?id=1wjliny3OYVDxTqFXoBudHMxWFgB8B318&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1wjliny3OYVDxTqFXoBudHMxWFgB8B318&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=13YofzbOUJ2OaUnRg2H4CUNtDwH4IiE4M&sz=w640",
+    "brand_color": "#F59E0B",
+    "category": "Fintech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Corgi"
+    ]
+  },
+  "cover": {
+    "name": "Cover",
+    "domain": "cover.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1-unAN6ts64cTB68oGqg-fLV6veJBdHi7&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1-unAN6ts64cTB68oGqg-fLV6veJBdHi7&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1wrO307RcadqNac4BtvmriOcC_eXzjhwr&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Cover"
+    ]
+  },
+  "cyberproai": {
+    "name": "CyberproAI",
+    "domain": "cyberproai.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=19mGzHoU5YJUB--PphZzv1BawIyynsRI7&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=19mGzHoU5YJUB--PphZzv1BawIyynsRI7&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1k9u-aSx2NnfijHSqFLx95jT64C8FezHS&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "CyberproAI"
+    ]
+  },
+  "direct-experts": {
+    "name": "Direct Experts (DEX)",
+    "domain": "dex.co.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=1vpC85-SKNhnKTVs0ZiOxiBPJo_XnUvXW&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1vpC85-SKNhnKTVs0ZiOxiBPJo_XnUvXW&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1Y4ZipU8RElqicX6UjeER1-4aopjo4NUF&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Direct Experts (DEX)"
+    ]
+  },
+  "eitan-medical": {
+    "name": "Eitan Medical",
+    "domain": "eitanmedical.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1q5nZIVaRxvuEvSUf9-71Odkcw8trQJzJ&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1q5nZIVaRxvuEvSUf9-71Odkcw8trQJzJ&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=14HqNz5YuVRxkJRc_GuYFe7Q7gaORhnRr&sz=w640",
+    "brand_color": "#0072CE",
+    "category": "Enterprise/IT",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Eitan Medical"
+    ]
+  },
+  "elad-software": {
+    "name": "Elad Software",
+    "domain": "elad.co.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=10BX3AOfrgcSB3CPpdTOsfrQh0VWBI89m&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=10BX3AOfrgcSB3CPpdTOsfrQh0VWBI89m&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1r7fJQwgyfPtRukPxhFdbsubAUBADtWNn&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Elad Software",
+      "Elad Systems",
+      "אלעד מערכות",
+      "Elad"
+    ]
+  },
+  "elipsa-engineering": {
+    "name": "אליפסה הנדסה (Elipsa Engineering)",
+    "domain": "elipsa.co.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=1lGiGB0FoF5g1bAXmRwZpdA-d5EATdFwj&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1lGiGB0FoF5g1bAXmRwZpdA-d5EATdFwj&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1bA5UgsXeoKRmjLRIti2dfGgqP529RGUs&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "אליפסה הנדסה (Elipsa Engineering)"
+    ]
+  },
+  "entrypoint-israel": {
+    "name": "Entrypoint Israel (אנטריפוינט ישראל)",
+    "domain": "entrypoint.co.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=1QQjIzGgdPL5sK7eA4MZjyoPsOa2rT89-&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1QQjIzGgdPL5sK7eA4MZjyoPsOa2rT89-&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1_P_5pQP7oPPET52fP4SVCrWwVUTGZcYr&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Entrypoint Israel (אנטריפוינט ישראל)"
+    ]
+  },
+  "gitlab": {
+    "name": "GitLab",
+    "domain": "gitlab.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1O0VTQ8d97Ocrmxhfd0IPrixWWzKDK6XI&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1O0VTQ8d97Ocrmxhfd0IPrixWWzKDK6XI&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=14UlOKIcKiF_4YOt8TY4yi4hqZZQoZCM9&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "GitLab"
+    ]
+  },
+  "guideline": {
+    "name": "Guideline (Hashavim 360)",
+    "domain": "guideline.co.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=1h69lwqYnskY8LlC_SNGBoH5HpgzfW4t9&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1h69lwqYnskY8LlC_SNGBoH5HpgzfW4t9&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1qJBxPaAqAcojSvf2Loas7sxw-tezaxJf&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Guideline (Hashavim 360)"
+    ]
+  },
+  "harel-insurance": {
+    "name": "Harel Insurance & Finance (הראל ביטוח ופיננסים)",
+    "domain": "harel-group.co.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=1775zND-MsgCqfdDToCYwAlxjmE1x--fE&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1775zND-MsgCqfdDToCYwAlxjmE1x--fE&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1W7knQOSsh90gwi7LHZSrqQdKI_2pDi6G&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Harel Insurance & Finance (הראל ביטוח ופיננסים)"
+    ]
+  },
+  "hercules": {
+    "name": "Hercules",
+    "domain": "hercules.co.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=1U-xbjgrEfncqVA70po0UwdRbMDawBt08&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1U-xbjgrEfncqVA70po0UwdRbMDawBt08&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=18nOnc9guayoWT5_TCNJ9rMBZzYshdQ7N&sz=w640",
+    "brand_color": "#111827",
+    "category": "AI/Data",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Hercules"
+    ]
+  },
+  "hot-mobile": {
+    "name": "HOT mobile",
+    "domain": "hotmobile.co.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=14qY0AJD1cT1DLRHIR8yHQVLdfklAIO89&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=14qY0AJD1cT1DLRHIR8yHQVLdfklAIO89&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1CezLYsTZiL51aWW5qJZX6L60A-gw4JjQ&sz=w640",
+    "brand_color": "#E11D48",
+    "category": "Enterprise/IT",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "HOT mobile"
+    ]
+  },
+  "hpe-zerto": {
+    "name": "HPE / Zerto",
+    "domain": "hpe.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1XQKCR_z-eWghZD8wQhaZRIW02-RpMWbG&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1XQKCR_z-eWghZD8wQhaZRIW02-RpMWbG&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1U5ksI_DU3frO4bicuQFsVdjfW1qpCYzZ&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "HPE / Zerto"
+    ]
+  },
+  "huji": {
+    "name": "Hebrew University (האוניברסיטה העברית)",
+    "domain": "huji.ac.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=1_L3Rk7TA10NTAt0Kq_XpZHU2ia7OBZb_&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1_L3Rk7TA10NTAt0Kq_XpZHU2ia7OBZb_&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1fagiqgQ85JF-dA3pwSswnqUSnf_vf47K&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Hebrew University (האוניברסיטה העברית)"
+    ]
+  },
+  "isracard": {
+    "name": "Isracard (ישראכרט)",
+    "domain": "isracard.co.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=1C3cgNAkzE7mAtont4ek766z86N7vfuxV&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1C3cgNAkzE7mAtont4ek766z86N7vfuxV&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1-SfPuPv9oMg6NK8ifeiQOT0xDH0XU4w5&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Isracard (ישראכרט)"
+    ]
+  },
+  "jdc-israel": {
+    "name": "JDC (ג'וינט ישראל)",
+    "domain": "thejoint.org.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=104zL1-0VXrXitgvzwHGQG5lvKPctuuR4&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=104zL1-0VXrXitgvzwHGQG5lvKPctuuR4&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1tZVZPr_1rsxnArCVsloL8oopBqTuOEKJ&sz=w640",
+    "brand_color": "#00529B",
+    "category": "Enterprise/IT",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "JDC (ג'וינט ישראל)"
+    ]
+  },
+  "lsports": {
+    "name": "LSports (Bringits)",
+    "domain": "lsports.eu",
+    "logo_url": "https://drive.google.com/thumbnail?id=1zKyVZmKH42fHwkubdGgpC4BKtp2MM-Hk&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1zKyVZmKH42fHwkubdGgpC4BKtp2MM-Hk&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1BYv_cpDldqT6Fr7WnZSH6cShmdJQBsgt&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "LSports (Bringits)"
+    ]
+  },
+  "mks-ophir": {
+    "name": "MKS / Ophir Optics",
+    "domain": "ophiropt.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1C1cYN_VqGL2lSeY-gX8NLVidvW2kfk9c&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1C1cYN_VqGL2lSeY-gX8NLVidvW2kfk9c&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1Z6OIw_juyupKLtzIffukt7KJw9He0ewT&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "MKS / Ophir Optics"
+    ]
+  },
+  "moveo": {
+    "name": "Moveo Source",
+    "domain": "moveo.group",
+    "logo_url": "https://drive.google.com/thumbnail?id=12WcDcng4Cys1GoHELPTm7rsoQJ8ze6xd&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=12WcDcng4Cys1GoHELPTm7rsoQJ8ze6xd&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1X_gnD-_GICROhPkQ6XQ27ura6nMgHh-M&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Moveo Source"
+    ]
+  },
+  "newphotonics": {
+    "name": "NewPhotonics",
+    "domain": "newphotonics.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1s5uZ7LhBuK8qCDi1qgaeJ7bG0n3iPDd_&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1s5uZ7LhBuK8qCDi1qgaeJ7bG0n3iPDd_&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1BpjXcjTfNd3ogGLUu3h_-WdLJeypZOhb&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "NewPhotonics"
+    ]
+  },
+  "nuvei": {
+    "name": "Nuvei",
+    "domain": "nuvei.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1F1BoevUp8S76yJTp16CfQCIsNDm8j7jB&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1F1BoevUp8S76yJTp16CfQCIsNDm8j7jB&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=18FGOrLLnw0ZK9HrkXzYK0e7crbIdMNpZ&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Nuvei"
+    ]
+  },
+  "openu": {
+    "name": "האוניברסיטה הפתוחה",
+    "domain": "openu.ac.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=1V5c-WWUTfd3uw0b9d_dJ1sNr9ILTYEBz&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1V5c-WWUTfd3uw0b9d_dJ1sNr9ILTYEBz&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1Gc1hFbbkcdJCxQJ5AxdtAm59sNwHRav9&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "האוניברסיטה הפתוחה"
+    ]
+  },
+  "ora-labs": {
+    "name": "Ora Labs",
+    "domain": "oralabs.ai",
+    "logo_url": "https://drive.google.com/thumbnail?id=1T9r2Aty2lZhtgAaNDKXorwhHFfvhQsqJ&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1T9r2Aty2lZhtgAaNDKXorwhHFfvhQsqJ&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1M5oW_2MU7hEfCvOMDNCOWC_oOZbUrtIa&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Ora Labs"
+    ]
+  },
+  "oranim-college": {
+    "name": "מכללת אורנים (Oranim College)",
+    "domain": "oranim.ac.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=1eqLwNGQIT1OtAhNXA5J6tcyxnjC0GBfI&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1eqLwNGQIT1OtAhNXA5J6tcyxnjC0GBfI&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1khuz-tgiPcI_hZtkD7as5BFovzIpkcPf&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "מכללת אורנים (Oranim College)"
+    ]
+  },
+  "priority-software": {
+    "name": "Priority Software",
+    "domain": "priority-software.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1t7kEBH0mwWI0w0ZkiMjD0PF6s4B5VUgo&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1t7kEBH0mwWI0w0ZkiMjD0PF6s4B5VUgo&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1xjwUwQLzulUqxZHFkKqALl0PgcRIu6Qt&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Priority Software"
+    ]
+  },
+  "proteantecs": {
+    "name": "proteanTecs",
+    "domain": "proteantecs.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1pWPEF5oT1ARlNFQO3HvblmuZ1efgiWfM&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1pWPEF5oT1ARlNFQO3HvblmuZ1efgiWfM&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=10LTvAobN_Vr0XjOx9G9TtwNAt1Pf3m-C&sz=w640",
+    "brand_color": "#0066CC",
+    "category": "Semiconductors",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "proteanTecs"
+    ]
+  },
+  "safebreach": {
+    "name": "SafeBreach",
+    "domain": "safebreach.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=18K7PRLrnCHGNHAphcAnKllPTcYijDKj7&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=18K7PRLrnCHGNHAphcAnKllPTcYijDKj7&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1xyG3fLCNlODLRer8xnaK6DLS2-Aq90GS&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "SafeBreach"
+    ]
+  },
+  "samsung": {
+    "name": "Samsung Research and Development Center Israel (SIRC)",
+    "domain": "samsung.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=15FKZgO08dacVCwIiE811f1UckmaUORMC&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=15FKZgO08dacVCwIiE811f1UckmaUORMC&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1fpGU3fYoekD-ctFJiQtxujExrGhC1vIo&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Samsung Research and Development Center Israel (SIRC)"
+    ]
+  },
+  "schemathics": {
+    "name": "Schemathics",
+    "domain": "schemathics.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=18-qgGdG2erH54CJC4Zq8eBNpQmKdXWAA&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=18-qgGdG2erH54CJC4Zq8eBNpQmKdXWAA&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1nCTFheFBlj1MB54xQkkuX8EJscyCPI3b&sz=w640",
+    "brand_color": "#4F46E5",
+    "category": "AI/Data",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Schemathics"
+    ]
+  },
+  "semperis": {
+    "name": "Semperis",
+    "domain": "semperis.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1kie3wjiMJCPS1ecwxC-RPc9ebCPTpt8H&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1kie3wjiMJCPS1ecwxC-RPc9ebCPTpt8H&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1wxlPwHZ-16SchDj9kEbrx5kjR29OJ-UO&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Semperis"
+    ]
+  },
+  "sharan-medical": {
+    "name": "Sharan Medical (שרן רפואה עד הבית)",
+    "domain": "sharan.co.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=1v78cXkxaKWb_hsriv4nZAd8m_ZY9tDJA&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1v78cXkxaKWb_hsriv4nZAd8m_ZY9tDJA&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1A_A7vagC22DRrVYPxcT7CDlB63xDY6t3&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Sharan Medical (שרן רפואה עד הבית)"
+    ]
+  },
+  "sony-semiconductor": {
+    "name": "Sony Semiconductor Israel (Altair Semiconductor)",
+    "domain": "sony-semicon.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1RWl9oh1JXZJrWWlu0V8k_oKqisPSbtWE&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1RWl9oh1JXZJrWWlu0V8k_oKqisPSbtWE&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1A1nvKbtU2Kg5PLub0DTvHp8QtFWwlFKi&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Sony Semiconductor Israel (Altair Semiconductor)"
+    ]
+  },
+  "spora": {
+    "name": "Spora (Thinkz)",
+    "domain": "thinkz.ai",
+    "logo_url": "https://drive.google.com/thumbnail?id=1G1IggO4CwDqAPXmzAb8kbAcbAH9uXoC3&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1G1IggO4CwDqAPXmzAb8kbAcbAH9uXoC3&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=12hD9FiTXOnKPIYesWNR1CmqFmpRjyflb&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Spora (Thinkz)"
+    ]
+  },
+  "tau": {
+    "name": "אוניברסיטת תל אביב - אגף הכספים",
+    "domain": "tau.ac.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=1IrS9xYa6a1dtaEiKfW0AavUmkt_zxFbe&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1IrS9xYa6a1dtaEiKfW0AavUmkt_zxFbe&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=19G9yMNtCjlT_qoysgduIfivcQFawL2rw&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "אוניברסיטת תל אביב - אגף הכספים"
+    ]
+  },
+  "technion": {
+    "name": "הטכניון - הפקולטה להנדסה אזרחית וסביבתית",
+    "domain": "technion.ac.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=1mDdUN7aAONzE6OsxizwZWzKx_bF8wPdH&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1mDdUN7aAONzE6OsxizwZWzKx_bF8wPdH&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=12EuCmAUSpMWbem0wlqr21lqJDZleKfC0&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "הטכניון - הפקולטה להנדסה אזרחית וסביבתית"
+    ]
+  },
+  "tesnet-group": {
+    "name": "Tesnet Group",
+    "domain": "tesnet.co.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=12rHJR4qQKbMmmfGJbuvyw5iG6VvFsBoX&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=12rHJR4qQKbMmmfGJbuvyw5iG6VvFsBoX&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1A_KB1WUR5rkBQ1dhHe_EBz8LvSzW98E7&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Tesnet Group"
+    ]
+  },
+  "texas-instruments": {
+    "name": "Texas Instruments",
+    "domain": "ti.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1gMyVLavgtOEPXOgXY9JYxcxOKdEmi0__&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1gMyVLavgtOEPXOgXY9JYxcxOKdEmi0__&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1rzIgIN_7bQVVwos6ZqbX3fNF27ZJVTpZ&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Texas Instruments"
+    ]
+  },
+  "transworld-logistics": {
+    "name": "Transworld Logistics",
+    "domain": "transworld.co.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=1ssx9tbeVVdiiciJSBJoc6mOkV_L4c1_4&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1ssx9tbeVVdiiciJSBJoc6mOkV_L4c1_4&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=15s7xpBMenGN-P9GTYO4ZhIhw3uqeTemh&sz=w640",
+    "brand_color": "#0369A1",
+    "category": "Enterprise/IT",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Transworld Logistics"
+    ]
+  },
+  "ups": {
+    "name": "UPS (via Sahbak)",
+    "domain": "ups.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1GiBpqPNNVShUmv6a3wFIn6aAj9B-FMBF&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1GiBpqPNNVShUmv6a3wFIn6aAj9B-FMBF&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1Jsezk2KeBFdijnhbJk32Uv1LadU-_bAC&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "UPS (via Sahbak)"
+    ]
+  },
+  "vcluster-labs": {
+    "name": "vCluster Labs",
+    "domain": "vcluster.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1RA-P1F7phsg9-mqCpSXWaONgdtmlZ2M8&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1RA-P1F7phsg9-mqCpSXWaONgdtmlZ2M8&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1j5wDAK_yis__zlntoe5bOMi4bPVSKD1J&sz=w640",
+    "brand_color": "#FF6B00",
+    "category": "Cloud/DevOps",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "vCluster Labs"
+    ]
+  },
+  "veeva-systems": {
+    "name": "Veeva Systems",
+    "domain": "veeva.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1UoZjGXhMkyH2ynEkgXYWLwyjU23Zn4hz&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1UoZjGXhMkyH2ynEkgXYWLwyjU23Zn4hz&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=11zYMtMAgM68WiQ3V6-CphxZkgJ-T2M4l&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Veeva Systems"
+    ]
+  },
+  "vistral": {
+    "name": "Vistral",
+    "domain": "vistral.ai",
+    "logo_url": "https://drive.google.com/thumbnail?id=1HV09roUb-nAxJD9pAPl8D0BapAq1VySf&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1HV09roUb-nAxJD9pAPl8D0BapAq1VySf&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=17yB3WWTfNNglHCXSc6wzDHFJCBwmIbLv&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Vistral"
+    ]
+  },
+  "voyantis": {
+    "name": "Voyantis",
+    "domain": "voyantis.ai",
+    "logo_url": "https://drive.google.com/thumbnail?id=1D4aB43qox_qsIaRF28gyX8wJDEoaj38o&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1D4aB43qox_qsIaRF28gyX8wJDEoaj38o&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=106v7q4_2r7vyrZWMFBzohPlQ7WBGeaCg&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Voyantis"
+    ]
+  },
+  "wiliot": {
+    "name": "Wiliot",
+    "domain": "wiliot.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=11qog1EXiwFSelVsjRhtjrReOwkKQ6kUR&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=11qog1EXiwFSelVsjRhtjrReOwkKQ6kUR&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1xDZhavNELemsSC6iqzbqFXth07BpA9hl&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Wiliot"
+    ]
+  },
+  "xsight-labs": {
+    "name": "Xsight Labs",
+    "domain": "xsightlabs.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1-lUbdleVNde2Z9mWfHzWGwv3jFxY0nw_&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1-lUbdleVNde2Z9mWfHzWGwv3jFxY0nw_&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=117zKC-QV8mMxVCSxIeKRXbR77zDHIgmZ&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Tech",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Xsight Labs"
+    ]
+  },
+  "6-placement-agency": {
+    "name": "תיגבור 6 (Placement Agency)",
+    "domain": "",
+    "logo_url": "",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "brand_color": "#64748B",
+    "category": "Placement/Confidential",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "תיגבור 6 (Placement Agency)"
+    ]
+  },
+  "agency": {
+    "name": "ריקרוטיקס בע\"מ",
+    "domain": "",
+    "logo_url": "",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "brand_color": "#64748B",
+    "category": "Placement/Confidential",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "ריקרוטיקס בע\"מ"
+    ]
+  },
+  "agency-10": {
+    "name": "אפרא",
+    "domain": "",
+    "logo_url": "",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "brand_color": "#64748B",
+    "category": "Placement/Confidential",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "אפרא"
+    ]
+  },
+  "agency-13": {
+    "name": "חברת סייבר מובילה (לשכת דיקן הטכניון)",
+    "domain": "",
+    "logo_url": "",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "brand_color": "#64748B",
+    "category": "Placement/Confidential",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "חברת סייבר מובילה (לשכת דיקן הטכניון)"
+    ]
+  },
+  "agency-20": {
+    "name": "מעסיק חסוי (דרך לשכת דיקן הסטודנטים - הטכניון)",
+    "domain": "",
+    "logo_url": "",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "brand_color": "#64748B",
+    "category": "Placement/Confidential",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "מעסיק חסוי (דרך לשכת דיקן הסטודנטים - הטכניון)"
+    ]
+  },
+  "agency-21": {
+    "name": "סטארטאפ דיפ-טק (דרך לשכת דיקן הסטודנטים - הטכניון)",
+    "domain": "",
+    "logo_url": "",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "brand_color": "#64748B",
+    "category": "Placement/Confidential",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "סטארטאפ דיפ-טק (דרך לשכת דיקן הסטודנטים - הטכניון)"
+    ]
+  },
+  "confidential-financial-organization": {
+    "name": "Confidential (Financial Organization)",
+    "domain": "",
+    "logo_url": "",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "brand_color": "#64748B",
+    "category": "Placement/Confidential",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "Confidential (Financial Organization)"
+    ]
+  },
+  "g-ness-placement-agency": {
+    "name": "G-NESS (Placement Agency)",
+    "domain": "",
+    "logo_url": "",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "brand_color": "#64748B",
+    "category": "Placement/Confidential",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "G-NESS (Placement Agency)"
+    ]
+  },
+  "gotfriends-placement-agency": {
+    "name": "GotFriends (Placement Agency)",
+    "domain": "",
+    "logo_url": "",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "brand_color": "#64748B",
+    "category": "Placement/Confidential",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "GotFriends (Placement Agency)"
+    ]
+  },
+  "sqlink-placement-agency": {
+    "name": "SQLink (Placement Agency)",
+    "domain": "",
+    "logo_url": "",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "brand_color": "#64748B",
+    "category": "Placement/Confidential",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "SQLink (Placement Agency)"
+    ]
+  },
+  "tcmcareer-placement-agency": {
+    "name": "TCMCAREER / תיגבור (Placement Agency)",
+    "domain": "",
+    "logo_url": "",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "brand_color": "#64748B",
+    "category": "Placement/Confidential",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "TCMCAREER / תיגבור (Placement Agency)"
+    ]
+  },
+  "totali-placement-agency": {
+    "name": "ToTali (Placement Agency)",
+    "domain": "",
+    "logo_url": "",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "brand_color": "#64748B",
+    "category": "Placement/Confidential",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "ToTali (Placement Agency)"
+    ]
+  },
+  "unilink-placement-agency": {
+    "name": "Unilink - יונילינק (Placement Agency)",
+    "domain": "",
+    "logo_url": "",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "brand_color": "#64748B",
+    "category": "Placement/Confidential",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "Unilink - יונילינק (Placement Agency)"
+    ]
+  },
+  "via-alljobs": {
+    "name": "חברה חסויה (via AllJobs)",
+    "domain": "",
+    "logo_url": "",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "brand_color": "#64748B",
+    "category": "Placement/Confidential",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "חברה חסויה (via AllJobs)"
+    ]
+  },
+  "via-sahbak": {
+    "name": "בית תוכנה פינטק (via Sahbak)",
+    "domain": "",
+    "logo_url": "",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "brand_color": "#64748B",
+    "category": "Placement/Confidential",
+    "asset_status": "MASCOT",
+    "is_agency": true,
+    "aliases": [
+      "בית תוכנה פינטק (via Sahbak)"
+    ]
+  },
+  "camtek": {
+    "name": "Camtek",
+    "domain": "camtek.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1z9aptBPqJI5UX97OXge2_ylUi7rnMMA3&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1z9aptBPqJI5UX97OXge2_ylUi7rnMMA3&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1SCzawFV2Fhs3F1tX5dlUI4ehqwFUQGsg&sz=w640",
+    "brand_color": "#003B71",
+    "category": "Semiconductors",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Camtek"
+    ]
+  },
+  "cloudzone": {
+    "name": "CloudZone",
+    "domain": "cloudzone.io",
+    "logo_url": "https://drive.google.com/thumbnail?id=1IJRocv9egoq3xX9n4FtgtMlyujGVVFX2&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1IJRocv9egoq3xX9n4FtgtMlyujGVVFX2&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1ejwzLn8_NOFI1upjdiMn-HQAc71giqbT&sz=w640",
+    "brand_color": "#2563EB",
+    "category": "Cloud/DevOps",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "CloudZone"
+    ]
+  },
+  "emerson": {
+    "name": "Emerson",
+    "domain": "emerson.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1gNhuCElCnodob3q5jcpIqJvYjfijscA0&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1gNhuCElCnodob3q5jcpIqJvYjfijscA0&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1bVqhPhxWl-r8SxDFuBC0Gt-OqenHNBvO&sz=w640",
+    "brand_color": "#004B8D",
+    "category": "Enterprise/IT",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Emerson"
+    ]
+  },
+  "galooli": {
+    "name": "Galooli",
+    "domain": "galooli.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1ZeQTUrsMEbCIu4dKxwm8Bqe7oV-QY7Wz&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1ZeQTUrsMEbCIu4dKxwm8Bqe7oV-QY7Wz&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=179nQ13_Cvz_UGWO5yuXtrrFVkLpBnbiR&sz=w640",
+    "brand_color": "#10B981",
+    "category": "Enterprise/IT",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Galooli"
+    ]
+  },
+  "ge-healthcare": {
+    "name": "GE HealthCare",
+    "domain": "gehealthcare.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1cdues8yjUtImSx3zDIN8xUyaDsD_ptiS&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1cdues8yjUtImSx3zDIN8xUyaDsD_ptiS&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1HwSh4mOZ6v2FzYxvL1uQeCLNbMZ5_e1V&sz=w640",
+    "brand_color": "#6022A6",
+    "category": "Enterprise/IT",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "GE HealthCare"
+    ]
+  },
+  "gentex": {
+    "name": "Gentex Corporation",
+    "domain": "gentex.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1HAiWpur0BlFYNpxTjGuMvEIEq1Gh2Dgo&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1HAiWpur0BlFYNpxTjGuMvEIEq1Gh2Dgo&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1JEqjwaytQGkLyOsTlU3ZMC2BJQueItLD&sz=w640",
+    "brand_color": "#1E3A8A",
+    "category": "Semiconductors",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Gentex Corporation"
+    ]
+  },
+  "huskeys": {
+    "name": "Huskeys",
+    "domain": "huskeys.ai",
+    "logo_url": "https://drive.google.com/thumbnail?id=12ULtp7ToDCct5THdyEbn9M6ntGzl9Bw9&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=12ULtp7ToDCct5THdyEbn9M6ntGzl9Bw9&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=12gWI-I1ZQl4Bmc4GrKB3vy28qUEG1KZT&sz=w640",
+    "brand_color": "#0F172A",
+    "category": "Cyber",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Huskeys"
+    ]
+  },
+  "realsense": {
+    "name": "RealSense",
+    "domain": "realsenseai.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1xzdNyhI5IFuQ7PCmHzB4HQxIBvV3eGtx&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1xzdNyhI5IFuQ7PCmHzB4HQxIBvV3eGtx&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1KwZcW5Yg9WdismPr8hZKm5A5miyLfdWL&sz=w640",
+    "brand_color": "#0071C5",
+    "category": "AI/Data",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "RealSense"
+    ]
+  },
+  "tcs": {
+    "name": "Tata Consultancy Services (TCS)",
+    "domain": "tcs.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=188BvTInDjK3HQLXBrfUkyntOBZAUv1hX&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=188BvTInDjK3HQLXBrfUkyntOBZAUv1hX&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1vChlXq51JxcnNC-FXB60l1hKOLj1s-5h&sz=w640",
+    "brand_color": "#E11D48",
+    "category": "Enterprise/IT",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Tata Consultancy Services (TCS)"
+    ]
+  },
+  "twine-security": {
+    "name": "Twine Security",
+    "domain": "twinesecurity.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=1vDqXe5M7V3tD1B_Z0EPXJtwn5Kqq0wwW&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1vDqXe5M7V3tD1B_Z0EPXJtwn5Kqq0wwW&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1UxloFCCucSp7DlfOIDbT9v5jTsw0d7PU&sz=w640",
+    "brand_color": "#6366F1",
+    "category": "Cyber",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Twine Security"
+    ]
+  },
+  "ubiqam": {
+    "name": "Ubiqam",
+    "domain": "ubiqam.com",
+    "logo_url": "https://drive.google.com/thumbnail?id=19ILTFeJ3vSoue3puCUMZDB8plnmYKPRO&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=19ILTFeJ3vSoue3puCUMZDB8plnmYKPRO&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1aNlGyUbQFBsE5pX4eP5KwvpqGh8wdAfJ&sz=w640",
+    "brand_color": "#1D4ED8",
+    "category": "Telecom",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Ubiqam"
+    ]
+  },
+  "ubtech-by-one": {
+    "name": "יו-ביטק סולושנס בע\"מ (UBTECH by one)",
+    "domain": "one1.co.il",
+    "logo_url": "https://drive.google.com/thumbnail?id=1YF3tDbjZK_AONEHewk6dQw82RW0VuYpR&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1YF3tDbjZK_AONEHewk6dQw82RW0VuYpR&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1ALOQyvWmaDugocoERAohmvaR0RCfRUPQ&sz=w640",
+    "brand_color": "#003399",
+    "category": "Enterprise/IT",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "יו-ביטק סולושנס בע\"מ (UBTECH by one)"
+    ]
+  },
+  "yesod": {
+    "name": "Yesod",
+    "domain": "yesod.io",
+    "logo_url": "https://drive.google.com/thumbnail?id=1ZJ_45thHnLrd5u1GIPpHXAXsi-7HF1pL&sz=w640",
+    "square_url": "https://drive.google.com/thumbnail?id=1ZJ_45thHnLrd5u1GIPpHXAXsi-7HF1pL&sz=w640",
+    "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1IRAHpv086WTQ4VsVqYHYORyXrrVqlqL4&sz=w640",
+    "brand_color": "#1E3A8A",
+    "category": "Software",
+    "asset_status": "READY_BOTH",
+    "is_agency": false,
+    "aliases": [
+      "Yesod"
     ]
   }
 }

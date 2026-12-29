@@ -2,295 +2,632 @@
 <html lang="he" dir="rtl">
 <head>
   <meta charset="utf-8" />
-  <title>Job Radar Copilot Pro v10.2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Job Radar Copilot Pro v10.8</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&family=Rubik:wght@400;500;600;700;800;900&display=swap" />
   <style>
-    :root {
-      --jr-a1: #0d9488;
-      --jr-a2: #059669;
-      --jr-a3: #0284c7;
-      --jr-bg: #f1f6f5;
-      --jr-card: #ffffff;
-      --jr-card2: #f4f9f8;
-      --jr-text: #0f1f26;
-      --jr-muted: #546973;
-      --jr-border: rgba(15, 23, 42, 0.085);
-      --jr-soft: rgba(13, 148, 136, 0.11);
+    @font-face {
+      font-family: 'NotoSansHebrewLocal';
+      src: url('assets/fonts/NotoSansHebrew-Regular.ttf') format('truetype');
+      font-weight: 400 600; font-style: normal; font-display: swap;
     }
-    html[data-theme="dark"] {
-      --jr-bg: #0b1320;
-      --jr-card: #162235;
-      --jr-card2: #111b2b;
-      --jr-text: #f1f5f9;
-      --jr-muted: #94a3b8;
-      --jr-border: rgba(148, 163, 184, 0.16);
-      --jr-soft: rgba(45, 212, 191, 0.15);
-    }
-    * { box-sizing: border-box; }
-    body {
-      width: 424px;
-      margin: 0;
-      font-family: "Heebo", "Rubik", system-ui, -apple-system, sans-serif;
-      background: var(--jr-bg);
-      color: var(--jr-text);
-      font-size: 12.5px;
-      line-height: 1.45;
+    @font-face {
+      font-family: 'NotoSansHebrewLocal';
+      src: url('assets/fonts/NotoSansHebrew-Bold.ttf') format('truetype');
+      font-weight: 700 900; font-style: normal; font-display: swap;
     }
 
-    /* Premium Gradient Header */
-    .hdr {
+    /* Mascot-Inspired Fresh Mint / Emerald / Warm Peach Palette */
+    :root {
+      --bg: #f1fbf7;
+      --surface: #ffffff;
+      --surface-soft: #f3faf7;
+      --ink: #0e2a27;
+      --ink-soft: #2e4d49;
+      --muted: #5b7b76;
+      --border: #d5ece4;
+      --border-strong: #b6dfd2;
+      --primary: #0d9488;
+      --primary-2: #10b981;
+      --primary-soft: #e6f9f4;
+      --primary-border: #99e2cf;
+      --accent: #f97316;
+      --accent-soft: #fff4e8;
+      --accent-border: #fdcf9e;
+      --accent-ink: #c2410c;
+      --rose: #e11d48;
+      --radius-lg: 18px;
+      --radius-md: 13px;
+      --shadow-sm: 0 3px 12px rgba(13, 148, 136, 0.07);
+      --shadow-md: 0 14px 32px -8px rgba(13, 94, 86, 0.20);
+      --shadow-hover: 0 14px 28px -8px rgba(16, 185, 129, 0.22);
+    }
+
+    html[data-theme="dark"] {
+      --bg: #0c1918;
+      --surface: #132624;
+      --surface-soft: #18312e;
+      --ink: #eefaf7;
+      --ink-soft: #c9e6df;
+      --muted: #8cb3aa;
+      --border: rgba(110, 231, 183, 0.16);
+      --border-strong: rgba(110, 231, 183, 0.28);
+      --primary-soft: rgba(20, 184, 166, 0.18);
+      --primary-border: rgba(45, 212, 191, 0.40);
+      --accent-soft: rgba(249, 115, 22, 0.16);
+      --accent-border: rgba(251, 146, 60, 0.38);
+      --accent-ink: #fdba74;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    html { direction: rtl; width: 100%; overflow-x: hidden; }
+
+    body {
+      direction: rtl;
+      font-family: 'Rubik', 'Heebo', 'NotoSansHebrewLocal', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      color: var(--ink);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(rgba(16, 185, 129, 0.20) 1px, transparent 1px),
+        radial-gradient(760px circle at 12% 0%, rgba(16, 185, 129, 0.14), transparent 56%),
+        radial-gradient(640px circle at 92% 100%, rgba(251, 191, 36, 0.13), transparent 55%);
+      background-size: 22px 22px, 100% 100%, 100% 100%;
+      -webkit-font-smoothing: antialiased;
+      font-size: 13px;
+      line-height: 1.48;
+      overflow-x: hidden;
+    }
+
+    body.popup-mode {
+      width: 700px; min-width: 700px; max-width: 700px;
+      height: 528px; max-height: 528px;
+      margin: 0 auto; overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    body.fullpage-mode { width: 100%; min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* Small Cute Curved Circular '?' Corner Badge (Top-Right of each section/card!) */
+    .jr-q-corner {
+      position: absolute;
+      top: 9px;
+      right: 10px;
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      border: 1.5px solid var(--primary-border);
+      background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+      color: #0f766e;
+      font-size: 11.5px;
+      font-weight: 900;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 3px 8px rgba(13, 148, 136, 0.16);
+      transition: transform 0.16s ease, background 0.16s ease, color 0.16s ease;
+      font-family: inherit;
+      z-index: 6;
+    }
+    .jr-q-corner:hover, .jr-q-corner:focus-visible {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-2) 100%);
+      color: #ffffff;
+      border-color: var(--primary);
+      transform: scale(1.1);
+      outline: none;
+    }
+    html[data-theme="dark"] .jr-q-corner {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: rgba(110, 231, 183, 0.45);
+      color: #a7f3d0;
+    }
+    /* Hide all help circles cleanly when turned off in Settings */
+    html[data-help="off"] .jr-q-corner { display: none !important; }
+
+    /* Floating Natural Help Popover */
+    .jr-help-pop {
+      position: fixed; z-index: 260;
+      width: 315px; max-width: calc(100vw - 24px);
+      background: rgba(255, 255, 255, 0.98);
+      backdrop-filter: blur(16px);
+      border: 1.5px solid var(--primary-border);
+      border-radius: 18px;
+      padding: 13px 15px;
+      box-shadow: 0 18px 40px -10px rgba(13, 94, 86, 0.26);
+      color: var(--ink);
+      font-size: 12px; line-height: 1.58;
+    }
+    html[data-theme="dark"] .jr-help-pop { background: rgba(19, 38, 36, 0.98); border-color: var(--primary-border); }
+    .jr-help-pop-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 7px; }
+    .jr-help-pop-title { font-size: 13px; font-weight: 900; color: var(--primary); }
+    .jr-help-pop-x { border: none; background: var(--primary-soft); color: var(--primary); border-radius: 50%; width: 22px; height: 22px; font-size: 12px; cursor: pointer; font-weight: 900; }
+    .jr-help-pop-body p { margin-bottom: 6px; color: var(--ink-soft); }
+    .jr-help-pop-body p:last-child { margin-bottom: 0; }
+    .jr-help-pop-body ul { margin: 4px 0 6px; padding-inline-start: 16px; color: var(--ink-soft); }
+    .jr-help-pop-body li { margin-bottom: 3px; }
+
+    /* Clean Airy Glass Topbar (Mascot Green, Zero Clutter!) */
+    .cm-topbar {
+      position: sticky; top: 0; z-index: 40;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 14px;
+      background: rgba(255, 255, 255, 0.90);
+      backdrop-filter: blur(16px) saturate(1.4);
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 3px 12px rgba(13, 148, 136, 0.06);
+      flex-shrink: 0;
+    }
+    html[data-theme="dark"] .cm-topbar { background: rgba(19, 38, 36, 0.92); }
+    .cm-topbar-brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      flex-shrink: 0;
+      min-width: 58px;
+    }
+    .cm-logo-ring {
+      width: 30px; height: 30px; padding: 2px; border-radius: 10px;
+      background: linear-gradient(135deg, #10b981, #0d9488, #f97316);
+      box-shadow: 0 3px 9px rgba(13, 148, 136, 0.24);
+      display: flex; align-items: center; justify-content: center; text-decoration: none;
+    }
+    .cm-logo { width: 26px; height: 26px; border-radius: 8px; object-fit: cover; background: #fff; display: block; }
+    .cm-status-pill {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 1px 7px; border-radius: 999px; font-size: 9px; font-weight: 800; line-height: 1.35;
+      border: 1px solid var(--border); background: #fff; color: var(--ink-soft); white-space: nowrap;
+    }
+    .cm-status-pill.connected { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+    .cm-status-pill.disconnected { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-ink); }
+    .cm-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+    .cm-topbar-nav {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 13px 16px;
-      background: linear-gradient(135deg, var(--jr-a1) 0%, var(--jr-a2) 55%, var(--jr-a3) 100%);
-      color: #fff;
-      border-radius: 0 0 24px 24px;
-      box-shadow: 0 12px 26px -14px rgba(13, 148, 136, 0.55);
+      gap: 0;
+      flex: 1 1 auto;
+      min-width: 0;
+      margin: 0 6px;
     }
-    .hdr-brand { display: flex; align-items: center; gap: 10px; }
-    .hdr-brand img {
-      width: 36px; height: 36px; border-radius: 12px; object-fit: cover;
-      background: rgba(255,255,255,0.94); padding: 1.5px;
-      box-shadow: 0 4px 12px rgba(15,23,42,0.22);
+    .cm-tab-btn {
+      position: relative;
+      flex: 1 1 auto;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      padding: 7px 6px; margin: 0 3px;
+      border: 1px solid transparent; border-radius: 12px;
+      background: transparent; color: var(--muted); font-family: inherit;
+      font-size: 11.6px; font-weight: 700; cursor: pointer; text-decoration: none;
+      transition: all 0.16s ease; white-space: nowrap;
     }
-    .hdr h1 { margin: 0; font-size: 14.5px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; }
-    .hdr small { display: block; font-size: 10px; opacity: 0.92; font-weight: 600; }
-    .hdr .pill {
-      font-size: 10.5px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
-      background: rgba(255,255,255,0.22); backdrop-filter: blur(8px); white-space: nowrap;
+    .cm-tab-btn:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      left: -3.5px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 1px;
+      height: 18px;
+      background: #d1d9e0;
+      border-radius: 1px;
+      pointer-events: none;
     }
+    html[data-theme="dark"] .cm-tab-btn:not(:last-child)::after {
+      background: rgba(148, 163, 184, 0.28);
+    }
+    .cm-tab-btn.active::after,
+    .cm-tab-btn:has(+ .cm-tab-btn.active)::after {
+      opacity: 0;
+    }
+    .cm-tab-btn:hover { background: var(--primary-soft); color: var(--primary); }
+    .cm-tab-btn.active {
+      background: linear-gradient(135deg, #0d9488 0%, #10b981 100%);
+      color: #fff; box-shadow: 0 6px 14px -4px rgba(13, 148, 136, 0.45);
+    }
+    .cm-nav-badge { font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: rgba(255,255,255,0.28); }
+    .cm-tab-btn:not(.active) .cm-nav-badge { background: var(--accent-soft); color: var(--accent-ink); }
 
-    /* Sticky Master Quick-Toggle Bar ("כן השלמה / לא השלמה" + Quiet Mode) */
-    .master-bar {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      margin: 9px 12px 0; padding: 8px 11px;
-      background: var(--jr-card); border: 1.5px solid var(--jr-border);
-      border-radius: 18px; box-shadow: 0 6px 18px -14px rgba(15, 23, 42, 0.28);
+    .cm-topbar-utils {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      flex-shrink: 0;
     }
-    .switch-wrap {
-      display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;
-      font-weight: 800; font-size: 12px;
+    .cm-icon-btn {
+      width: 26px; height: 26px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--ink-soft);
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 13px;
+      transition: all 0.16s ease;
     }
-    .sw-track {
-      position: relative; width: 42px; height: 24px; border-radius: 999px;
-      background: #cbd5e1; transition: background 0.18s ease; flex-shrink: 0;
+    .cm-icon-btn svg { width: 13px; height: 13px; }
+    .cm-icon-btn:hover { background: var(--primary-soft); border-color: var(--primary-border); color: var(--primary); transform: translateY(-1px); }
+    .cm-icon-btn.spinning svg { animation: cm-spin 0.8s linear infinite; }
+    @keyframes cm-spin { to { transform: rotate(360deg); } }
+
+    .cm-main { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 14px 16px 18px; width: 100%; }
+    body.fullpage-mode .cm-main { max-width: 1140px; margin: 0 auto; padding: 20px 26px 40px; }
+    .cm-main::-webkit-scrollbar { width: 6px; }
+    .cm-main::-webkit-scrollbar-thumb { background: #a7dfd0; border-radius: 999px; }
+
+    .cm-panel { display: none; animation: fadeIn 0.2s ease-out; }
+    .cm-panel.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Onboarding & Privacy Overlay */
+    .cm-onboard-overlay {
+      position: fixed; inset: 0; z-index: 100; padding: 18px 22px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 12px;
+      background: linear-gradient(165deg, rgba(241,251,247,0.96) 0%, rgba(230,249,244,0.97) 55%, rgba(255,249,240,0.98) 100%);
+      backdrop-filter: blur(14px);
     }
-    html[data-theme="dark"] .sw-track { background: #334155; }
-    .sw-track::after {
-      content: ""; position: absolute; top: 3px; right: 3px;
-      width: 18px; height: 18px; border-radius: 50%; background: #fff;
-      box-shadow: 0 2px 5px rgba(15,23,42,0.25); transition: transform 0.18s ease;
+    html[data-theme="dark"] .cm-onboard-overlay { background: rgba(12, 25, 24, 0.97); }
+    .cm-onboard-hero-glass {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: rgba(255,255,255,0.90); border: 1.5px solid var(--border);
+      border-radius: 20px; padding: 13px 16px; box-shadow: var(--shadow-sm);
     }
+    html[data-theme="dark"] .cm-onboard-hero-glass { background: var(--surface); }
+    .cm-onboard-hero-left { display: flex; align-items: center; gap: 12px; }
+    .cm-onboard-hero-left img { width: 52px; height: 52px; border-radius: 16px; object-fit: cover; box-shadow: 0 5px 14px rgba(13,148,136,0.22); flex-shrink: 0; }
+    .cm-onboard-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-size: 10.8px; font-weight: 800; margin-bottom: 4px; }
+    .cm-onboard-title { font-size: 17px; font-weight: 900; color: var(--ink); }
+    .cm-onboard-sub { font-size: 11.8px; color: var(--muted); margin-top: 2px; line-height: 1.48; }
+    .cm-privacy-box { padding: 11px 14px; font-size: 11.6px; line-height: 1.58; background: #ecfdf5; border: 1.5px solid #a7f3d0; border-radius: 14px; color: #065f46; }
+    html[data-theme="dark"] .cm-privacy-box { background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.35); color: #a7f3d0; }
+
+    /* Cards (relative + clean top-right space for the curved '?' badge) */
+    .cm-card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 13px 15px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+    .cm-card.has-q { padding-inline-start: 36px; }
+    .cm-sec-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; flex-wrap: wrap; }
+    .cm-sec-title { font-size: 13.8px; font-weight: 800; color: var(--ink); display: flex; align-items: center; gap: 6px; }
+    .cm-card h3 { font-size: 13.2px; font-weight: 800; color: var(--ink); margin-bottom: 6px; display: flex; align-items: center; gap: 5px; }
+    .cm-card-desc { font-size: 11.5px; color: var(--muted); margin-bottom: 9px; line-height: 1.45; }
+
+    .cm-chip-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .cm-chip {
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink-soft);
+      border-radius: 999px; padding: 5px 11px; font-family: inherit; font-size: 11.3px; font-weight: 700;
+      cursor: pointer; transition: all 0.14s ease; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+    }
+    .cm-chip:hover { border-color: var(--primary-border); color: var(--primary); background: var(--primary-soft); }
+    .cm-chip.active { background: linear-gradient(135deg, #0d9488, #10b981); border-color: transparent; color: #fff; box-shadow: 0 3px 10px -3px rgba(13,148,136,0.45); }
+
+    .cm-btn {
+      border: 1px solid transparent; border-radius: 12px; padding: 7px 13px;
+      font-family: inherit; font-size: 11.8px; font-weight: 800; cursor: pointer;
+      transition: all 0.15s ease; display: inline-flex; align-items: center; justify-content: center; gap: 5px; text-decoration: none;
+    }
+    .cm-btn-primary { background: linear-gradient(135deg, #0d9488 0%, #10b981 100%); color: #fff; box-shadow: 0 5px 14px -4px rgba(13,148,136,0.42); }
+    .cm-btn-primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    .cm-btn-soft { background: var(--primary-soft); color: #0f766e; border-color: var(--primary-border); }
+    .cm-btn-soft:hover { background: #d1fae5; }
+    .cm-btn-sec { background: var(--surface-soft); color: var(--ink-soft); border-color: var(--border); }
+    .cm-btn-sec:hover { border-color: var(--primary-border); color: var(--primary); }
+    .cm-btn-amber { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent-border); }
+    .cm-btn-amber:hover { background: #ffedd5; }
+    .cm-btn-rose { background: #fef2f2; color: #be123c; border-color: #fecdd3; }
+    .cm-btn-rose:hover { background: #ffe4e6; }
+    .cm-btn-sm { padding: 5px 10px; font-size: 11px; border-radius: 9px; }
+
+    /* Calm Stacked Master Controls Card (more breathing room!) */
+    .cm-master-strip {
+      position: relative;
+      display: flex; flex-direction: column; gap: 9px;
+      padding: 11px 14px; padding-inline-start: 38px; margin-bottom: 12px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
+    }
+    .cm-master-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .switch-wrap { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; font-weight: 800; font-size: 12px; color: var(--ink); }
+    .sw-track { position: relative; width: 40px; height: 22px; border-radius: 999px; background: #cbd5e1; transition: background 0.18s ease; flex-shrink: 0; }
+    .sw-track::after { content: ""; position: absolute; top: 3px; right: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(15,23,42,0.22); transition: transform 0.18s ease; }
     .switch-wrap input { display: none; }
-    .switch-wrap input:checked + .sw-track { background: var(--jr-a1); }
+    .switch-wrap input:checked + .sw-track { background: linear-gradient(135deg, #0d9488, #10b981); }
     .switch-wrap input:checked + .sw-track::after { transform: translateX(-18px); }
-    .quiet-pill-btn {
-      border: 1.5px solid var(--jr-border); background: var(--jr-card2); color: var(--jr-muted);
-      border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 800; cursor: pointer;
-      transition: all 0.15s ease; white-space: nowrap;
-    }
-    .quiet-pill-btn.active {
-      border-color: #f59e0b; background: rgba(245, 158, 11, 0.15); color: #b45309;
-    }
 
-    /* Navigation Tabs */
-    .tabs {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
-      padding: 8px 12px 6px;
-    }
-    .tab {
-      border: 1px solid var(--jr-border); background: var(--jr-card);
-      border-radius: 15px; padding: 8px 4px; font-size: 11px; font-weight: 800;
-      color: var(--jr-muted); cursor: pointer; transition: all 0.15s ease;
-    }
-    .tab:hover { border-color: var(--jr-a1); color: var(--jr-text); }
-    .tab.active {
-      color: #fff; background: var(--jr-a1); border-color: var(--jr-a1);
-      box-shadow: 0 6px 14px -6px rgba(13,148,136,0.52);
-    }
+    /* Live Connection Tiles */
+    .cm-ready-wrap { position: relative; margin-bottom: 12px; }
+    .cm-ready-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .cm-ready-tile { background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 8px 11px; font-size: 11px; box-shadow: var(--shadow-sm); }
+    .cm-ready-tile b { display: block; font-size: 11.2px; color: var(--ink); margin-bottom: 2px; }
+    .cm-ready-tile span { color: var(--muted); font-weight: 600; }
+    .cm-ready-tile.ok { border-color: #a7f3d0; background: #f0fdf8; }
+    .cm-ready-tile.ok span { color: #047857; }
+    .cm-ready-tile.warn { border-color: var(--accent-border); background: var(--accent-soft); }
+    .cm-ready-tile.warn span { color: var(--accent-ink); }
+    html[data-theme="dark"] .cm-ready-tile.ok { background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.35); }
+    html[data-theme="dark"] .cm-ready-tile.warn { background: rgba(249,115,22,0.14); border-color: rgba(251,146,60,0.35); }
 
-    .body { padding: 4px 12px 12px; max-height: 485px; overflow-y: auto; }
-    .panel { display: none; }
-    .panel.active { display: block; }
-
-    .card {
-      background: var(--jr-card); border: 1px solid var(--jr-border);
-      border-radius: 20px; padding: 12px 13px; margin-bottom: 10px;
-      box-shadow: 0 8px 20px -16px rgba(15, 23, 42, 0.25);
-    }
-    .card h3 { margin: 0 0 8px; font-size: 12.5px; font-weight: 800; color: var(--jr-a1); }
-
-    .btn {
-      border: none; border-radius: 999px; padding: 8px 13px; font-weight: 800; font-size: 11.5px;
-      cursor: pointer; background: linear-gradient(135deg, var(--jr-a1), var(--jr-a2)); color: #fff;
-      transition: transform 0.12s ease, filter 0.12s ease; font-family: inherit;
-    }
-    .btn:hover { filter: brightness(1.06); }
-    .btn.sec { background: var(--jr-card2); color: var(--jr-text); border: 1px solid var(--jr-border); }
-    .btn.coral { background: linear-gradient(135deg, #f43f5e, #fb7185); color: #fff; }
-    .btn.amber { background: linear-gradient(135deg, #f59e0b, #ea580c); color: #fff; }
-    .btn.sm { padding: 6px 10px; font-size: 10.8px; }
-    .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-
-    input[type="text"], input[type="search"], input[type="number"], input[type="time"], select {
-      width: 100%; padding: 8px 11px; border: 1px solid var(--jr-border);
-      border-radius: 13px; font-size: 12px; margin-bottom: 6px;
-      background: var(--jr-card2); color: var(--jr-text); font-family: inherit;
-    }
-    label.chk {
-      display: flex; align-items: center; gap: 8px; font-size: 11.5px;
-      margin-bottom: 7px; cursor: pointer; font-weight: 600;
-    }
-    label.chk input { accent-color: var(--jr-a1); }
-
-    .meter { height: 7px; background: var(--jr-card2); border-radius: 999px; overflow: hidden; margin: 5px 0 9px; }
-    .meter > div { height: 100%; background: linear-gradient(90deg, var(--jr-a1), var(--jr-a3)); width: 0%; border-radius: 999px; transition: width 0.3s ease; }
-
-    /* Since-Last-Ack Strip */
-    .ack-strip {
-      display: flex; flex-direction: column; gap: 7px;
-      padding: 10px 12px; border-radius: 18px; margin-bottom: 10px;
-      background: linear-gradient(135deg, var(--jr-soft), var(--jr-card));
-      border: 1.5px solid rgba(13, 148, 136, 0.25);
-    }
-    .ack-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; font-weight: 800; }
-    .ack-sub { font-size: 10.8px; color: var(--jr-muted); font-weight: 600; }
-
-    /* Rich Filter Pills inside Extension */
-    .filter-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 7px; }
-    .fchip {
-      border: 1px solid var(--jr-border); background: var(--jr-card2); color: var(--jr-muted);
-      border-radius: 999px; padding: 4px 9px; font-size: 10.8px; font-weight: 700; cursor: pointer;
-      transition: all 0.14s ease; font-family: inherit;
-    }
-    .fchip:hover { border-color: var(--jr-a1); color: var(--jr-text); }
-    .fchip.active { background: var(--jr-a1); border-color: var(--jr-a1); color: #fff; }
-    .filter-inline-row { display: grid; grid-template-columns: 1fr 112px; gap: 6px; margin-bottom: 6px; }
-    .filter-inline-row input, .filter-inline-row select { margin-bottom: 0; }
-
-    /* Job Card Items in List */
+    /* Jobs Grid + Compact Translucent Company Background Cards (v10.9) */
+    .cm-jobs-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    body.fullpage-mode .cm-jobs-grid { grid-template-columns: repeat(3, 1fr); }
     .job-item {
-      border: 1.5px solid var(--jr-border); border-radius: 17px;
-      padding: 10px 12px; margin-bottom: 7px; background: var(--jr-card2);
-      cursor: pointer; transition: all 0.15s ease;
+      position: relative; overflow: hidden; isolation: isolate;
+      background: var(--surface-soft); border: 1px solid var(--border); border-radius: 15px;
+      padding: 11px 13px; cursor: pointer; transition: all 0.16s ease;
+      display: flex; flex-direction: column; justify-content: space-between;
     }
-    .job-item:hover {
-      border-color: var(--jr-a1); background: var(--jr-card);
-      transform: translateY(-1px); box-shadow: 0 8px 18px -12px rgba(13, 148, 136, 0.35);
+    .job-item:hover { background: var(--surface); border-color: var(--primary-border); transform: translateY(-2px); box-shadow: var(--shadow-hover); }
+    .job-item.co-cartoon { border: 1.8px solid #1e293b; box-shadow: 2px 3px 0 rgba(15, 23, 42, 0.14); }
+    html[data-theme="dark"] .job-item.co-cartoon { border-color: #5eead4; box-shadow: 2px 3px 0 rgba(45, 212, 191, 0.22); }
+    .job-item > *:not(.co-bg-layer) { position: relative; z-index: 2; }
+    .co-bg-layer {
+      position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; pointer-events: none;
+    }
+    .co-bg-img {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.30;
+      transform: scale(1.02); transition: transform 0.24s ease, opacity 0.2s ease;
+    }
+    .co-bg-img.is-sq { object-fit: contain; padding: 12px; opacity: 0.24; }
+    .co-bg-img.is-mascot { width: 72px; height: 72px; inset: auto auto 6px 8px; object-fit: contain; opacity: 0.20; }
+    .job-item:hover .co-bg-img { transform: scale(1.06); opacity: 0.38; }
+    .co-bg-scrim {
+      position: absolute; inset: 0;
+      background: linear-gradient(155deg, rgba(255,255,255,0.82) 0%, rgba(255,255,255,0.72) 52%, rgba(255,255,255,0.88) 100%);
+      backdrop-filter: blur(0.8px);
+    }
+    html[data-theme="dark"] .co-bg-scrim {
+      background: linear-gradient(155deg, rgba(19,38,36,0.86) 0%, rgba(19,38,36,0.78) 52%, rgba(19,38,36,0.92) 100%);
+    }
+    .co-bg-wm {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: 900; color: var(--primary); opacity: 0.085;
+      transform: rotate(-10deg); text-align: center; padding: 10px; user-select: none;
     }
     .job-item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
-    .job-item-title { font-weight: 800; font-size: 12.5px; color: var(--jr-text); line-height: 1.3; }
-    .score-pill {
-      font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
-      background: var(--jr-soft); color: var(--jr-a1); white-space: nowrap; flex-shrink: 0;
-    }
-    .job-item-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
-    .mini-tag {
-      font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
-      background: var(--jr-card); border: 1px solid var(--jr-border); color: var(--jr-muted);
-    }
-    .mini-tag.direct { border-color: rgba(16, 185, 129, 0.35); color: #047857; background: rgba(16, 185, 129, 0.1); }
-    .job-item-sum { font-size: 11px; color: var(--jr-muted); margin-top: 5px; line-height: 1.38; }
+    .job-item-title { font-weight: 800; font-size: 12.6px; color: var(--ink); line-height: 1.32; }
+    .score-pill { font-size: 10.6px; font-weight: 800; padding: 2px 9px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary-border); white-space: nowrap; flex-shrink: 0; }
+    .job-item-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .mini-tag { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); color: var(--ink-soft); }
+    .mini-tag.direct, .mini-tag.cached { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+    .mini-tag.drive { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-ink); }
+    .job-item-sum { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
 
-    /* Inline Rich Job Detail View (Like Website — NO instant jump away!) */
+    /* Form Controls */
+    input[type="text"], input[type="search"], input[type="number"], input[type="time"], input[type="email"], input[type="url"], textarea, select {
+      width: 100%; padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: 10px;
+      font-size: 11.8px; background: var(--surface); color: var(--ink); font-family: inherit;
+    }
+    textarea { resize: vertical; min-height: 52px; }
+    input:focus, textarea:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(13,148,136,0.14); }
+
+    label.cm-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 3px; cursor: pointer; }
+    .cm-toggle-title { font-size: 12px; font-weight: 700; color: var(--ink); }
+    .cm-toggle-sub { font-size: 10.6px; color: var(--muted); margin-top: 1px; }
+    label.cm-toggle-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); flex-shrink: 0; cursor: pointer; }
+
+    .row { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+    .field-lbl { display: block; font-size: 11.2px; font-weight: 800; color: var(--ink-soft); margin-bottom: 4px; }
+    .muted { color: var(--muted); font-size: 11.1px; }
+
+    .item { border: 1px solid var(--border); border-radius: 12px; padding: 8px 11px; margin-bottom: 6px; background: var(--surface-soft); }
+    .dial-opt { display: flex; gap: 8px; align-items: flex-start; padding: 9px 11px; border: 1.5px solid var(--border); border-radius: 13px; cursor: pointer; background: var(--surface-soft); transition: all 0.14s ease; }
+    .dial-opt.sel { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 2px rgba(13,148,136,0.12); }
+    .dial-opt input { margin-top: 2px; accent-color: var(--primary); }
+
+    .meter { height: 7px; background: var(--border); border-radius: 999px; overflow: hidden; margin: 6px 0 9px; }
+    .meter > div { height: 100%; background: linear-gradient(90deg, #0d9488, #10b981, #f97316); width: 0%; border-radius: 999px; transition: width 0.3s ease; }
+
+    /* Job Detail & Copyable Answers */
     .detail-pane { display: none; }
     .detail-pane.active { display: block; }
-    .detail-box {
-      background: var(--jr-card2); border: 1px solid var(--jr-border);
-      border-radius: 15px; padding: 9px 11px; margin-top: 8px;
-    }
-    .detail-box-title { font-size: 11.5px; font-weight: 800; color: var(--jr-a1); margin-bottom: 5px; }
-    .detail-list { margin: 0; padding-inline-start: 16px; font-size: 11.5px; color: var(--jr-text); }
-    .detail-list li { margin-bottom: 3px; line-height: 1.4; }
-    .skill-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-    .skill-tag {
-      font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
-      background: var(--jr-soft); color: var(--jr-a1);
-    }
-    .detail-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+    .detail-box { position: relative; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 13px; padding: 10px 12px; margin-top: 9px; }
+    .detail-box.has-q { padding-inline-start: 36px; }
+    .detail-box-title { font-size: 12px; font-weight: 800; color: var(--primary); margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; }
+    .detail-list { margin: 0; padding-inline-start: 16px; font-size: 11.7px; color: var(--ink); }
+    .detail-list li { margin-bottom: 3px; line-height: 1.44; }
+    .skill-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+    .skill-tag { font-size: 10.7px; font-weight: 700; padding: 3px 9px; border-radius: 8px; background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary-border); }
+    .qa-copy-row { display: flex; align-items: center; justify-content: space-between; gap: 7px; padding: 5px 9px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; font-size: 11px; margin-bottom: 5px; }
+    .qa-copy-val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; color: var(--ink-soft); }
 
-    .item {
-      border: 1px solid var(--jr-border); border-radius: 15px;
-      padding: 9px 11px; margin-bottom: 7px; background: var(--jr-card2);
+    /* Collapsible Profile Card */
+    details.jr-acc { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 11px 14px; padding-inline-start: 38px; margin-bottom: 12px; box-shadow: var(--shadow-sm); }
+    details.jr-acc > summary { cursor: pointer; font-weight: 800; font-size: 13px; color: var(--ink); list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    details.jr-acc > summary::-webkit-details-marker { display: none; }
+    details.jr-acc[open] > summary { margin-bottom: 10px; padding-bottom: 7px; border-bottom: 1px solid var(--border); }
+
+    .cm-customize-tip {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-top: 4px; padding: 9px 13px; border-radius: 14px;
+      background: var(--accent-soft); border: 1px solid var(--accent-border); color: var(--accent-ink);
+      font-size: 11.4px; font-weight: 700; cursor: pointer;
     }
-    .sync-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 8px; }
-    .sync-chip {
-      border-radius: 13px; padding: 7px 9px; background: var(--jr-card2);
-      border: 1px solid var(--jr-border); font-size: 10.5px; font-weight: 700; color: var(--jr-muted);
+    .cm-customize-tip:hover { background: #ffedd5; }
+
+    .toast {
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 280;
+      padding: 7px 16px; border-radius: 999px; background: #0e2a27; color: #fff;
+      font-size: 11.8px; font-weight: 700; box-shadow: var(--shadow-md);
+      opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
     }
-    .sync-chip b { display: block; color: var(--jr-text); font-size: 11.8px; margin-top: 1px; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-    .muted { color: var(--jr-muted); font-size: 11px; }
-    .toast { font-size: 11.5px; font-weight: 800; color: var(--jr-a1); text-align: center; min-height: 16px; margin-top: 4px; }
-    .dial-opt {
-      display: flex; gap: 9px; align-items: flex-start; padding: 10px 11px;
-      border: 1.5px solid var(--jr-border); border-radius: 16px;
-      margin-bottom: 7px; cursor: pointer; background: var(--jr-card2);
-      transition: all 0.14s ease;
-    }
-    .dial-opt.sel {
-      border-color: var(--jr-a1); background: var(--jr-card);
-      box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.14);
-    }
-    .dial-opt input { margin-top: 2px; accent-color: var(--jr-a1); }
+    .toast.show { opacity: 1; }
   </style>
 </head>
-<body>
-  <div class="hdr">
-    <div class="hdr-brand">
-      <img src="icons/icon48.png" alt="Job Radar Mascot" />
-      <div>
-        <h1>Job Radar Copilot</h1>
-        <small>גרסה v10.2 • Anti-Bot + פרטי משרה</small>
+<body class="popup-mode">
+  <!-- First-Run Onboarding & Privacy Overlay (also reachable from Settings) -->
+  <div id="onboarding-overlay" class="cm-onboard-overlay" hidden>
+    <div class="cm-onboard-hero-glass">
+      <div class="cm-onboard-hero-left">
+        <img src="icons/icon128.png" alt="Job Radar Mascot" />
+        <div>
+          <div class="cm-onboard-badge">🌿 Job Radar Copilot Pro v10.6</div>
+          <div class="cm-onboard-title">היי! ברוכים הבאים לעוזר החמוד שלך לחיפוש עבודה</div>
+          <div class="cm-onboard-sub">מחבר את המשתמש שלך, את הקו״ח שלך ב-Google Drive ואת בנק 60 השאלות הישראלי והבינלאומי — כדי לחסוך לך שעות ולהקפיץ רק משרות ששווה לפתוח.</div>
+        </div>
+      </div>
+      <button type="button" id="btn-onboard-close-x" class="cm-icon-btn" title="סגור">✕</button>
+    </div>
+
+    <div class="cm-card" style="margin-bottom:0;">
+      <div class="grid-2" style="gap:12px;margin-bottom:9px;">
+        <div>
+          <div style="font-size:12.4px;font-weight:800;color:var(--primary);margin-bottom:4px;">🌱 מתחילים ב-3 צעדים קלים:</div>
+          <div style="font-size:11.5px;color:var(--ink-soft);line-height:1.55;">
+            1. פתח פעם אחת את <b>אתר Job Radar</b> — החשבון והקו״ח מ-Drive מסתנכרנים אוטומטית.<br/>
+            2. בלשונית <b>🎯 העדפות</b> בחר מה מעניין אותך ושמור (וכדאי לחסום Senior אם אתה סטודנט).<br/>
+            3. לחץ <b>🧹 אפס — רק חדשות</b> כדי להתחיל מדף חלק.
+          </div>
+        </div>
+        <div>
+          <div style="font-size:12.4px;font-weight:800;color:var(--primary);margin-bottom:4px;">🚀 ובהמשך בעבודה השוטפת:</div>
+          <div style="font-size:11.5px;color:var(--ink-soft);line-height:1.55;">
+            • בכל משרה בתוסף אפשר להעתיק תשובות מוכנות (מותאמות לשם החברה!) בלחיצה אחת.<br/>
+            • קובצי PDF מ-Drive יורדים ל-IndexedDB מקומי מהיר ומצורפים אוטומטית בטפסי הגשה.<br/>
+            • לחץ על עיגול ה-<b>?</b> הקטן בפינה הימנית של כל אזור כשתרצה הסבר קצר וברור.
+          </div>
+        </div>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:7px;">
+        <label class="cm-toggle-row">
+          <div><div class="cm-toggle-title">⚡ השלמת טפסים אוטומטית (מצב Copilot — עוצר לפני Submit)</div><div class="cm-toggle-sub">ניתן לכיבוי בכל רגע בראש התוסף</div></div>
+          <input type="checkbox" id="ob-autofill-on" checked />
+        </label>
+        <label class="cm-toggle-row">
+          <div><div class="cm-toggle-title">🔔 ספור והתרע רק על משרות חדשות מאז האיפוס האחרון</div><div class="cm-toggle-sub">בלי רעש ובלי משרות ישנות</div></div>
+          <input type="checkbox" id="ob-since-ack" checked />
+        </label>
       </div>
     </div>
-    <span id="hdrSync" class="pill">⏳ טוען...</span>
+
+    <div class="cm-privacy-box">
+      <strong>🔒 פרטיות 100% אצלך בדפדפן:</strong>
+      כל הפרטים האישיים, השמות, השאלות וההעדפות נשמרים מקומית ב-<code>chrome.storage.local</code> בלבד, וקובצי הקו״ח הגדולים ב-<code>IndexedDB</code> פרטי של התוסף (או ישר מכספת Google Drive שלך דרך החשבון המאומת). התוסף לעולם לא סורק את LinkedIn ברקע, לא שולח נתונים לצד ג׳, עוצר ב-CAPTCHA, ולא ממלא ת״ז או בדיקות רקע אוטומטית.
+    </div>
+
+    <div class="row">
+      <button type="button" id="btn-onboard-prefs" class="cm-btn cm-btn-soft" style="flex:1;">🎯 הגדר העדפות קודם</button>
+      <button type="button" id="btn-onboard-finish" class="cm-btn cm-btn-primary" style="flex:1.4;padding:10px 16px;font-size:13px;">בואו נתחיל! 🌿</button>
+    </div>
   </div>
 
-  <!-- Master Quick Control Bar: Instant Autofill ON/OFF + Zero-Popup Quiet Toggle -->
-  <div class="master-bar">
-    <label class="switch-wrap" title="כבה או הפעל השלמת טפסים אוטומטית בלחיצה">
-      <input type="checkbox" id="masterAutofillToggle" checked />
-      <span class="sw-track"></span>
-      <span id="masterAutofillLabel">⚡ השלמה: פעילה</span>
-    </label>
-    <button type="button" id="quickQuietHudBtn" class="quiet-pill-btn" title="הסתר חלונית צפה בטפסים (אפס קפיצות)">🔕 אל תקפוץ בטפסים</button>
+  <!-- Natural Floating Help Popover -->
+  <div id="helpPopover" class="jr-help-pop" hidden>
+    <div class="jr-help-pop-head">
+      <span id="helpPopTitle" class="jr-help-pop-title">הסבר</span>
+      <button type="button" id="helpPopClose" class="jr-help-pop-x" aria-label="סגור">✕</button>
+    </div>
+    <div id="helpPopBody" class="jr-help-pop-body"></div>
   </div>
 
-  <div class="tabs" role="tablist">
-    <button class="tab active" data-t="alerts" role="tab">🔔 משרות</button>
-    <button class="tab" data-t="apply" role="tab">⚡ הגשה</button>
-    <button class="tab" data-t="qa" role="tab">💬 שאלות</button>
-    <button class="tab" data-t="settings" role="tab">⚙️ בקרה</button>
-  </div>
+  <!-- Clean, Airy, Mascot-Green Topbar (No Guide Icon clutter!) -->
+  <header class="cm-topbar">
+    <div class="cm-topbar-brand">
+      <a class="cm-logo-ring" href="https://job-radar-web.7267134.workers.dev" target="_blank" rel="noopener" title="פתח את אתר Job Radar ↗">
+        <img src="icons/icon48.png" alt="Job Radar" class="cm-logo" />
+      </a>
+      <span id="hdrSync" class="cm-status-pill disconnected">
+        <span class="cm-dot"></span>
+        <span id="hdrSyncTxt">בודק...</span>
+      </span>
+    </div>
 
-  <div class="body">
-    <!-- TAB 1: SINCE-LAST-ACK JOBS, RICH FILTERS & INLINE JOB DETAILS -->
-    <section id="p-alerts" class="panel active">
-      <!-- List Mode -->
+    <nav class="cm-topbar-nav" role="tablist">
+      <button type="button" class="cm-tab-btn active" data-t="alerts" role="tab">
+        <span>🔔 משרות</span>
+        <span id="navUnreadBadge" class="cm-nav-badge" hidden>0</span>
+      </button>
+      <button type="button" class="cm-tab-btn" data-t="prefs" role="tab"><span>🎯 העדפות</span></button>
+      <button type="button" class="cm-tab-btn" data-t="apply" role="tab"><span>⚡ הגשה וקו״ח</span></button>
+      <button type="button" class="cm-tab-btn" data-t="qa" role="tab"><span>💬 שאלות</span></button>
+      <button type="button" class="cm-tab-btn" data-t="settings" role="tab"><span>⚙️ בקרה</span></button>
+      <a class="cm-tab-btn" href="https://job-radar-web.7267134.workers.dev" target="_blank" rel="noopener" title="פתח את אתר Job Radar"><span>🌐 לאתר</span></a>
+    </nav>
+
+    <div class="cm-topbar-utils">
+      <button type="button" id="hdrPollBtn" class="cm-icon-btn" title="רענן ובדוק משרות חדשות עכשיו">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+      </button>
+      <button type="button" id="btnExpandFull" class="cm-icon-btn" title="פתח במסך מלא">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="cm-main">
+    <!-- TAB 1: JOBS -->
+    <section id="p-alerts" class="cm-panel active">
       <div id="alertsListView">
-        <div class="ack-strip">
-          <div class="ack-top">
-            <span id="lastAckTitle">🕒 משרות חדשות מאז העדכון האחרון</span>
-            <span id="notifsTodayBadge" class="mini-tag">🔔 0/3 היום</span>
+        <!-- Universal Active-Tab Fallback Card (Works on ANY website, even opened directly from Job Radar or general pages!) -->
+        <div class="cm-card has-q" style="background:linear-gradient(135deg,#ecfdf5 0%,#ffffff 100%);border-color:var(--primary-border);">
+          <button type="button" class="jr-q-corner" data-help="sec_active_page" aria-label="עזרה">?</button>
+          <div class="cm-sec-row" style="margin-bottom:6px;">
+            <div class="cm-sec-title" style="font-size:13px;"><span>⚡ עוזר לדף הפתוח עכשיו (כל אתר!)</span></div>
+            <span id="activeTabHostBadge" class="mini-tag direct">בודק לשונית...</span>
           </div>
-          <div id="lastAckSub" class="ack-sub">טוען נתוני סנכרון...</div>
-          <div class="row">
-            <button id="pollNowBtn" class="btn sm">🔄 בדוק חדשות עכשיו</button>
-            <button id="ackAlertsBtn" class="btn sec sm" title="אפס מונה והצג בהמשך רק משרות שיעלו מעכשיו">✅ עדכן ואפס מונה</button>
-            <button id="openRadarBtn" class="btn sec sm">🌐 פתח אתר</button>
+          <div id="activeTabCtxLine" class="muted" style="margin-bottom:8px;font-weight:700;"></div>
+          <div class="row" style="gap:7px;">
+            <button type="button" id="universalFillBtn" class="cm-btn cm-btn-primary cm-btn-sm" style="flex:1.2;">⚡ השלם דף זה עכשיו</button>
+            <button type="button" id="universalHudBtn" class="cm-btn cm-btn-soft cm-btn-sm" style="flex:1;">🪟 פתח חלונית צפה כאן</button>
+            <button type="button" id="universalClipBtn" class="cm-btn cm-btn-sec cm-btn-sm">📋 שמור משרה</button>
+          </div>
+          <div id="universalFillStatus" class="muted" style="margin-top:6px;font-weight:700;color:var(--primary);min-height:14px;"></div>
+        </div>
+
+        <!-- Calm Stacked Master Control Box (breathing room!) -->
+        <div class="cm-master-strip">
+          <button type="button" class="jr-q-corner" data-help="sec_master" aria-label="עזרה">?</button>
+          <div class="cm-master-row">
+            <label class="switch-wrap">
+              <input type="checkbox" id="masterAutofillToggle" checked />
+              <span class="sw-track"></span>
+              <span id="masterAutofillLabel">⚡ השלמת טפסים: פעילה</span>
+            </label>
+            <button type="button" id="quickQuietHudBtn" class="cm-chip">🔕 אל תקפוץ בטפסים</button>
+          </div>
+          <div class="cm-master-row" style="padding-top:6px;border-top:1px dashed var(--border);">
+            <div class="row">
+              <span id="notifsTodayBadge" class="mini-tag">🔔 0/3 היום</span>
+              <span id="lastAckTitle" class="muted" style="font-weight:700;"></span>
+            </div>
+            <div class="row">
+              <button type="button" id="pollNowBtn" class="cm-btn cm-btn-soft cm-btn-sm">🔄 בדוק חדשות</button>
+              <button type="button" id="ackAlertsBtn" class="cm-btn cm-btn-amber cm-btn-sm">🧹 אפס — רק חדשות</button>
+            </div>
           </div>
         </div>
 
-        <div class="card">
-          <div class="row" style="justify-content:space-between;margin-bottom:7px">
-            <h3 style="margin:0">🎯 סינון ובקרה (<span id="alertsVisibleCnt">0</span>)</h3>
+        <!-- Live Connection Readiness Tiles -->
+        <div class="cm-ready-wrap">
+          <div class="cm-ready-grid">
+            <div id="chkSyncTile" class="cm-ready-tile"><b>1. חיבור משתמש</b><span>בודק...</span></div>
+            <div id="chkCvTile" class="cm-ready-tile"><b>2. קו״ח Drive</b><span>בודק...</span></div>
+            <div id="chkPrefsTile" class="cm-ready-tile"><b>3. העדפות שמורות</b><span>בודק...</span></div>
+            <div id="chkResetTile" class="cm-ready-tile"><b>4. איפוס לחדשות</b><span>בודק...</span></div>
+          </div>
+        </div>
+
+        <!-- Jobs List Card -->
+        <div class="cm-card has-q">
+          <button type="button" class="jr-q-corner" data-help="sec_jobs" aria-label="עזרה">?</button>
+          <div class="cm-sec-row">
+            <div class="cm-sec-title">
+              <span>🌿 משרות חדשות רלוונטיות</span>
+              <span class="score-pill" id="alertsVisibleCnt">0</span>
+            </div>
             <span id="syncCityShort" class="mini-tag">📍 לוד</span>
           </div>
-          <div class="filter-inline-row">
-            <input type="search" id="alertSearchInput" placeholder="🔍 חפש תפקיד, חברה או כלי..." />
-            <select id="quickRadiusSel" aria-label="רדיוס מרחק">
+
+          <div class="row" style="margin-bottom:9px;flex-wrap:nowrap;">
+            <input type="search" id="alertSearchInput" placeholder="🔍 חפש תפקיד, חברה או טכנולוגיה..." style="flex:1;" />
+            <select id="quickRadiusSel" aria-label="רדיוס מרחק" style="width:130px;flex-shrink:0;">
               <option value="0">כל מרחק</option>
               <option value="15">עד 15 ק"מ</option>
               <option value="30">עד 30 ק"מ</option>
@@ -299,32 +636,54 @@
               <option value="120">עד 120 ק"מ</option>
             </select>
           </div>
-          <div id="alertDomainChips" class="filter-chips"></div>
-          <div id="alertQuickChips" class="filter-chips"></div>
-          <div class="muted" style="margin-bottom:7px">👆 לחץ על כל משרה להצגת מלוא הפרטים והדרישות כאן (בלי לקפוץ ישר לאתר).</div>
-          <div id="alertsList"></div>
+
+          <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+            <div id="alertDomainChips" class="cm-chip-group"></div>
+            <div id="alertQuickChips" class="cm-chip-group"></div>
+          </div>
+
+          <div id="activePrefsSummary" class="muted" style="margin-bottom:9px;font-weight:600;"></div>
+          <div id="alertsList" class="cm-jobs-grid"></div>
+        </div>
+
+        <div id="goToPrefsTip" class="cm-customize-tip" role="button" tabindex="0">
+          <span>🎯 רוצה דיוק גבוה יותר? הגדר תחום, רמה ומילות החרגה בלשונית ההעדפות</span>
+          <span style="flex-shrink:0;font-weight:900;">להעדפות ←</span>
         </div>
       </div>
 
-      <!-- Rich Inline Job Details View (Opens on click — zero forced tab jump!) -->
+      <!-- Inline Job Detail View -->
       <div id="jobDetailPane" class="detail-pane">
-        <div class="card">
-          <div class="row" style="justify-content:space-between;margin-bottom:8px">
-            <button id="detailBackBtn" class="btn sec sm">→ חזרה לרשימת המשרות</button>
-            <span id="detailScorePill" class="score-pill">✨ 85%</span>
+        <div class="cm-card">
+          <div class="cm-sec-row" style="margin-bottom:8px;">
+            <button type="button" id="detailBackBtn" class="cm-btn cm-btn-sec cm-btn-sm">→ חזרה לרשימת המשרות</button>
+            <div class="row">
+              <span id="detailScorePill" class="score-pill">✨ 85%</span>
+              <button type="button" id="detailPrepareApplyBtn" class="cm-btn cm-btn-primary cm-btn-sm">⚡ הכן תשובות לטופס</button>
+            </div>
           </div>
-          <div id="detailTitle" style="font-size:15px;font-weight:800;line-height:1.3"></div>
-          <div id="detailCompLoc" class="muted" style="font-weight:700;margin-top:3px"></div>
-          <div id="detailTags" class="job-item-meta" style="margin-top:7px"></div>
+          <div id="detailTitle" style="font-size:15.5px;font-weight:900;color:var(--ink);"></div>
+          <div id="detailCompLoc" class="muted" style="font-weight:700;margin-top:3px;"></div>
+          <div id="detailTags" class="job-item-meta" style="margin-top:6px;"></div>
 
-          <div id="detailOverviewBox" class="detail-box">
-            <div class="detail-box-title">🎯 מה כוללת המשרה</div>
-            <ul id="detailOverviewList" class="detail-list"></ul>
+          <div class="detail-box has-q" style="background:var(--primary-soft);border-color:var(--primary-border);">
+            <button type="button" class="jr-q-corner" data-help="sec_job_qa" aria-label="עזרה">?</button>
+            <div class="detail-box-title">
+              <span>💬 תשובות מוכנות להעתקה למשרה זו</span>
+              <button type="button" id="detailEditProfileBtn" class="cm-btn cm-btn-sec cm-btn-sm">✏️ ערוך פרטים</button>
+            </div>
+            <div id="detailQuickQaList"></div>
           </div>
 
-          <div id="detailMustBox" class="detail-box">
-            <div class="detail-box-title">✅ דרישות חובה</div>
-            <ul id="detailMustList" class="detail-list"></ul>
+          <div class="grid-2" style="margin-top:9px;">
+            <div id="detailOverviewBox" class="detail-box" style="margin-top:0;">
+              <div class="detail-box-title">🎯 מה כוללת המשרה</div>
+              <ul id="detailOverviewList" class="detail-list"></ul>
+            </div>
+            <div id="detailMustBox" class="detail-box" style="margin-top:0;">
+              <div class="detail-box-title">✅ דרישות חובה</div>
+              <ul id="detailMustList" class="detail-list"></ul>
+            </div>
           </div>
 
           <div id="detailSkillsBox" class="detail-box">
@@ -332,183 +691,341 @@
             <div id="detailSkillsTags" class="skill-tags"></div>
           </div>
 
-          <div id="detailNiceBox" class="detail-box" style="display:none">
+          <div id="detailNiceBox" class="detail-box" style="display:none;">
             <div class="detail-box-title">✨ יתרונות</div>
             <ul id="detailNiceList" class="detail-list"></ul>
           </div>
 
-          <div class="detail-actions">
-            <button id="detailOpenApplyBtn" class="btn">🚀 פתח להגשה ↗</button>
-            <button id="detailSaveBtn" class="btn sec">🔖 שמור ל-CRM</button>
-            <button id="detailMarkAppliedBtn" class="btn sec">✅ סמן כהוגש</button>
-            <button id="detailHideBtn" class="btn coral">🚫 אל תציג יותר</button>
+          <div class="grid-4" style="margin-top:11px;">
+            <button type="button" id="detailOpenApplyBtn" class="cm-btn cm-btn-primary cm-btn-sm">🚀 פתח להגשה ↗</button>
+            <button type="button" id="detailSaveBtn" class="cm-btn cm-btn-soft cm-btn-sm">🔖 שמור CRM</button>
+            <button type="button" id="detailMarkAppliedBtn" class="cm-btn cm-btn-sec cm-btn-sm">✅ סמן כהוגש</button>
+            <button type="button" id="detailHideBtn" class="cm-btn cm-btn-rose cm-btn-sm">🚫 אל תציג יותר</button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- TAB 2: APPLY, 4-MODE DIAL, BATCH & CV CACHE -->
-    <section id="p-apply" class="panel">
-      <div class="card">
-        <h3>📡 סנכרון ומכסת אנטי-בוט</h3>
-        <div id="syncInfo" class="muted" style="margin-bottom:7px">בודק חיבור...</div>
-        <div class="sync-grid">
-          <div class="sync-chip">📍 מיקום ורדיוס<b id="syncCityVal">לוד • 45 ק"מ</b></div>
-          <div class="sync-chip">🚫 חוקי הסתרה<b id="syncHideVal">0 פעילים</b></div>
-          <div class="sync-chip">💬 בנק שאלות<b id="syncQaVal">34 כללים</b></div>
-          <div class="sync-chip">⭐ חיפושים שמורים<b id="syncPresetVal">0</b></div>
+    <!-- TAB 2: WATCHLIST PREFERENCES -->
+    <section id="p-prefs" class="cm-panel">
+      <div class="cm-card has-q">
+        <button type="button" class="jr-q-corner" data-help="sec_prefs" aria-label="עזרה">?</button>
+        <div class="cm-sec-row">
+          <div>
+            <h3>🎯 שמירת העדפות להקפצת משרות</h3>
+            <div class="muted">בוחרים פעם אחת מה מעניין אותך, והתוסף מסנן מיד ומתריע רק על משרות חדשות מתאימות.</div>
+          </div>
         </div>
-        <div class="muted" id="dailyCapTxt">הגשות מצב 3 היום: 0/10</div>
-        <div class="meter"><div id="dailyCapBar"></div></div>
-      </div>
+        <div class="cm-chip-group" style="margin-bottom:11px;">
+          <button type="button" id="presetStudentBtn" class="cm-chip">🎓 סטודנט/ג׳וניור + חסום Senior</button>
+          <button type="button" id="presetCyberDevBtn" class="cm-chip">🛡️ סייבר + פיתוח</button>
+          <button type="button" id="presetClearBtn" class="cm-chip">↺ נקה</button>
+        </div>
 
-      <div class="card">
-        <h3>🎛️ בורר מצבי עבודה (4 מצבים)</h3>
-        <label class="dial-opt" id="lblObserver">
-          <input type="radio" name="dial" value="observer" />
-          <div><b>מצב 0 — תצפית ושמירה בלבד (Observer)</b><div class="muted">לא ממלא אוטומטית; כפתור ממוזער לשמירה וזיהוי כפילויות.</div></div>
-        </label>
-        <label class="dial-opt" id="lblCopilot">
-          <input type="radio" name="dial" value="copilot" />
-          <div><b>מצב 1 — עוזר חכם (Copilot, ברירת מחדל)</b><div class="muted">ממלא הכל + קו"ח ועוצר לאישור Submit ידני שלך.</div></div>
-        </label>
-        <label class="dial-opt" id="lblBatch">
-          <input type="radio" name="dial" value="batch" />
-          <div><b>מצב 2 — סבב מונחה (Batch Runner)</b><div class="muted">פותח משרות מ-Job Radar אחת-אחת, ממלא ומעביר ל"הבא בתור".</div></div>
-        </label>
-        <label class="dial-opt" id="lblSafeAuto">
-          <input type="radio" name="dial" value="safe_auto" />
-          <div><b>מצב 3 — אוטו-בטוח (Direct ATS בלבד)</b><div class="muted">רק Comeet/Greenhouse/Lever/Ashby • חסום ב-LinkedIn • עוצר ב-CAPTCHA.</div></div>
-        </label>
-      </div>
+        <div class="grid-3" style="margin-bottom:10px;">
+          <div><span class="field-lbl">תחומים מועדפים:</span><div id="prefDomainChips" class="cm-chip-group"></div></div>
+          <div><span class="field-lbl">רמת ניסיון / סטטוס:</span><div id="prefLevelChips" class="cm-chip-group"></div></div>
+          <div><span class="field-lbl">אופן עבודה:</span><div id="prefWorkModeChips" class="cm-chip-group"></div></div>
+        </div>
 
-      <div class="card">
-        <h3>🚀 תור הגשה פעיל + Job Clipper</h3>
-        <div id="batchStatusTxt" class="muted" style="margin-bottom:8px">אין סבב פעיל כרגע.</div>
+        <div class="grid-2" style="margin-bottom:9px;">
+          <div><span class="field-lbl">מילות מפתח מועדפות (בפסיקים):</span><input type="text" id="prefIncludeKw" placeholder="python, soc, react, automation" /></div>
+          <div><span class="field-lbl">מילות החרגה — אל תציג (בפסיקים):</span><input type="text" id="prefExcludeKw" placeholder="senior, staff, lead, director, 5+ years" /></div>
+        </div>
+
+        <div class="grid-3" style="margin-bottom:11px;">
+          <div><span class="field-lbl">עיר מוצא:</span><input type="text" id="prefCityInput" placeholder="לוד / תל אביב" /></div>
+          <div><span class="field-lbl">רדיוס מקס׳ (ק"מ, 0=הכל):</span><input type="number" id="prefMaxDistKm" min="0" max="250" value="45" /></div>
+          <div><span class="field-lbl">ציון התאמה מינימלי (%):</span><input type="number" id="prefMinScore" min="40" max="98" value="70" /></div>
+        </div>
+
         <div class="row">
-          <button id="clipPageBtn" class="btn sm">📋 שמור דף נוכחי</button>
-          <button id="batchResumeBtn" class="btn sec sm">▶ המשך</button>
-          <button id="batchCancelBtn" class="btn coral sm">✕ עצור</button>
+          <button type="button" id="savePrefsBtn" class="cm-btn cm-btn-primary" style="flex:1.2;">💾 שמור העדפות וסנן עכשיו</button>
+          <button type="button" id="savePrefsAndResetBtn" class="cm-btn cm-btn-amber" style="flex:1;">🧹 שמור + אפס לחדשות</button>
         </div>
       </div>
 
-      <div class="card">
-        <h3>📄 מטמון קובצי קו"ח לצירוף אוטומטי (PDF)</h3>
-        <div class="muted" style="margin-bottom:6px">העלה עד 30 גרסאות PDF והתוסף יצרף את הקובץ המתאים אוטומטית לטפסי ATS!</div>
-        <input type="file" id="cvFileInput" accept="application/pdf,.pdf" multiple style="margin-bottom:8px;font-size:11px" />
-        <div id="cvCacheList"></div>
+      <div class="cm-card">
+        <h3>⭐ חיפושים שמורים שסונכרנו מהאתר (<span id="savedPresetsCnt">0</span>)</h3>
+        <div id="syncedPresetsList" class="grid-2"></div>
       </div>
     </section>
 
-    <!-- TAB 3: 34+ BILINGUAL Q&A BANK -->
-    <section id="p-qa" class="panel">
-      <div class="card">
-        <h3>💬 הוסף כלל חדש לבנק השאלות</h3>
-        <input type="text" id="newQaLabel" placeholder="שם הכלל (למשל: שנות ניסיון בפייתון)" />
-        <input type="text" id="newQaKw" placeholder="מילות מפתח מופרדות בפסיק (python, פייתון)" />
-        <input type="text" id="newQaAns" placeholder="תשובה קבועה למילוי" />
-        <button id="addQaBtn" class="btn sm" style="width:100%">➕ הוסף לבנק השאלות</button>
-      </div>
-      <div class="card">
-        <h3>📚 כללים פעילים (<span id="qaCount">34</span>)</h3>
-        <input type="text" id="qaSearch" placeholder="חפש כלל..." />
-        <div id="qaList"></div>
-      </div>
-    </section>
-
-    <!-- TAB 4: REMINDER QUOTAS, QUIET HUD & 6 ANTI-BOT LAYERS -->
-    <section id="p-settings" class="panel">
-      <div class="card">
-        <h3>🎛️ בקרת השלמה וחלונית צפה (ללא קפיצות)</h3>
-        <label class="chk"><input type="checkbox" id="cfgAutofillOn" /> הפעל השלמת טפסים אוטומטית (כן / לא)</label>
-        <label class="chk"><input type="checkbox" id="cfgHudCollapsed" /> פתח תמיד ככפתור קטן ממוזער (לא יקפוץ ויכסה את הדף)</label>
-        <label class="chk"><input type="checkbox" id="cfgHideHud" /> הסתר חלונית צפה לחלוטין באתרי משרות</label>
-        <div class="row" style="justify-content:space-between;margin-top:4px">
-          <span id="mutedHostsInfo" class="muted">אתרים מושתקים: 0</span>
-          <button id="clearMutedHostsBtn" class="btn sec sm" type="button">↺ בטל השתקות</button>
+    <!-- TAB 3: DIRECT GOOGLE DRIVE VAULT & 4 APPLY MODES -->
+    <section id="p-apply" class="cm-panel">
+      <div class="cm-card has-q">
+        <button type="button" class="jr-q-corner" data-help="sec_drive" aria-label="עזרה">?</button>
+        <div class="cm-sec-row" style="margin-bottom:8px;">
+          <div>
+            <h3>☁️ חיבור ישיר לחשבון ול-Google Drive</h3>
+            <div id="syncInfo" class="muted">בודק חיבור...</div>
+          </div>
+          <div class="row">
+            <button type="button" id="refreshAccountBtn" class="cm-btn cm-btn-soft cm-btn-sm">🔄 משוך משתמש וקו״ח</button>
+            <button type="button" id="syncAllDriveBtn" class="cm-btn cm-btn-primary cm-btn-sm">☁️ הורד הכל מ-Drive</button>
+          </div>
         </div>
-      </div>
 
-      <div class="card">
-        <h3>🔔 בקרת תזכורות, מכסות וסינון רקע</h3>
-        <label class="chk"><input type="checkbox" id="cfgAlertsOn" /> הפעל תזכורות על משרות חדשות ברקע</label>
-        <label class="chk"><input type="checkbox" id="cfgOnlySinceAck" /> ספור והתרע רק על משרות שנוספו מאז העדכון האחרון</label>
-        <label class="chk"><input type="checkbox" id="cfgDirectOnly" /> התרא רק על משרות Direct ATS ישירות</label>
+        <div class="grid-4" style="margin-bottom:10px;">
+          <div class="item" style="margin:0;"><span class="muted">📍 מיקום ורדיוס</span><div id="syncCityVal" style="font-weight:800;font-size:11.5px;">לוד • 45 ק"מ</div></div>
+          <div class="item" style="margin:0;"><span class="muted">☁️ קו״ח ב-Drive</span><div id="syncDriveCountVal" style="font-weight:800;font-size:11.5px;">0</div></div>
+          <div class="item" style="margin:0;"><span class="muted">⚡ מוכן מהיר בדפדפן</span><div id="syncVaultCountVal" style="font-weight:800;font-size:11.5px;">0</div></div>
+          <div class="item" style="margin:0;"><span class="muted">💬 בנק שאלות</span><div id="syncQaVal" style="font-weight:800;font-size:11.5px;">60 כללים</div></div>
+        </div>
 
         <div class="grid-2">
           <div>
-            <div class="muted">כמה תזכורות ביום:</div>
-            <select id="cfgMaxNotifsDay">
-              <option value="1">פעם 1 ביום</option>
-              <option value="2">2 פעמים ביום</option>
-              <option value="3">3 פעמים ביום</option>
-              <option value="5">5 פעמים ביום</option>
-              <option value="10">10 פעמים ביום</option>
-              <option value="0">ללא הגבלה</option>
-            </select>
+            <span class="field-lbl">קבצים מחוברים מהחשבון (Google Drive):</span>
+            <div id="syncedCvsList"></div>
           </div>
           <div>
-            <div class="muted">התרא ממינימום משרות:</div>
-            <select id="cfgMinJobsNotif">
-              <option value="1">מכל משרה (1+)</option>
-              <option value="3">מ-3 משרות חדשות</option>
-              <option value="5">מ-5 משרות חדשות</option>
-              <option value="10">מ-10 משרות חדשות</option>
-            </select>
+            <span class="field-lbl">מטמון IndexedDB מהיר (עד 15MB לקובץ):</span>
+            <input type="file" id="cvFileInput" accept="application/pdf,.pdf" multiple style="margin-bottom:7px;font-size:11px;" />
+            <div id="cvCacheList"></div>
           </div>
-          <div>
-            <div class="muted">כמות משרות בסיכום:</div>
-            <select id="cfgMaxDigest">
-              <option value="5">עד 5 משרות</option>
-              <option value="10">עד 10 משרות</option>
-              <option value="20">עד 20 משרות</option>
-              <option value="30">עד 30 משרות</option>
-            </select>
-          </div>
-          <div>
-            <div class="muted">תדירות בדיקה:</div>
-            <select id="cfgPollMin">
-              <option value="5">כל 5 דקות</option>
-              <option value="15">כל 15 דקות</option>
-              <option value="30">כל 30 דקות</option>
-              <option value="60">כל שעה</option>
-              <option value="180">כל 3 שעות</option>
-            </select>
-          </div>
-          <div>
-            <div class="muted">עיר מוצא למרחק:</div>
-            <input type="text" id="cfgUserCity" placeholder="לוד / תל אביב / חיפה" />
-          </div>
-          <div>
-            <div class="muted">מרחק מקסימלי (ק"מ, 0=הכל):</div>
-            <input type="number" id="cfgMaxDistKm" min="0" max="250" value="45" />
-          </div>
-        </div>
-
-        <div class="muted">ציון התאמה מינימלי (%):</div>
-        <input type="number" id="cfgMinScore" min="40" max="98" value="70" />
-
-        <label class="chk"><input type="checkbox" id="cfgQuietOn" /> שעות שקט ללא התראות (שעון ישראל)</label>
-        <div class="row">
-          <input type="time" id="cfgQuietStart" value="22:00" style="flex:1" />
-          <input type="time" id="cfgQuietEnd" value="08:00" style="flex:1" />
         </div>
       </div>
 
-      <div class="card">
-        <h3>🛡️ 6 שכבות הגנת Anti-Bot</h3>
-        <label class="chk"><input type="checkbox" id="cfgMode3On" /> אפשר מצב 3 (רק Comeet / Greenhouse / Lever / Ashby)</label>
-        <label class="chk"><input type="checkbox" id="cfgAutoPrivacy" /> אשר אוטומטית מדיניות פרטיות (ללא דיוור שיווקי)</label>
-        <label class="chk"><input type="checkbox" id="cfgZeroYellow" /> חסום שליחה אוטומטית אם יש שדות צהובים לבדיקה</label>
-        <div class="muted">מכסה יומית מקסימלית למצב 3 (1–20):</div>
-        <input type="number" id="cfgDailyCap" min="1" max="20" value="10" />
-        <div class="muted" style="color:#e11d48;font-weight:700;margin-bottom:8px">🔒 נעול קבוע: חסימת LinkedIn + עצירת CAPTCHA + דילוג Honeypot + הגנה על ת"ז ובדיקת רקע</div>
-        <button id="saveCfgBtn" class="btn" style="width:100%">💾 שמור את כל ההגדרות</button>
+      <div class="cm-card has-q">
+        <button type="button" class="jr-q-corner" data-help="sec_modes" aria-label="עזרה">?</button>
+        <div class="cm-sec-row">
+          <h3 style="margin:0;">🎛️ מצבי עבודה בהגשות (4 מצבים)</h3>
+          <span class="muted" id="dailyCapTxt">הגשות מצב 3 היום: 0/10</span>
+        </div>
+        <div class="grid-2" style="margin-bottom:8px;">
+          <label class="dial-opt" id="lblObserver"><input type="radio" name="dial" value="observer" /><div><b>מצב 0 — תצפית ושמירה</b><div class="muted">לא ממלא; רק שמירה וזיהוי כפילויות.</div></div></label>
+          <label class="dial-opt" id="lblCopilot"><input type="radio" name="dial" value="copilot" /><div><b>מצב 1 — Copilot (מומלץ)</b><div class="muted">ממלא הכל ועוצר לפני Submit ידני.</div></div></label>
+          <label class="dial-opt" id="lblBatch"><input type="radio" name="dial" value="batch" /><div><b>מצב 2 — סבב מונחה</b><div class="muted">פותח משרות אחת-אחת וממלא.</div></div></label>
+          <label class="dial-opt" id="lblSafeAuto"><input type="radio" name="dial" value="safe_auto" /><div><b>מצב 3 — אוטו-בטוח</b><div class="muted">Direct ATS בלבד • חסום בלינקדאין.</div></div></label>
+        </div>
+        <div class="meter"><div id="dailyCapBar"></div></div>
+        <div class="row" style="justify-content:space-between;">
+          <span id="batchStatusTxt" class="muted">אין סבב פעיל כרגע.</span>
+          <div class="row">
+            <button type="button" id="clipPageBtn" class="cm-btn cm-btn-soft cm-btn-sm">📋 שמור דף נוכחי</button>
+            <button type="button" id="batchResumeBtn" class="cm-btn cm-btn-sec cm-btn-sm">▶ המשך</button>
+            <button type="button" id="batchCancelBtn" class="cm-btn cm-btn-rose cm-btn-sm">✕ עצור</button>
+          </div>
+        </div>
       </div>
     </section>
 
-    <div id="toast" class="toast"></div>
-  </div>
+    <!-- TAB 4: PROFILE EDITOR + 60-RULE BILINGUAL & AMAZON/GLOBAL Q&A BANK -->
+    <section id="p-qa" class="cm-panel">
+      <details id="profileEditorDetails" class="jr-acc">
+        <button type="button" class="jr-q-corner" data-help="sec_profile" aria-label="עזרה">?</button>
+        <summary>
+          <span>👤 עריכת פרטים אישיים מלאים (עברית + אנגלית, תואר, ויזות, צבא, מעבר)</span>
+          <span class="mini-tag direct">פתח / סגור</span>
+        </summary>
+        <div class="grid-4" style="margin-bottom:7px;">
+          <div><span class="field-lbl">שם פרטי (אנגלית):</span><input type="text" id="pfFirstEn" placeholder="Israel" /></div>
+          <div><span class="field-lbl">שם משפחה (אנגלית):</span><input type="text" id="pfLastEn" placeholder="Israeli" /></div>
+          <div><span class="field-lbl">שם פרטי (עברית):</span><input type="text" id="pfFirstHe" placeholder="ישראל" /></div>
+          <div><span class="field-lbl">שם משפחה (עברית):</span><input type="text" id="pfLastHe" placeholder="ישראלי" /></div>
+        </div>
+        <div class="grid-3" style="margin-bottom:7px;">
+          <div><span class="field-lbl">אימייל:</span><input type="email" id="pfEmail" placeholder="name@email.com" /></div>
+          <div><span class="field-lbl">טלפון (+972):</span><input type="text" id="pfPhone" placeholder="+972-50-0000000" /></div>
+          <div><span class="field-lbl">מדינה (Country):</span><input type="text" id="pfCountry" placeholder="Israel" /></div>
+        </div>
+        <div class="grid-3" style="margin-bottom:7px;">
+          <div><span class="field-lbl">עיר:</span><input type="text" id="pfCity" placeholder="Lod / לוד" /></div>
+          <div><span class="field-lbl">כתובת (רחוב):</span><input type="text" id="pfAddress" placeholder="רחוב ומספר" /></div>
+          <div><span class="field-lbl">מיקוד (Zip):</span><input type="text" id="pfPostal" placeholder="7120000" /></div>
+        </div>
+        <div class="grid-3" style="margin-bottom:7px;">
+          <div><span class="field-lbl">מוסד לימודים:</span><input type="text" id="pfUni" placeholder="The Open University of Israel" /></div>
+          <div><span class="field-lbl">תואר ותחום:</span><input type="text" id="pfDegree" placeholder="B.Sc. Computer Science" /></div>
+          <div><span class="field-lbl">סוג תואר:</span><input type="text" id="pfDegreeType" placeholder="Bachelor's (B.Sc.)" /></div>
+        </div>
+        <div class="grid-4" style="margin-bottom:7px;">
+          <div><span class="field-lbl">שנת לימודים:</span><input type="text" id="pfStudyYear" placeholder="שנה ב׳ / 2nd" /></div>
+          <div><span class="field-lbl">סמסטרים שנותרו:</span><input type="text" id="pfSemesters" placeholder="4" /></div>
+          <div><span class="field-lbl">צפי שנת סיום:</span><input type="text" id="pfGradYear" placeholder="2027" /></div>
+          <div><span class="field-lbl">ממוצע (GPA):</span><input type="text" id="pfGpa" placeholder="88" /></div>
+        </div>
+        <div class="grid-4" style="margin-bottom:7px;">
+          <div><span class="field-lbl">אישור עבודה IL:</span><input type="text" id="pfAuthIl" placeholder="Yes / אזרח" /></div>
+          <div><span class="field-lbl">אישור עבודה US:</span><input type="text" id="pfAuthUs" placeholder="No" /></div>
+          <div><span class="field-lbl">אישור עבודה EU/UK:</span><input type="text" id="pfAuthEu" placeholder="No" /></div>
+          <div><span class="field-lbl">צורך בוויזה:</span><input type="text" id="pfVisa" placeholder="No" /></div>
+        </div>
+        <div class="grid-4" style="margin-bottom:7px;">
+          <div><span class="field-lbl">רילוקיישן / מעבר:</span><input type="text" id="pfRelocation" placeholder="פתוח לבחינה" /></div>
+          <div><span class="field-lbl">שירות פעיל עכשיו?</span><input type="text" id="pfMilCurrent" placeholder="No / לא" /></div>
+          <div><span class="field-lbl">שירתת בעבר?</span><input type="text" id="pfMilServed" placeholder="Yes / כן" /></div>
+          <div><span class="field-lbl">יחידה / תפקיד / פטור:</span><input type="text" id="pfMilitary" placeholder="שירות מלא / יחידה" /></div>
+        </div>
+        <div class="grid-4" style="margin-bottom:7px;">
+          <div><span class="field-lbl">מילואים:</span><input type="text" id="pfReserve" placeholder="כן / לא" /></div>
+          <div><span class="field-lbl">סיווג ביטחוני:</span><input type="text" id="pfClearance" placeholder="זכאי / אין פעיל" /></div>
+          <div><span class="field-lbl">אזרחות זרה/כפולה:</span><input type="text" id="pfDualCit" placeholder="No / לא" /></div>
+          <div><span class="field-lbl">רישיון נהיגה:</span><input type="text" id="pfDriver" placeholder="Yes / B" /></div>
+        </div>
+        <div class="grid-3" style="margin-bottom:7px;">
+          <div><span class="field-lbl">הודעה מוקדמת:</span><input type="text" id="pfNotice" placeholder="Immediate / מיידי" /></div>
+          <div><span class="field-lbl">זמינות / היקף:</span><input type="text" id="pfAvail" placeholder="3-4 ימים בשבוע" /></div>
+          <div><span class="field-lbl">ציפיות שכר:</span><input type="text" id="pfSalary" placeholder="גמיש" /></div>
+        </div>
+        <div class="grid-3" style="margin-bottom:7px;">
+          <div><span class="field-lbl">LinkedIn URL:</span><input type="url" id="pfLinkedin" placeholder="https://linkedin.com/in/..." /></div>
+          <div><span class="field-lbl">GitHub URL:</span><input type="url" id="pfGithub" placeholder="https://github.com/..." /></div>
+          <div><span class="field-lbl">Portfolio / אתר:</span><input type="url" id="pfPortfolio" placeholder="https://..." /></div>
+        </div>
+        <div class="grid-2" style="margin-bottom:7px;">
+          <div><span class="field-lbl">שפות תכנות / Stack:</span><input type="text" id="pfStack" placeholder="Python, JS, C, SQL, Git, Linux" /></div>
+          <div><span class="field-lbl">חברה נוכחית / ניסיון:</span><input type="text" id="pfCurComp" placeholder="Student — Open University" /></div>
+        </div>
+        <div style="margin-bottom:8px;">
+          <span class="field-lbl">תבנית פתיח / Cover Letter (תומך ב-<code>{company}</code> ו-<code>{title}</code>):</span>
+          <textarea id="pfIntro" placeholder="Hi {company} team, I'm applying for the {title} role..."></textarea>
+        </div>
+        <button type="button" id="saveFullProfileBtn" class="cm-btn cm-btn-primary" style="width:100%;">💾 שמור פרטים מלאים (וסנכרן לאתר)</button>
+      </details>
+
+      <div class="cm-card">
+        <div class="cm-sec-row" style="margin-bottom:7px;">
+          <h3 style="margin:0;">➕ הוסף שאלה ותשובה קבועה</h3>
+          <button type="button" id="resetQaDefaultsBtn" class="cm-btn cm-btn-sec cm-btn-sm">↺ שחזר 60 ברירות מחדל</button>
+        </div>
+        <div class="grid-3" style="margin-bottom:7px;">
+          <input type="text" id="newQaLabel" placeholder="שם השאלה (למשל: ניסיון בפייתון)" />
+          <input type="text" id="newQaKw" placeholder="מילות מפתח בפסיקים" />
+          <input type="text" id="newQaAns" placeholder="תשובה קבועה" />
+        </div>
+        <button type="button" id="addQaBtn" class="cm-btn cm-btn-primary cm-btn-sm">➕ הוסף לבנק השאלות</button>
+      </div>
+
+      <div class="cm-card has-q">
+        <button type="button" class="jr-q-corner" data-help="sec_qa_bank" aria-label="עזרה">?</button>
+        <div class="cm-sec-row" style="margin-bottom:7px;">
+          <h3 style="margin:0;">📚 בנק שאלות ישראלי + בינלאומי (<span id="qaCount">60</span>)</h3>
+          <input type="search" id="qaSearch" placeholder="🔍 חפש שאלה או מילת מפתח..." style="width:210px;" />
+        </div>
+        <div id="qaCatChips" class="cm-chip-group" style="margin-bottom:7px;"></div>
+        <div class="muted" style="margin-bottom:8px;font-weight:700;">🟢 קבוע (מילוי אוטומטי — לא משתנה מחברה לחברה) &nbsp;•&nbsp; 🟡 משתנה לחברה/משרה או רגיש (מסומן לבדיקה ידנית)</div>
+        <div id="qaList" class="grid-2"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: CONTROL, PRIVACY, GUIDE & HIDE '?' TOGGLE -->
+    <section id="p-settings" class="cm-panel">
+      <div class="grid-2" style="margin-bottom:12px;">
+        <div class="cm-card has-q" style="margin-bottom:0;">
+          <button type="button" class="jr-q-corner" data-help="sec_hud_ctrl" aria-label="עזרה">?</button>
+          <h3>🎛️ בקרת השלמה, חלונית צפה ועזרה</h3>
+          <label class="cm-toggle-row">
+            <div><div class="cm-toggle-title">הפעל השלמת טפסים אוטומטית</div><div class="cm-toggle-sub">שליטה ראשית (כן / לא)</div></div>
+            <input type="checkbox" id="cfgAutofillOn" />
+          </label>
+          <label class="cm-toggle-row">
+            <div><div class="cm-toggle-title">פתח תמיד ככפתור קטן ממוזער</div><div class="cm-toggle-sub">לא יקפוץ ויכסה את הטופס</div></div>
+            <input type="checkbox" id="cfgHudCollapsed" />
+          </label>
+          <label class="cm-toggle-row">
+            <div><div class="cm-toggle-title">הסתר חלונית צפה לחלוטין</div><div class="cm-toggle-sub">מצב שקט באתרי משרות</div></div>
+            <input type="checkbox" id="cfgHideHud" />
+          </label>
+          <label class="cm-toggle-row">
+            <div><div class="cm-toggle-title">הצג עיגולי עזרה (?) בפינות</div><div class="cm-toggle-sub">כבה כדי להעלים את כל סימני השאלה</div></div>
+            <input type="checkbox" id="cfgShowHelpDots" checked />
+          </label>
+          <div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border);">
+            <span class="field-lbl">🎨 רקע תמונות חברות במשרות התוסף (מתעדכן ב-05:45):</span>
+            <select id="cfgBgMode" aria-label="רקע תמונות חברות בתוסף">
+              <option value="company_mix">🎲 מעורב (רגיל + קריקטורי — ברירת מחדל)</option>
+              <option value="company_regular">🏢 רקע חברה רגיל</option>
+              <option value="company_cartoon">🎨 רקע חברה קריקטורי</option>
+              <option value="none">⬜ ללא רקע תמונה</option>
+            </select>
+          </div>
+          <div class="row" style="justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px solid var(--border);">
+            <span id="mutedHostsInfo" class="muted">אתרים מושתקים: 0</span>
+            <button id="clearMutedHostsBtn" class="cm-btn cm-btn-sec cm-btn-sm" type="button">↺ בטל השתקות</button>
+          </div>
+        </div>
+
+        <div class="cm-card has-q" style="margin-bottom:0;">
+          <button type="button" class="jr-q-corner" data-help="sec_antibot" aria-label="עזרה">?</button>
+          <h3>🛡️ 6 שכבות הגנת Anti-Bot ופרטיות</h3>
+          <label class="cm-toggle-row">
+            <div><div class="cm-toggle-title">אפשר מצב 3 (Direct ATS בלבד)</div><div class="cm-toggle-sub">Comeet / Greenhouse / Lever / Ashby</div></div>
+            <input type="checkbox" id="cfgMode3On" />
+          </label>
+          <label class="cm-toggle-row">
+            <div><div class="cm-toggle-title">אשר אוטומטית מדיניות פרטיות</div><div class="cm-toggle-sub">ללא דיוור שיווקי</div></div>
+            <input type="checkbox" id="cfgAutoPrivacy" />
+          </label>
+          <label class="cm-toggle-row">
+            <div><div class="cm-toggle-title">חסום שליחה אם יש שדות צהובים</div><div class="cm-toggle-sub">עוצר לבדיקה ידנית</div></div>
+            <input type="checkbox" id="cfgZeroYellow" />
+          </label>
+          <div class="row" style="justify-content:space-between;margin-top:5px;">
+            <span class="muted">מכסה יומית מצב 3 (1–20):</span>
+            <input type="number" id="cfgDailyCap" min="1" max="20" value="10" style="width:76px;" />
+          </div>
+          <div class="muted" style="color:var(--rose);font-weight:700;margin-top:6px;">🔒 נעול קבוע: LinkedIn + CAPTCHA + Honeypot + ת״ז</div>
+          <button type="button" id="openPrivacyGuideBtn" class="cm-btn cm-btn-soft cm-btn-sm" style="width:100%;margin-top:8px;">📖 פתח מדריך שימוש ופרטיות מלא</button>
+        </div>
+      </div>
+
+      <div class="cm-card has-q">
+        <button type="button" class="jr-q-corner" data-help="sec_reminders" aria-label="עזרה">?</button>
+        <h3>🔔 בקרת תזכורות, מכסות ושעות שקט</h3>
+        <div class="grid-3" style="margin-bottom:7px;">
+          <label class="cm-toggle-row"><div class="cm-toggle-title">תזכורות ברקע</div><input type="checkbox" id="cfgAlertsOn" /></label>
+          <label class="cm-toggle-row"><div class="cm-toggle-title">רק מאז האיפוס</div><input type="checkbox" id="cfgOnlySinceAck" /></label>
+          <label class="cm-toggle-row"><div class="cm-toggle-title">Direct ATS בלבד</div><input type="checkbox" id="cfgDirectOnly" /></label>
+        </div>
+
+        <div class="grid-4" style="margin-bottom:9px;">
+          <div>
+            <span class="field-lbl">תזכורות ביום:</span>
+            <select id="cfgMaxNotifsDay">
+              <option value="1">פעם 1 ביום</option><option value="2">2 פעמים ביום</option>
+              <option value="3">3 פעמים ביום</option><option value="5">5 פעמים ביום</option>
+              <option value="10">10 פעמים ביום</option><option value="0">ללא הגבלה</option>
+            </select>
+          </div>
+          <div>
+            <span class="field-lbl">מינימום משרות:</span>
+            <select id="cfgMinJobsNotif">
+              <option value="1">מכל משרה (1+)</option><option value="3">מ-3 משרות</option>
+              <option value="5">מ-5 משרות</option><option value="10">מ-10 משרות</option>
+            </select>
+          </div>
+          <div>
+            <span class="field-lbl">כמות בסיכום:</span>
+            <select id="cfgMaxDigest">
+              <option value="5">עד 5 משרות</option><option value="10">עד 10 משרות</option>
+              <option value="20">עד 20 משרות</option><option value="30">עד 30 משרות</option>
+            </select>
+          </div>
+          <div>
+            <span class="field-lbl">תדירות בדיקה:</span>
+            <select id="cfgPollMin">
+              <option value="5">כל 5 דקות</option><option value="15">כל 15 דקות</option>
+              <option value="30">כל 30 דקות</option><option value="60">כל שעה</option>
+              <option value="180">כל 3 שעות</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row" style="justify-content:space-between;">
+          <div class="row" style="flex:1;">
+            <label class="cm-toggle-row" style="padding:0;"><input type="checkbox" id="cfgQuietOn" /><span class="cm-toggle-title">שעות שקט</span></label>
+            <input type="time" id="cfgQuietStart" value="22:00" style="width:108px;" />
+            <span class="muted">עד</span>
+            <input type="time" id="cfgQuietEnd" value="08:00" style="width:108px;" />
+          </div>
+          <button type="button" id="saveCfgBtn" class="cm-btn cm-btn-primary">💾 שמור את כל ההגדרות</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
 
   <script src="qa_defaults.js"></script>
   <script src="popup.js"></script>

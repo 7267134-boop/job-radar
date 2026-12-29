@@ -1,10 +1,11 @@
-// Job Radar Copilot Pro v10.2 — MV3 Service Worker (Since-Last-Ack Alerts, Daily Reminder Caps, Full Job Details, Anti-Bot Gate)
+// Job Radar Copilot Pro v10.5 — MV3 Service Worker (IndexedDB Large-PDF Vault, Direct Google Drive Sync, 52+ Bilingual Q&A, Since-Last-Ack Alerts, Anti-Bot Gate)
 importScripts("qa_defaults.js");
 
 const S = globalThis.JR_SHARED_V10;
 const STORAGE_KEYS = [
   "jr_profile_v98",
   "jr_qa_bank_v10",
+  "jr_qa_bank_ver_v10",
   "jr_settings_v10",
   "jr_auth_v10",
   "jr_applied_v10",
@@ -18,9 +19,254 @@ const STORAGE_KEYS = [
   "jr_rate_limit_v10",
   "jr_crm_outbox_v10",
   "jr_cv_cache_v10",
+  "jr_cv_vault_meta_v10",
+  "jr_synced_cvs_v10",
   "jr_active_job_v10",
-  "jr_last_sync_v10"
+  "jr_last_sync_v10",
+  "jr_company_logos_v10",
+  "jr_company_logos_synced_day_v10"
 ];
+
+function getIsraelHourMinute() {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Jerusalem",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    }).formatToParts(new Date());
+    const h = parseInt(parts.find((p) => p.type === "hour")?.value || "0", 10) || 0;
+    const m = parseInt(parts.find((p) => p.type === "minute")?.value || "0", 10) || 0;
+    return { hour: h, minute: m };
+  } catch {
+    const d = new Date();
+    return { hour: (d.getUTCHours() + 2) % 24, minute: d.getUTCMinutes() };
+  }
+}
+
+async function syncCompanyLogosCache(force = false) {
+  const st = await getStore(["jr_auth_v10", "jr_company_logos_v10", "jr_company_logos_synced_day_v10"]);
+  const today = getIsraelDateKey();
+  const hm = getIsraelHourMinute();
+  const hasCache = st.jr_company_logos_v10 && st.jr_company_logos_v10.logos && Object.keys(st.jr_company_logos_v10.logos).length > 0;
+  const after0545 = hm.hour > 5 || (hm.hour === 5 && hm.minute >= 45);
+  if (!force && hasCache && (st.jr_company_logos_synced_day_v10 === today || !after0545)) {
+    return { ok: true, skipped: true, count: Object.keys(st.jr_company_logos_v10.logos).length };
+  }
+  const auth = st.jr_auth_v10 || {};
+  const apiBase = (auth.api_base || S.DEFAULT_API_BASE).replace(/\/+$/, "");
+  try {
+    const r = await fetch(`${apiBase}/api/company-logos`);
+    if (!r.ok) return { ok: false, status: r.status };
+    const data = await r.json();
+    if (data && data.logos && Object.keys(data.logos).length > 0) {
+      await setStore({
+        jr_company_logos_v10: { logos: data.logos, syncedAt: Date.now(), count: Object.keys(data.logos).length },
+        jr_company_logos_synced_day_v10: today
+      });
+      return { ok: true, count: Object.keys(data.logos).length };
+    }
+    return { ok: false, error: "empty" };
+  } catch (err) {
+    return { ok: false, error: String(err?.message || err) };
+  }
+}
+
+// ===== Fast IndexedDB Vault for Large PDF Binaries (up to 15 MB per file, zero chrome.storage.local bloat) =====
+const IDB_NAME = "JobRadarExtPdfVaultV1";
+const IDB_STORE = "pdfs";
+
+function openPdfIdb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE, { keyPath: "id" });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbPutPdf(rec) {
+  const db = await openPdfIdb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    tx.objectStore(IDB_STORE).put(rec);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function idbGetPdf(id) {
+  const db = await openPdfIdb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readonly");
+    const req = tx.objectStore(IDB_STORE).get(id);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbDeletePdf(id) {
+  const db = await openPdfIdb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    tx.objectStore(IDB_STORE).delete(id);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function arrayBufferToDataUrl(buf, mime = "application/pdf") {
+  const bytes = new Uint8Array(buf);
+  const chunk = 0x8000;
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return `data:${mime};base64,${btoa(bin)}`;
+}
+
+async function downloadCvFromDriveToVault(cvMeta) {
+  if (!cvMeta || !cvMeta.id) return { ok: false, error: "מזהה קובץ חסר" };
+  const st = await getStore(["jr_auth_v10", "jr_cv_vault_meta_v10"]);
+  const auth = st.jr_auth_v10 || {};
+  if (!auth.token) return { ok: false, error: "אין חיבור לחשבון — פתח את אתר Job Radar והתחבר פעם אחת." };
+  const apiBase = (auth.api_base || S.DEFAULT_API_BASE).replace(/\/+$/, "");
+  try {
+    const r = await fetch(`${apiBase}/api/cvs/${encodeURIComponent(cvMeta.id)}/download`, {
+      headers: { Authorization: `Bearer ${auth.token}` }
+    });
+    if (!r.ok) {
+      let msg = `HTTP ${r.status}`;
+      try { const j = await r.json(); if (j?.error) msg = j.error; } catch {}
+      return { ok: false, error: msg };
+    }
+    const buf = await r.arrayBuffer();
+    if (!buf.byteLength || buf.byteLength > 15 * 1024 * 1024) {
+      return { ok: false, error: "גודל הקובץ לא תקין (ריק או מעל 15MB)" };
+    }
+    const base64 = arrayBufferToDataUrl(buf, "application/pdf");
+    const entryId = String(cvMeta.id);
+    await idbPutPdf({
+      id: entryId,
+      filename: cvMeta.filename || "CV.pdf",
+      size: buf.byteLength,
+      mime: "application/pdf",
+      source: "drive",
+      base64,
+      savedAt: Date.now()
+    });
+    const metaList = Array.isArray(st.jr_cv_vault_meta_v10) ? [...st.jr_cv_vault_meta_v10] : [];
+    const filtered = metaList.filter((m) => String(m.id) !== entryId);
+    const hasDef = filtered.some((m) => m.isDefault);
+    filtered.unshift({
+      id: entryId,
+      filename: cvMeta.filename || "CV.pdf",
+      size: buf.byteLength,
+      source: "drive",
+      drive_file_id: cvMeta.drive_file_id || "",
+      isDefault: Boolean(cvMeta.is_default) || !hasDef,
+      savedAt: Date.now()
+    });
+    await setStore({ jr_cv_vault_meta_v10: filtered.slice(0, 35) });
+    return { ok: true, id: entryId, filename: cvMeta.filename || "CV.pdf", size: buf.byteLength, base64 };
+  } catch (err) {
+    return { ok: false, error: String(err?.message || err) };
+  }
+}
+
+async function refreshUserAndCvsFromApi() {
+  const st = await getStore(["jr_auth_v10", "jr_profile_v98"]);
+  const auth = st.jr_auth_v10 || {};
+  if (!auth.token) return { ok: false, error: "פתח את אתר Job Radar והתחבר פעם אחת כדי לקשר את החשבון." };
+  const apiBase = (auth.api_base || S.DEFAULT_API_BASE).replace(/\/+$/, "");
+  const headers = { Authorization: `Bearer ${auth.token}` };
+  try {
+    const [meResp, cvsResp] = await Promise.all([
+      fetch(`${apiBase}/api/auth/me`, { headers }),
+      fetch(`${apiBase}/api/cvs`, { headers })
+    ]);
+    if (meResp.status === 401 || cvsResp.status === 401) {
+      return { ok: false, error: "פג תוקף החיבור — פתח את אתר Job Radar והתחבר מחדש." };
+    }
+    const patch = { jr_last_sync_v10: Date.now() };
+    let profName = "";
+    let cvsCount = 0;
+    if (meResp.ok) {
+      const meData = await meResp.json();
+      const serverProf = meData?.user?.profile || {};
+      const mergedProf = {
+        ...(st.jr_profile_v98 || {}),
+        ...serverProf,
+        full_name: serverProf.full_name || meData?.user?.name || st.jr_profile_v98?.full_name || "",
+        email: serverProf.email || meData?.user?.email || st.jr_profile_v98?.email || "",
+        updated_at: Date.now()
+      };
+      patch.jr_profile_v98 = mergedProf;
+      profName = mergedProf.full_name || mergedProf.email || "";
+    }
+    if (cvsResp.ok) {
+      const cvData = await cvsResp.json();
+      const rawCvs = Array.isArray(cvData?.cvs) ? cvData.cvs : [];
+      const mapped = rawCvs.slice(0, 30).map((c) => ({
+        id: String(c.id || ""),
+        filename: String(c.filename || "CV.pdf"),
+        drive_file_id: String(c.drive_file_id || ""),
+        source: c.drive_file_id ? "drive" : "local",
+        is_default: Boolean(Number(c.is_default || 0) === 1 || c.is_default === true),
+        size_bytes: Number(c.size_bytes || 0),
+        track_id: String(c.track_id || ""),
+        analysis_status: String(c.analysis_status || "")
+      }));
+      patch.jr_synced_cvs_v10 = mapped;
+      cvsCount = mapped.length;
+    }
+    await setStore(patch);
+    return { ok: true, profileName: profName, cvsCount };
+  } catch (err) {
+    return { ok: false, error: String(err?.message || err) };
+  }
+}
+
+async function resolveBestCvBinary(recommendedName, st) {
+  const metaList = Array.isArray(st.jr_cv_vault_meta_v10) ? st.jr_cv_vault_meta_v10 : [];
+  const legacyList = Array.isArray(st.jr_cv_cache_v10) ? st.jr_cv_cache_v10 : [];
+  const syncedCvs = Array.isArray(st.jr_synced_cvs_v10) ? st.jr_synced_cvs_v10 : [];
+  const needle = recommendedName ? String(recommendedName).toLowerCase().replace(/\.pdf$/i, "") : "";
+
+  // 1. Check fast IndexedDB vault
+  if (metaList.length) {
+    const chosen = (needle && metaList.find((m) => String(m.filename || "").toLowerCase().replace(/\.pdf$/i, "").includes(needle)))
+      || metaList.find((m) => m.isDefault)
+      || metaList[0];
+    if (chosen) {
+      try {
+        const rec = await idbGetPdf(String(chosen.id));
+        if (rec && rec.base64) return { filename: rec.filename, mime: rec.mime || "application/pdf", base64: rec.base64, size: rec.size || 0, source: rec.source || "local" };
+      } catch {}
+    }
+  }
+
+  // 2. Fallback to legacy chrome.storage.local cache
+  const leg = pickCachedCv(legacyList, recommendedName);
+  if (leg && leg.base64) return leg;
+
+  // 3. On-demand direct pull from Google Drive if synced & authenticated
+  if (st.jr_auth_v10?.token && syncedCvs.length) {
+    const drvMatch = (needle && syncedCvs.find((c) => c.drive_file_id && String(c.filename || "").toLowerCase().replace(/\.pdf$/i, "").includes(needle)))
+      || syncedCvs.find((c) => c.drive_file_id && c.is_default)
+      || syncedCvs.find((c) => c.drive_file_id);
+    if (drvMatch) {
+      const dl = await downloadCvFromDriveToVault(drvMatch);
+      if (dl.ok && dl.base64) {
+        return { filename: dl.filename, mime: "application/pdf", base64: dl.base64, size: dl.size, source: "drive" };
+      }
+    }
+  }
+  return null;
+}
 
 function getIsraelDateKey() {
   try {
@@ -41,19 +287,12 @@ function classifyParentDomainExt(job) {
 }
 
 function mergeQaBank(existingList, incomingList) {
+  if (S && typeof S.mergeQaBankCanonical === "function") {
+    return S.mergeQaBankCanonical(existingList, incomingList);
+  }
   const byId = new Map();
-  // Always keep canonical 34 defaults as the base
-  for (const r of S.DEFAULT_QA_BANK) {
-    if (r && r.id) byId.set(r.id, r);
-  }
-  for (const list of [existingList, incomingList]) {
-    if (!Array.isArray(list)) continue;
-    for (const r of list) {
-      if (r && r.id) byId.set(r.id, r);
-    }
-  }
-  // Keep custom/learned rules near the top while respecting cap 120
-  return Array.from(byId.values()).slice(0, 120);
+  for (const r of S.DEFAULT_QA_BANK) if (r && r.id) byId.set(r.id, r);
+  return Array.from(byId.values());
 }
 
 function matchesHideRuleExt(job, rule) {
@@ -79,6 +318,65 @@ function matchesHideRuleExt(job, rule) {
   return false;
 }
 
+function jobMatchesPreferences(j, cfg, originInput, hideRules, appliedUrls) {
+  const cleanU = S.cleanJobUrl(j.url || "");
+  if (appliedUrls && appliedUrls.has(cleanU)) return { ok: false, markSeen: true };
+  if (hideRules && hideRules.some((r) => matchesHideRuleExt(j, r))) return { ok: false, markSeen: true };
+  if (cfg.alertDirectOnly && !j.is_direct_ats) return { ok: false };
+
+  const parentDom = j.parent_domain || classifyParentDomainExt(j);
+  const prefDomains = Array.isArray(cfg.alertPreferredDomains) ? cfg.alertPreferredDomains.map((d) => String(d).toLowerCase()).filter(Boolean) : [];
+  if (prefDomains.length) {
+    const cat = `${j.category || ""} ${j.domain || ""} ${parentDom}`.toLowerCase();
+    if (!prefDomains.some((d) => cat.includes(d) || d === parentDom)) return { ok: false };
+  }
+
+  const workRaw = `${j.work_mode || ""} ${j.location || ""} ${j.title || ""}`.toLowerCase();
+  const isRemote = /remote|מרחוק|מהבית/.test(workRaw);
+  const isHybrid = /hybrid|היבריד/.test(workRaw);
+  const workModes = Array.isArray(cfg.alertWorkModes) ? cfg.alertWorkModes.map((w) => String(w).toLowerCase()).filter(Boolean) : [];
+  if (workModes.length) {
+    const modeHit = workModes.some((w) =>
+      (w === "remote" && isRemote) ||
+      (w === "hybrid" && isHybrid) ||
+      (w === "onsite" && !isRemote && !isHybrid)
+    );
+    if (!modeHit) return { ok: false };
+  }
+
+  const levelsFilter = Array.isArray(cfg.alertLevels) ? cfg.alertLevels.map((l) => String(l).toLowerCase()).filter(Boolean) : [];
+  if (levelsFilter.length) {
+    const lvlRaw = `${j.level || ""} ${j.title || ""}`.toLowerCase();
+    const lvlHit = levelsFilter.some((l) =>
+      (l === "student" && /student|סטודנט/.test(lvlRaw)) ||
+      (l === "intern" && /intern|מתמח|התמחות/.test(lvlRaw)) ||
+      (l === "no_exp" && /no exp|entry|ללא ניסיון|ללא נסיון|0\s*[-–]\s*1/.test(lvlRaw)) ||
+      (l === "junior" && /junior|ג'וניור|גוניור|0\s*[-–]\s*2|1\s*[-–]\s*2/.test(lvlRaw))
+    );
+    if (!lvlHit) return { ok: false };
+  }
+
+  const hay = `${j.title || ""} ${j.company || ""} ${j.domain || ""} ${j.required_skills || ""} ${j.summary_he || ""} ${j.requirements_must || ""} ${j.role_overview || ""}`.toLowerCase();
+  const excludeKws = Array.isArray(cfg.alertExcludeKeywords) ? cfg.alertExcludeKeywords.map((k) => String(k).trim().toLowerCase()).filter(Boolean) : [];
+  if (excludeKws.length && excludeKws.some((kw) => hay.includes(kw))) {
+    return { ok: false };
+  }
+  const includeKws = Array.isArray(cfg.alertIncludeKeywords) ? cfg.alertIncludeKeywords.map((k) => String(k).trim().toLowerCase()).filter(Boolean) : [];
+  if (includeKws.length && !includeKws.some((kw) => hay.includes(kw))) {
+    return { ok: false };
+  }
+
+  const score = Number(j.match_score ?? j.score ?? 80);
+  if (score < (Number(cfg.alertMinScore) || 70)) return { ok: false };
+
+  const distKm = j.distKm !== undefined ? j.distKm : S.distanceFromOriginKm(originInput, j.location || "");
+  if (!isRemote && distKm !== null && Number(cfg.alertMaxDistanceKm) > 0 && distKm > Number(cfg.alertMaxDistanceKm)) {
+    return { ok: false };
+  }
+
+  return { ok: true, parentDom, score, distKm, cleanU };
+}
+
 // Ephemeral tab -> child frame IDs map (rebuilt automatically on frame ready)
 const tabSubframes = new Map();
 
@@ -90,11 +388,12 @@ function setStore(obj) {
 }
 
 async function ensureDefaults() {
-  const st = await getStore(["jr_qa_bank_v10", "jr_settings_v10", "jr_rate_limit_v10"]);
+  const st = await getStore(["jr_qa_bank_v10", "jr_qa_bank_ver_v10", "jr_settings_v10", "jr_rate_limit_v10"]);
   const patch = {};
   const mergedQa = mergeQaBank(st.jr_qa_bank_v10, null);
-  if (!Array.isArray(st.jr_qa_bank_v10) || st.jr_qa_bank_v10.length < S.DEFAULT_QA_BANK.length) {
+  if (st.jr_qa_bank_ver_v10 !== S.VERSION || !Array.isArray(st.jr_qa_bank_v10) || st.jr_qa_bank_v10.length < S.DEFAULT_QA_BANK.length) {
     patch.jr_qa_bank_v10 = mergedQa;
+    patch.jr_qa_bank_ver_v10 = S.VERSION;
   }
   if (!st.jr_settings_v10) {
     patch.jr_settings_v10 = { ...S.DEFAULT_SETTINGS };
@@ -204,9 +503,6 @@ async function pollJobsForAlerts(manual = false) {
   const appliedUrls = new Set(appliedList.map((a) => S.cleanJobUrl(a.url)));
   const hideRules = Array.isArray(st.jr_hide_rules_v10) ? st.jr_hide_rules_v10 : [];
   const originInput = (cfg.userCoords && Number.isFinite(Number(cfg.userCoords.lat))) ? cfg.userCoords : (cfg.userCity || prof.city || "lod");
-  const prefDomains = Array.isArray(cfg.alertPreferredDomains) ? cfg.alertPreferredDomains.map((d) => String(d).toLowerCase()).filter(Boolean) : [];
-  const workModes = Array.isArray(cfg.alertWorkModes) ? cfg.alertWorkModes.map((w) => String(w).toLowerCase()).filter(Boolean) : [];
-  const levelsFilter = Array.isArray(cfg.alertLevels) ? cfg.alertLevels.map((l) => String(l).toLowerCase()).filter(Boolean) : [];
 
   const now = Date.now();
   const maxAgeMs = (Number(cfg.alertMaxAgeHours) || 48) * 3600000;
@@ -217,41 +513,6 @@ async function pollJobsForAlerts(manual = false) {
   for (const j of jobs) {
     const jid = String(j.id || j.canonical_key || j.url || "");
     if (!jid || seenSet.has(jid)) continue;
-    const cleanU = S.cleanJobUrl(j.url || "");
-    if (appliedUrls.has(cleanU)) { seenSet.add(jid); continue; }
-
-    if (hideRules.some((r) => matchesHideRuleExt(j, r))) { seenSet.add(jid); continue; }
-
-    if (cfg.alertDirectOnly && !j.is_direct_ats) continue;
-
-    const parentDom = classifyParentDomainExt(j);
-    if (prefDomains.length) {
-      const cat = `${j.category || ""} ${j.domain || ""} ${parentDom}`.toLowerCase();
-      if (!prefDomains.some((d) => cat.includes(d) || d === parentDom)) continue;
-    }
-
-    const workRaw = `${j.work_mode || ""} ${j.location || ""} ${j.title || ""}`.toLowerCase();
-    const isRemote = /remote|מרחוק|מהבית/.test(workRaw);
-    const isHybrid = /hybrid|היבריד/.test(workRaw);
-    if (workModes.length) {
-      const modeHit = workModes.some((w) =>
-        (w === "remote" && isRemote) ||
-        (w === "hybrid" && isHybrid) ||
-        (w === "onsite" && !isRemote && !isHybrid)
-      );
-      if (!modeHit) continue;
-    }
-
-    if (levelsFilter.length) {
-      const lvlRaw = `${j.level || ""} ${j.title || ""}`.toLowerCase();
-      const lvlHit = levelsFilter.some((l) =>
-        (l === "student" && /student|סטודנט/.test(lvlRaw)) ||
-        (l === "intern" && /intern|מתמח|התמחות/.test(lvlRaw)) ||
-        (l === "no_exp" && /no exp|entry|ללא ניסיון|ללא נסיון|0\s*[-–]\s*1/.test(lvlRaw)) ||
-        (l === "junior" && /junior|ג'וניור|גוניור|0\s*[-–]\s*2|1\s*[-–]\s*2/.test(lvlRaw))
-      );
-      if (!lvlHit) continue;
-    }
 
     // Strictly count ONLY jobs added AFTER last acknowledgement click when enabled!
     const firstSeenTs = Date.parse(j.first_seen_at || j.created_at || j.published_date || j.updated_at || "");
@@ -261,12 +522,13 @@ async function pollJobsForAlerts(manual = false) {
       continue;
     }
 
-    const score = Number(j.match_score ?? j.score ?? 80);
-    if (score < (Number(cfg.alertMinScore) || 70)) continue;
+    const check = jobMatchesPreferences(j, cfg, originInput, hideRules, appliedUrls);
+    if (!check.ok) {
+      if (check.markSeen) seenSet.add(jid);
+      continue;
+    }
 
-    const distKm = S.distanceFromOriginKm(originInput, j.location || "");
-    if (!isRemote && distKm !== null && Number(cfg.alertMaxDistanceKm) > 0 && distKm > Number(cfg.alertMaxDistanceKm)) continue;
-
+    const { parentDom, score, distKm, cleanU } = check;
     seenSet.add(jid);
     freshMatches.push({
       id: jid,
@@ -349,7 +611,10 @@ async function pollJobsForAlerts(manual = false) {
 }
 
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === "jr_poll_jobs") pollJobsForAlerts(false);
+  if (alarm.name === "jr_poll_jobs") {
+    pollJobsForAlerts(false);
+    syncCompanyLogosCache(false);
+  }
   if (alarm.name === "jr_flush_outbox") flushCrmOutbox();
 });
 
@@ -525,7 +790,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     const frames = Array.from(tabSubframes.get(sender.tab.id) || []);
     if (!frames.length) { sendResponse({ filled: 0, review: 0, honeypotsSkipped: 0, cvAttached: false }); return; }
     Promise.all(frames.map((fid) =>
-      chrome.tabs.sendMessage(sender.tab.id, { type: "JR_EXEC_FILL", fastMode: true }, { frameId: fid }).catch(() => null)
+      chrome.tabs.sendMessage(sender.tab.id, { type: "JR_EXEC_FILL", fastMode: true, forceFill: true, fromSubframeBroadcast: true }, { frameId: fid }).catch(() => null)
     )).then((results) => {
       const agg = { filled: 0, review: 0, honeypotsSkipped: 0, cvAttached: false };
       for (const r of results) {
@@ -541,21 +806,43 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === "JR_SYNC_FROM_WEB") {
-    getStore(["jr_qa_bank_v10", "jr_settings_v10", "jr_hide_rules_v10"]).then(async (cur) => {
+    getStore(["jr_qa_bank_v10", "jr_settings_v10", "jr_hide_rules_v10", "jr_profile_v98"]).then(async (cur) => {
       const syncedAt = Date.now();
+      const prevProf = cur.jr_profile_v98 || {};
+      const incomingProf = msg.profile || {};
+      // Preserve user-edited extension fields (HE/EN names, military, visas, etc.) if web sends blanks
+      const mergedProf = { ...prevProf };
+      for (const [k, v] of Object.entries(incomingProf)) {
+        if (v !== "" && v !== null && v !== undefined) mergedProf[k] = v;
+        else if (mergedProf[k] === undefined) mergedProf[k] = v;
+      }
+      mergedProf.updated_at = syncedAt;
       const patch = {
-        jr_profile_v98: msg.profile,
+        jr_profile_v98: mergedProf,
         jr_last_sync_v10: syncedAt
       };
-      // MERGE custom rules with canonical 34 defaults so nothing is ever erased!
+      // MERGE custom rules with canonical 52 defaults so nothing is ever erased!
       const mergedQa = mergeQaBank(cur.jr_qa_bank_v10, msg.qa_bank);
       patch.jr_qa_bank_v10 = mergedQa;
       if (msg.settings) {
-        patch.jr_settings_v10 = { ...S.DEFAULT_SETTINGS, ...(cur.jr_settings_v10 || {}), ...msg.settings };
+        const curCfg = cur.jr_settings_v10 || {};
+        const incoming = { ...msg.settings };
+        // Preserve extension-saved watchlist filters if web sync sends empty arrays
+        if (Array.isArray(curCfg.alertPreferredDomains) && curCfg.alertPreferredDomains.length && (!Array.isArray(incoming.alertPreferredDomains) || !incoming.alertPreferredDomains.length)) {
+          delete incoming.alertPreferredDomains;
+        }
+        if (Array.isArray(curCfg.alertWorkModes) && curCfg.alertWorkModes.length && (!Array.isArray(incoming.alertWorkModes) || !incoming.alertWorkModes.length)) {
+          delete incoming.alertWorkModes;
+        }
+        if (Array.isArray(curCfg.alertLevels) && curCfg.alertLevels.length && (!Array.isArray(incoming.alertLevels) || !incoming.alertLevels.length)) {
+          delete incoming.alertLevels;
+        }
+        patch.jr_settings_v10 = { ...S.DEFAULT_SETTINGS, ...curCfg, ...incoming };
       }
       if (Array.isArray(msg.applied_jobs)) patch.jr_applied_v10 = msg.applied_jobs;
       if (Array.isArray(msg.hide_rules)) patch.jr_hide_rules_v10 = msg.hide_rules;
       if (Array.isArray(msg.search_presets)) patch.jr_search_presets_v10 = msg.search_presets.slice(0, 40);
+      if (Array.isArray(msg.synced_cvs)) patch.jr_synced_cvs_v10 = msg.synced_cvs.slice(0, 30);
       if (msg.active_job) patch.jr_active_job_v10 = msg.active_job;
       if (msg.auth_token || msg.api_base) {
         patch.jr_auth_v10 = { token: msg.auth_token || "", api_base: msg.api_base || S.DEFAULT_API_BASE, synced_at: syncedAt };
@@ -579,15 +866,26 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === "JR_GET_ACTIVE_CONTEXT") {
-    getStore(["jr_profile_v98", "jr_qa_bank_v10", "jr_settings_v10", "jr_applied_v10", "jr_batch_v10", "jr_cv_cache_v10", "jr_active_job_v10"]).then((st) => {
+    getStore(["jr_profile_v98", "jr_qa_bank_v10", "jr_settings_v10", "jr_applied_v10", "jr_batch_v10", "jr_cv_cache_v10", "jr_cv_vault_meta_v10", "jr_synced_cvs_v10", "jr_auth_v10", "jr_active_job_v10"]).then(async (st) => {
       const cleanU = S.cleanJobUrl(msg.url || "");
       const applied = Array.isArray(st.jr_applied_v10) ? st.jr_applied_v10 : [];
       const dup = applied.find((a) => S.cleanJobUrl(a.url) === cleanU) || null;
       const batch = st.jr_batch_v10 && st.jr_batch_v10.status === "RUNNING" && sender.tab?.id === st.jr_batch_v10.active_tab_id
         ? { active: true, index: st.jr_batch_v10.current_index, total: st.jr_batch_v10.jobs.length }
         : null;
-      const activeJob = (batch && st.jr_batch_v10.jobs[st.jr_batch_v10.current_index]) || st.jr_active_job_v10 || null;
-      const cvRec = pickCachedCv(st.jr_cv_cache_v10, activeJob?.recommended_cv || st.jr_profile_v98?.recommended_cv);
+      const batchJob = batch ? st.jr_batch_v10.jobs[st.jr_batch_v10.current_index] : null;
+      const savedCtx = st.jr_active_job_v10 || null;
+      let activeJob = batchJob;
+      if (!activeJob && savedCtx) {
+        const ctxUrl = S.cleanJobUrl(savedCtx.url || "");
+        const ctxCompNorm = S.normalizeCompany(savedCtx.company || "");
+        const pageHay = S.normalizeText(`${cleanU} ${msg.title || ""}`);
+        const urlMatch = ctxUrl && cleanU && (ctxUrl === cleanU || cleanU.startsWith(ctxUrl) || ctxUrl.startsWith(cleanU));
+        const compMatch = ctxCompNorm && ctxCompNorm.length >= 2 && pageHay.includes(ctxCompNorm);
+        const isFresh = savedCtx.saved_at && (Date.now() - Number(savedCtx.saved_at)) < 15 * 60 * 1000;
+        if (urlMatch || compMatch || isFresh) activeJob = savedCtx;
+      }
+      const cvRec = await resolveBestCvBinary(activeJob?.recommended_cv || activeJob?.cv_filename || st.jr_profile_v98?.recommended_cv, st);
 
       sendResponse({
         ok: true,
@@ -599,6 +897,128 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         batch_meta: batch,
         duplicate_warning: dup
       });
+    });
+    return true;
+  }
+
+  if (msg.type === "JR_REFRESH_USER_AND_CVS") {
+    refreshUserAndCvsFromApi().then(sendResponse);
+    return true;
+  }
+
+  if (msg.type === "JR_DOWNLOAD_CV_FROM_DRIVE" && msg.cv) {
+    downloadCvFromDriveToVault(msg.cv).then((r) => sendResponse({ ok: r.ok, id: r.id, filename: r.filename, size: r.size, error: r.error }));
+    return true;
+  }
+
+  if (msg.type === "JR_SYNC_ALL_DRIVE_CVS") {
+    (async () => {
+      const ref = await refreshUserAndCvsFromApi();
+      if (!ref.ok) { sendResponse(ref); return; }
+      const st = await getStore(["jr_synced_cvs_v10", "jr_cv_vault_meta_v10"]);
+      const driveCvs = (Array.isArray(st.jr_synced_cvs_v10) ? st.jr_synced_cvs_v10 : []).filter((c) => c.drive_file_id);
+      const cachedIds = new Set((Array.isArray(st.jr_cv_vault_meta_v10) ? st.jr_cv_vault_meta_v10 : []).map((m) => String(m.id)));
+      let downloaded = 0, skipped = 0, failed = 0;
+      for (const c of driveCvs.slice(0, 15)) {
+        if (cachedIds.has(String(c.id))) { skipped++; continue; }
+        const res = await downloadCvFromDriveToVault(c);
+        if (res.ok) downloaded++;
+        else failed++;
+      }
+      sendResponse({ ok: true, downloaded, skipped, failed, total: driveCvs.length });
+    })();
+    return true;
+  }
+
+  if (msg.type === "JR_SAVE_LOCAL_PDF" && msg.file?.base64) {
+    (async () => {
+      const id = "local_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+      await idbPutPdf({
+        id,
+        filename: String(msg.file.filename || "CV.pdf").slice(0, 160),
+        size: Number(msg.file.size || 0),
+        mime: msg.file.mime || "application/pdf",
+        source: "local",
+        base64: msg.file.base64,
+        savedAt: Date.now()
+      });
+      const st = await getStore(["jr_cv_vault_meta_v10"]);
+      const metaList = Array.isArray(st.jr_cv_vault_meta_v10) ? [...st.jr_cv_vault_meta_v10] : [];
+      const filtered = metaList.filter((m) => m.filename !== msg.file.filename || m.source !== "local");
+      filtered.unshift({
+        id,
+        filename: String(msg.file.filename || "CV.pdf").slice(0, 160),
+        size: Number(msg.file.size || 0),
+        source: "local",
+        drive_file_id: "",
+        isDefault: !filtered.some((m) => m.isDefault),
+        savedAt: Date.now()
+      });
+      await setStore({ jr_cv_vault_meta_v10: filtered.slice(0, 35) });
+      sendResponse({ ok: true, id });
+    })();
+    return true;
+  }
+
+  if (msg.type === "JR_DELETE_VAULT_PDF" && msg.id) {
+    (async () => {
+      await idbDeletePdf(String(msg.id)).catch(() => {});
+      const st = await getStore(["jr_cv_vault_meta_v10"]);
+      const next = (Array.isArray(st.jr_cv_vault_meta_v10) ? st.jr_cv_vault_meta_v10 : []).filter((m) => String(m.id) !== String(msg.id));
+      if (next.length && !next.some((m) => m.isDefault)) next[0].isDefault = true;
+      await setStore({ jr_cv_vault_meta_v10: next });
+      sendResponse({ ok: true });
+    })();
+    return true;
+  }
+
+  if (msg.type === "JR_SET_DEFAULT_VAULT_PDF" && msg.id) {
+    getStore(["jr_cv_vault_meta_v10"]).then(async (st) => {
+      const next = (Array.isArray(st.jr_cv_vault_meta_v10) ? st.jr_cv_vault_meta_v10 : []).map((m) => ({ ...m, isDefault: String(m.id) === String(msg.id) }));
+      await setStore({ jr_cv_vault_meta_v10: next });
+      sendResponse({ ok: true });
+    });
+    return true;
+  }
+
+  if (msg.type === "JR_SAVE_PROFILE_LOCAL" && msg.profile) {
+    getStore(["jr_profile_v98", "jr_auth_v10"]).then(async (st) => {
+      const merged = { ...(st.jr_profile_v98 || {}), ...msg.profile, updated_at: Date.now() };
+      await setStore({ jr_profile_v98: merged });
+      let syncedWeb = false;
+      const auth = st.jr_auth_v10 || {};
+      if (msg.pushToServer && auth.token) {
+        try {
+          const apiBase = (auth.api_base || S.DEFAULT_API_BASE).replace(/\/+$/, "");
+          const r = await fetch(`${apiBase}/api/auth/profile`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${auth.token}` },
+            body: JSON.stringify(merged)
+          });
+          syncedWeb = r.ok;
+        } catch {}
+      }
+      sendResponse({ ok: true, syncedWeb });
+    });
+    return true;
+  }
+
+  if (msg.type === "JR_UPDATE_QA_RULE" && msg.rule?.id) {
+    getStore(["jr_qa_bank_v10"]).then(async (st) => {
+      const bank = mergeQaBank(st.jr_qa_bank_v10, null);
+      const idx = bank.findIndex((r) => r.id === msg.rule.id);
+      const nextRule = { ...msg.rule, customEdited: true };
+      if (idx >= 0) bank[idx] = { ...bank[idx], ...nextRule };
+      else bank.unshift(nextRule);
+      await setStore({ jr_qa_bank_v10: bank.slice(0, 140), jr_qa_bank_ver_v10: S.VERSION });
+      sendResponse({ ok: true });
+    });
+    return true;
+  }
+
+  if (msg.type === "JR_RESET_QA_DEFAULTS") {
+    setStore({ jr_qa_bank_v10: [...S.DEFAULT_QA_BANK], jr_qa_bank_ver_v10: S.VERSION }).then(() => {
+      sendResponse({ ok: true, count: S.DEFAULT_QA_BANK.length });
     });
     return true;
   }
@@ -755,16 +1175,31 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === "JR_POLL_NOW") {
-    pollJobsForAlerts(true).then(sendResponse);
+    Promise.all([pollJobsForAlerts(true), syncCompanyLogosCache(false)]).then(([res]) => sendResponse(res));
+    return true;
+  }
+
+  if (msg.type === "JR_SYNC_COMPANY_LOGOS") {
+    syncCompanyLogosCache(Boolean(msg.force)).then(sendResponse);
     return true;
   }
 
   if (msg.type === "JR_UPDATE_SETTINGS") {
-    getStore(["jr_settings_v10"]).then(async (st) => {
+    getStore(["jr_settings_v10", "jr_unread_alerts_v10", "jr_profile_v98", "jr_hide_rules_v10", "jr_applied_v10"]).then(async (st) => {
       const merged = { ...S.DEFAULT_SETTINGS, ...(st.jr_settings_v10 || {}), ...(msg.settings || {}) };
-      await setStore({ jr_settings_v10: merged });
+      const patch = { jr_settings_v10: merged };
+      // When requested (e.g. saving watchlist preferences), immediately purge irrelevant jobs from current unread list!
+      if (msg.refilterUnread && Array.isArray(st.jr_unread_alerts_v10)) {
+        const prof = st.jr_profile_v98 || {};
+        const originInput = (merged.userCoords && Number.isFinite(Number(merged.userCoords.lat))) ? merged.userCoords : (merged.userCity || prof.city || "lod");
+        const hideRules = Array.isArray(st.jr_hide_rules_v10) ? st.jr_hide_rules_v10 : [];
+        const appliedUrls = new Set((Array.isArray(st.jr_applied_v10) ? st.jr_applied_v10 : []).map((a) => S.cleanJobUrl(a.url)));
+        patch.jr_unread_alerts_v10 = st.jr_unread_alerts_v10.filter((item) => jobMatchesPreferences(item, merged, originInput, hideRules, appliedUrls).ok);
+      }
+      await setStore(patch);
       await scheduleAlarms();
-      sendResponse({ ok: true, settings: merged });
+      await updateBadge();
+      sendResponse({ ok: true, settings: merged, unreadRemaining: Array.isArray(patch.jr_unread_alerts_v10) ? patch.jr_unread_alerts_v10.length : undefined });
     });
     return true;
   }

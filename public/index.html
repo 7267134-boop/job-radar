@@ -6,17 +6,19 @@
   <title>Job Radar — משרות הייטק פתוחות ומעקב הגשות</title>
   <link rel="preconnect" href="https://job-radar-api.7267134.workers.dev" crossorigin />
   <link rel="dns-prefetch" href="https://job-radar-api.7267134.workers.dev" />
+  <link rel="preconnect" href="https://drive.google.com" crossorigin />
+  <link rel="dns-prefetch" href="https://lh3.googleusercontent.com" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700;800&family=Heebo:wght@400;500;600;700&display=swap" />
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="assets/logo_mascot.png" />
-  <link rel="stylesheet" href="styles.css?v=14.4" />
-  <script defer src="i18n.js?v=14.4"></script>
-  <script defer src="scoring_engine.js?v=14.4"></script>
-  <script defer src="local_vault.js?v=14.4"></script>
-  <script defer src="mood_assets_manifest.js?v=14.4"></script>
-  <script defer src="app.js?v=14.4"></script>
+  <link rel="stylesheet" href="styles.css?v=14.5" />
+  <script defer src="i18n.js?v=14.5"></script>
+  <script defer src="scoring_engine.js?v=14.5"></script>
+  <script defer src="local_vault.js?v=14.5"></script>
+  <script defer src="mood_assets_manifest.js?v=14.5"></script>
+  <script defer src="app.js?v=14.5"></script>
 </head>
 <body class="v14-unified">
 <header class="v14-header">
@@ -77,7 +79,7 @@
 
       <!-- Subtle First-Visit Discovery Hint (dismissible, guides visitors straight to Personalization Studio) -->
       <div id="studioDiscoveryBar" class="studio-discovery-bar" role="region" aria-label="התאמה אישית מהירה">
-        <span class="studio-disc-text">✨ חדש כאן? אפשר להתאים אישית את גודל הריבועים, סגנון רגיל/קריקטורי/מעורב ורכיבי הכרטיס</span>
+        <span class="studio-disc-text">✨ חדש כאן? בחר רקע חברות (רגיל / קריקטורי / מעורב), פריסת ריבועים ורמת פירוט בכרטיסיות</span>
         <div class="studio-disc-actions">
           <button type="button" id="openStudioFromDiscoveryBtn" class="btn sm">🎨 התאם תצוגה אישית</button>
           <button type="button" id="dismissStudioDiscoveryBtn" class="btn sec sm" aria-label="סגור הודעה">✕</button>
@@ -413,47 +415,80 @@
           <div class="card-studio-split">
             <div class="card-studio-controls">
               <div class="studio-ctrl-group">
-                <div class="studio-ctrl-lbl">⚡ סגנון ויזואלי של הכרטיסים:</div>
-                <div id="visualStyleSwitch" class="visual-style-switch" role="group" aria-label="סגנון ויזואלי">
-                  <button type="button" class="vs-btn" data-vstyle="regular">🧊 רגיל ונקי</button>
-                  <button type="button" class="vs-btn" data-vstyle="cartoon">🎨 קריקטורי / מאויר</button>
-                  <button type="button" class="vs-btn active" data-vstyle="mix">🎲 מעורב (פעם רגיל פעם קריקטורי)</button>
+                <div class="studio-ctrl-lbl">🎨 רקע כרטיסיות (תמונת החברה בשקיפות חלקית מאחורי הטקסט):</div>
+                <div id="visualStyleSwitch" class="visual-style-switch" role="group" aria-label="רקע כרטיסיות ראשי">
+                  <button type="button" class="vs-btn active" data-bgmode="company_mix">🎲 מעורב (רגיל + קריקטורי)</button>
+                  <button type="button" class="vs-btn" data-bgmode="company_regular">🏢 רקע חברה רגיל</button>
+                  <button type="button" class="vs-btn" data-bgmode="company_cartoon">🎨 רקע חברה קריקטורי</button>
                 </div>
+                <details class="studio-extra-bg">
+                  <summary>✨ עוד סוגי רקעים ואווירות (אופציונלי)</summary>
+                  <div id="visualStyleExtraSwitch" class="visual-style-switch" style="margin-top:8px">
+                    <button type="button" class="vs-btn" data-bgmode="mood_mix">🌈 אווירה כללית (מעורב)</button>
+                    <button type="button" class="vs-btn" data-bgmode="mood_calm">🌿 אווירה רגועה</button>
+                    <button type="button" class="vs-btn" data-bgmode="mood_art">🖼️ אווירה מאוירת</button>
+                    <button type="button" class="vs-btn" data-bgmode="none">⬜ ללא תמונת רקע</button>
+                  </div>
+                </details>
               </div>
 
               <div class="studio-ctrl-group">
-                <div class="studio-ctrl-lbl">📋 ברירות מחדל מוכנות לכרטיס:</div>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-                  <button type="button" class="btn sec sm" id="cardPresetCompactBtn">🔲 ריבועים קומפקטיים</button>
-                  <button type="button" class="btn sec sm" id="cardPresetUltraBtn">⚡ אולטרה-מינימלי</button>
-                  <button type="button" class="btn sec sm" id="cardPresetMinBtn">🪶 מינימלי עם תמונה</button>
-                  <button type="button" class="btn sec sm" id="cardPresetBalBtn">⚖️ מאוזן</button>
-                  <button type="button" class="btn sec sm" id="cardPresetFullBtn">🔬 מפורט מלא</button>
-                  <button type="button" class="btn sec sm" id="cardResetOrderBtn" title="איפוס סדר הרכיבים">↺ אפס סדר</button>
+                <div class="studio-ctrl-lbl">📐 פריסה וצפיפות ריבועים במסך (3 ברירות מחדל):</div>
+                <div id="layoutPresetSwitch" class="studio-preset-grid" role="group" aria-label="פריסה וצפיפות">
+                  <button type="button" class="preset-card-btn active" data-density="compact">
+                    <strong>🔲 צפוף (4–5 בשורה)</strong>
+                    <span>מקסימום משרות במסך אחד</span>
+                  </button>
+                  <button type="button" class="preset-card-btn" data-density="balanced">
+                    <strong>⚖️ מאוזן (3 בשורה)</strong>
+                    <span>קריאה נוחה ואיזון מיטבי</span>
+                  </button>
+                  <button type="button" class="preset-card-btn" data-density="spacious">
+                    <strong>🖥️ מרווח (2 בשורה)</strong>
+                    <span>כרטיסיות רחבות ומרווחות</span>
+                  </button>
+                </div>
+                <select id="gridDensitySelect" aria-label="צפיפות ריבועים במסך" style="display:none">
+                  <option value="compact" selected>compact</option>
+                  <option value="balanced">balanced</option>
+                  <option value="spacious">spacious</option>
+                </select>
+              </div>
+
+              <div class="studio-ctrl-group">
+                <div class="studio-ctrl-lbl">📋 רמת הצגת הנתונים בכרטיסייה (מסודר לפי חשיבות):</div>
+                <div id="detailLevelSwitch" class="studio-preset-grid" role="group" aria-label="רמת פירוט בכרטיסייה">
+                  <button type="button" class="preset-card-btn" data-detail="tldr">
+                    <strong>⚡ תכל'ס (מינימלי)</strong>
+                    <span>כותרת, חברה, מרחק, ניסיון ו-2 דרישות</span>
+                  </button>
+                  <button type="button" class="preset-card-btn active" data-detail="focused">
+                    <strong>🎯 ממוקד (מומלץ)</strong>
+                    <span>+ תחום, תאריך, 3 דרישות וטכנולוגיות</span>
+                  </button>
+                  <button type="button" class="preset-card-btn" data-detail="detailed">
+                    <strong>🔬 מפורט (מלא)</strong>
+                    <span>+ תיאור תפקיד, התאמה, קו"ח ומקור</span>
+                  </button>
                 </div>
               </div>
 
-              <div class="card-builder-toolbar" style="margin-bottom:10px">
-                <label class="builder-inline-ctl">
-                  <span>📐 צפיפות ריבועים:</span>
-                  <select id="gridDensitySelect" aria-label="צפיפות ריבועים במסך">
-                    <option value="compact" selected>קומפקטי — 4–5 בשורה</option>
-                    <option value="balanced">מאוזן — 3–4 בשורה</option>
-                    <option value="spacious">מרווח — 2–3 בשורה</option>
-                  </select>
-                </label>
-                <label class="builder-inline-ctl">
-                  <span>📝 דרישות בכרטיס:</span>
-                  <select id="cardMaxReqsSelect" aria-label="כמות דרישות עיקריות">
-                    <option value="2">2 דרישות</option>
-                    <option value="3" selected>3 דרישות</option>
-                    <option value="4">4 דרישות</option>
-                    <option value="6">6 דרישות</option>
-                  </select>
-                </label>
-              </div>
-
-              <div id="cardTogglesList" class="card-toggles-list"></div>
+              <details class="studio-adv-fields">
+                <summary>⚙️ התאמה ידנית של שדות בודדים בכרטיס (מתקדם)</summary>
+                <div class="card-builder-toolbar" style="margin:10px 0">
+                  <label class="builder-inline-ctl">
+                    <span>📝 דרישות בכרטיס:</span>
+                    <select id="cardMaxReqsSelect" aria-label="כמות דרישות עיקריות">
+                      <option value="2">2 דרישות</option>
+                      <option value="3" selected>3 דרישות</option>
+                      <option value="4">4 דרישות</option>
+                      <option value="5">5 דרישות</option>
+                    </select>
+                  </label>
+                  <button type="button" class="btn sec sm" id="cardResetOrderBtn" title="איפוס סדר הרכיבים">↺ אפס סדר רכיבים</button>
+                </div>
+                <div id="cardTogglesList" class="card-toggles-list"></div>
+              </details>
             </div>
 
             <div class="card-preview-sticky studio-live-preview-col">
