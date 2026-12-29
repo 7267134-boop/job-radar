@@ -93,12 +93,16 @@ export function extractBearerToken(request) {
 }
 
 export async function isValidIngestAuth(request, env) {
-  const expected = env?.INGEST_KEY || env?.INGEST_TOKEN || '';
-  if (!expected) return false;
+  const candidates = [env?.INGEST_KEY, env?.INGEST_TOKEN].filter(
+    (s) => typeof s === 'string' && s.length > 0
+  );
+  if (candidates.length === 0) return false;
   const xKey = (request.headers.get('X-Ingest-Key') || '').trim();
-  if (xKey && (await timingSafeEqualAsync(xKey, expected))) return true;
   const bearer = extractBearerToken(request);
-  if (bearer && (await timingSafeEqualAsync(bearer, expected))) return true;
+  for (const expected of candidates) {
+    if (xKey && (await timingSafeEqualAsync(xKey, expected))) return true;
+    if (bearer && (await timingSafeEqualAsync(bearer, expected))) return true;
+  }
   return false;
 }
 

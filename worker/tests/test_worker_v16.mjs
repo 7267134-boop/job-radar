@@ -72,19 +72,19 @@ test('timingSafeEqualAsync handles equal, unequal, and different-length strings'
   assert.equal(await timingSafeEqualAsync('', ''), false);
 });
 
-test('isValidIngestAuth supports both X-Ingest-Key and Authorization Bearer with INGEST_KEY', async () => {
-  const env = { INGEST_KEY: 'live-key-abc' };
-  const rBearer = new Request('https://radar.example.dev/api/poller/diff', {
-    headers: { Authorization: 'Bearer live-key-abc' },
-  });
-  const rHeader = new Request('https://radar.example.dev/api/poller/diff', {
+test('isValidIngestAuth accepts either INGEST_KEY or INGEST_TOKEN in dual-secret mode', async () => {
+  const env = { INGEST_KEY: 'live-key-abc', INGEST_TOKEN: 'rotated-tok-xyz' };
+  const rOldKey = new Request('https://radar.example.dev/api/poller/diff', {
     headers: { 'X-Ingest-Key': 'live-key-abc' },
   });
-  const rBad = new Request('https://radar.example.dev/api/poller/diff', {
-    headers: { Authorization: 'Bearer wrong' },
+  const rNewTok = new Request('https://radar.example.dev/api/poller/diff', {
+    headers: { Authorization: 'Bearer rotated-tok-xyz' },
   });
-  assert.equal(await isValidIngestAuth(rBearer, env), true);
-  assert.equal(await isValidIngestAuth(rHeader, env), true);
+  const rBad = new Request('https://radar.example.dev/api/poller/diff', {
+    headers: { Authorization: 'Bearer wrong-token' },
+  });
+  assert.equal(await isValidIngestAuth(rOldKey, env), true);
+  assert.equal(await isValidIngestAuth(rNewTok, env), true);
   assert.equal(await isValidIngestAuth(rBad, env), false);
 });
 
