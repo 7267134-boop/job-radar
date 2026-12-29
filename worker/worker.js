@@ -91,9 +91,11 @@ function isOriginAllowed(request, env) {
   return true;
 }
 
-const WORKER_VERSION = "14.1.2-d1-optimized";
+const WORKER_VERSION = "14.2.0-perf-dynamic";
 const EDGE_CACHE_KEY_PUBLIC_JOBS = "https://cache.job-radar.internal/v1/jobs/public";
+const EDGE_CACHE_KEY_PUBLIC_JOBS_FAST = "https://cache.job-radar.internal/v1/jobs/public?limit=30";
 const EDGE_CACHE_KEY_PUBLIC_HEALTH = "https://cache.job-radar.internal/v1/health/public";
+const EDGE_CACHE_KEY_COMPANY_LOGOS = "https://cache.job-radar.internal/v1/company-logos";
 
 function getEdgeCache() {
   try {
@@ -159,6 +161,7 @@ function purgePublicEdgeCaches(ctx) {
   if (!cache) return;
   const p = Promise.all([
     cache.delete(new Request(EDGE_CACHE_KEY_PUBLIC_JOBS, { method: "GET" })).catch(() => {}),
+    cache.delete(new Request(EDGE_CACHE_KEY_PUBLIC_JOBS_FAST, { method: "GET" })).catch(() => {}),
     cache.delete(new Request(EDGE_CACHE_KEY_PUBLIC_HEALTH, { method: "GET" })).catch(() => {}),
   ]);
   if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
@@ -1768,18 +1771,34 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 10, opts = {}
   const ENRICH_COLS = "id, title, company, url, domain, location, work_mode, level, scope, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, required_skills, nice_to_have_skills, publish_status";
   const cap = Math.max(1, Math.min(12, maxJobs));
 
+  // Load 24h fail-backoff map from kv_meta so stuck jobs don't hammer Workers AI 96x/day
+  let failMap = {};
+  const nowMs = Date.now();
+  try {
+    const fmRow = await env.DB.prepare("SELECT v FROM kv_meta WHERE k = ?").bind("enrich_fail_map_v1").first();
+    const rawMap = safeJsonParse(fmRow?.v || "{}", {});
+    for (const [jid, rec] of Object.entries(rawMap || {})) {
+      if (rec && (nowMs - Number(rec.last || 0)) < 24 * 3600 * 1000) failMap[jid] = rec;
+    }
+  } catch {}
+  let failMapDirty = false;
+
   // Primary indexed fetch (uses idx_jobs_publish_status — 0 SCAN, 0 TEMP B-TREE)
   const pendingRes = await env.DB.prepare(
     `SELECT ${ENRICH_COLS} FROM jobs WHERE publish_status = 'pending_enrich' ORDER BY updated_at DESC LIMIT 30`
   ).all();
-  let candidates = (pendingRes.results || []).slice(0, cap);
+  let candidates = (pendingRes.results || [])
+    .filter((j) => opts.forceSafetyNet || !failMap[j.id] || Number(failMap[j.id].count || 0) < 3)
+    .slice(0, cap);
 
   // Hourly indexed safety-net check on recently published rows (at most once/hour)
   if (!candidates.length && (opts.forceSafetyNet || new Date().getUTCMinutes() < 15)) {
     const pubRes = await env.DB.prepare(
       `SELECT ${ENRICH_COLS} FROM jobs WHERE publish_status = 'published' ORDER BY updated_at DESC LIMIT 40`
     ).all();
-    candidates = (pubRes.results || []).filter((j) => !isCompleteHebrewJob(j)).slice(0, cap);
+    candidates = (pubRes.results || [])
+      .filter((j) => !isCompleteHebrewJob(j) && (opts.forceSafetyNet || !failMap[j.id] || Number(failMap[j.id].count || 0) < 3))
+      .slice(0, cap);
   }
 
   if (!candidates.length) {
@@ -1892,8 +1911,15 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 10, opts = {}
           response_format: { type: "json_object" },
         });
         if (res && typeof res.response === "object" && res.response !== null && !Array.isArray(res.response)) {
-          parsed = res.response;
-          break;
+          const obj = res.response;
+          const isRej = String(obj.verdict || "").toLowerCase().trim() === "reject";
+          const hasHeOut = hasHebrew(obj.summary_he) || hasHebrew(JSON.stringify(obj.requirements_must || "")) || hasHebrew(JSON.stringify(obj.role_overview || ""));
+          if (isRej || hasHeOut) {
+            parsed = obj;
+            break;
+          }
+          if (!firstErr) firstErr = `${model}: JSON lacked Hebrew text`;
+          continue;
         }
         const rawText = typeof res?.response === "string"
           ? res.response
@@ -1902,8 +1928,14 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 10, opts = {}
         const jsonMatch = stripped.match(/\{[\s\S]*\}/);
         const maybe = jsonMatch ? safeJsonParse(jsonMatch[0], null) : null;
         if (maybe && typeof maybe === "object") {
-          parsed = maybe;
-          break;
+          const isRej = String(maybe.verdict || "").toLowerCase().trim() === "reject";
+          const hasHeOut = hasHebrew(maybe.summary_he) || hasHebrew(JSON.stringify(maybe.requirements_must || "")) || hasHebrew(JSON.stringify(maybe.role_overview || ""));
+          if (isRej || hasHeOut) {
+            parsed = maybe;
+            break;
+          }
+          if (!firstErr) firstErr = `${model}: JSON lacked Hebrew text`;
+          continue;
         }
         if (!firstErr) firstErr = `${model}: non-JSON (${stripped.slice(0, 100)})`;
       } catch (e) {
@@ -1913,6 +1945,8 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 10, opts = {}
 
     if (!parsed || typeof parsed !== "object") {
       errors++;
+      failMap[job.id] = { count: Number(failMap[job.id]?.count || 0) + 1, last: nowMs };
+      failMapDirty = true;
       continue;
     }
 
@@ -1938,6 +1972,8 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 10, opts = {}
     if (!hasHebrew(newSum) && !hasHebrew(newMust) && !hasHebrew(newOv)) {
       if (!firstErr) firstErr = "parsed JSON lacked Hebrew text";
       errors++;
+      failMap[job.id] = { count: Number(failMap[job.id]?.count || 0) + 1, last: nowMs };
+      failMapDirty = true;
       continue;
     }
 
@@ -1955,7 +1991,16 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 10, opts = {}
     await env.DB.prepare(
       "UPDATE jobs SET summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, publish_status = ?, updated_at = ? WHERE id = ?"
     ).bind(finalSum, finalOv, finalMust, finalNice, finalReqSk, finalNiceSk, newMinYrs, nextPubStatus, now, job.id).run();
+    if (failMap[job.id]) { delete failMap[job.id]; failMapDirty = true; }
     enriched++;
+  }
+
+  if (failMapDirty) {
+    try {
+      await env.DB.prepare(
+        "INSERT INTO kv_meta (k, v, updated_at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at"
+      ).bind("enrich_fail_map_v1", JSON.stringify(failMap), now).run();
+    } catch {}
   }
 
   const errNote = errors ? `${errors} fails${firstErr ? ` | ${firstErr.slice(0, 220)}` : ""}` : (purged ? `purged ${purged} >=3 YOE` : "");
@@ -2148,13 +2193,20 @@ async function syncCompletedProfilesFromBridge(env) {
 export default {
   async scheduled(event, env, ctx) {
     const autoBatch = Math.floor(Date.now() / (15 * 60 * 1000)) % DIRECT_HARVEST_BATCHES.length;
-    ctx.waitUntil(Promise.all([
+    const tasks = [
       syncFromGeminiSheet(env),
       syncCompletedProfilesFromBridge(env),
       harvestDirectSources(env, autoBatch),
       enrichJobsToPlainHebrewWithWorkersAI(env, 10).catch(() => {}),
       env.DB.prepare("DELETE FROM rate_limits WHERE reset_at < ?").bind(Date.now()).run().catch(() => {}),
-    ]));
+    ];
+    // Keep sync_runs compact (~300 latest rows) once per hour
+    if (new Date().getUTCMinutes() < 15) {
+      tasks.push(
+        env.DB.prepare("DELETE FROM sync_runs WHERE id NOT IN (SELECT id FROM sync_runs ORDER BY id DESC LIMIT 300)").run().catch(() => {})
+      );
+    }
+    ctx.waitUntil(Promise.all(tasks));
   },
 
   async fetch(request, env, ctx) {
@@ -2753,96 +2805,141 @@ export default {
         return json({ ok: true }, 200, request, env);
       }
 
-      // Public Cached Company Logos & Brand Directory (from company_logos sheet tab)
+      // Public Cached Company Logos & Brand Directory (CORS-Safe Edge Cache 3600s -> ~15ms!)
       if (path === "/api/company-logos" && request.method === "GET") {
-        const nowMs = Date.now();
-        if (globalThis.__JR_LOGOS_CACHE && (nowMs - globalThis.__JR_LOGOS_CACHE.ts) < 10 * 60 * 1000) {
-          return json(globalThis.__JR_LOGOS_CACHE.data, 200, request, env, { "Cache-Control": "public, max-age=300" });
-        }
-        const logos = {};
-        try {
-          const baseCsv = String(env.GEMINI_SHEET_CSV_URL || "");
-          const idMatch = baseCsv.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
-          if (idMatch) {
-            const tabUrl = `https://docs.google.com/spreadsheets/d/${idMatch[1]}/gviz/tq?tqx=out:csv&sheet=company_logos`;
-            const ctrl = new AbortController();
-            const t = setTimeout(() => ctrl.abort(), 5000);
-            const resp = await fetch(tabUrl, { signal: ctrl.signal });
-            clearTimeout(t);
-            if (resp.ok) {
-              const csvTxt = await resp.text();
-              const rows = parseCsvRfc4180(csvTxt);
-              for (const row of rows) {
-                const slug = String(row.company_slug || "").trim().toLowerCase();
-                if (!slug) continue;
-                const lUrl = String(row.logo_url || "").trim();
-                const bUrl = String(row.banner_url || "").trim();
-                const clr = String(row.brand_color || "").trim();
-                logos[slug] = {
-                  name: String(row.company_name || "").trim(),
-                  domain: String(row.official_domain || "").trim(),
-                  logo_url: (lUrl === "mascot" || /^https:\/\//i.test(lUrl)) ? lUrl : "",
-                  banner_url: /^https:\/\//i.test(bUrl) ? bUrl : "",
-                  brand_color: /^#[0-9a-f]{3,8}$/i.test(clr) ? clr : "",
-                  category: String(row.category || "").trim(),
-                };
+        return withCorsSafeEdgeCache(request, env, ctx, EDGE_CACHE_KEY_COMPANY_LOGOS, 3600, async () => {
+          const logos = {};
+          try {
+            const baseCsv = String(env.GEMINI_SHEET_CSV_URL || "");
+            const idMatch = baseCsv.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+            if (idMatch) {
+              const tabUrl = `https://docs.google.com/spreadsheets/d/${idMatch[1]}/gviz/tq?tqx=out:csv&sheet=company_logos`;
+              const ctrl = new AbortController();
+              const t = setTimeout(() => ctrl.abort(), 5000);
+              const resp = await fetch(tabUrl, { signal: ctrl.signal });
+              clearTimeout(t);
+              if (resp.ok) {
+                const csvTxt = await resp.text();
+                const rows = parseCsvRfc4180(csvTxt);
+                for (const row of rows) {
+                  const slug = String(row.company_slug || "").trim().toLowerCase();
+                  if (!slug) continue;
+                  const lUrl = String(row.logo_url || "").trim();
+                  const bUrl = String(row.banner_url || "").trim();
+                  const clr = String(row.brand_color || "").trim();
+                  logos[slug] = {
+                    name: String(row.company_name || "").trim(),
+                    domain: String(row.official_domain || "").trim(),
+                    logo_url: (lUrl === "mascot" || /^https:\/\//i.test(lUrl)) ? lUrl : "",
+                    banner_url: /^https:\/\//i.test(bUrl) ? bUrl : "",
+                    brand_color: /^#[0-9a-f]{3,8}$/i.test(clr) ? clr : "",
+                    category: String(row.category || "").trim(),
+                  };
+                }
               }
             }
-          }
-        } catch {}
-        const payload = { ok: true, count: Object.keys(logos).length, logos };
-        globalThis.__JR_LOGOS_CACHE = { ts: nowMs, data: payload };
-        return json(payload, 200, request, env, { "Cache-Control": "public, max-age=300" });
-      }
-
-      // Public Read-Only Guest Jobs Endpoint (CORS-Safe Edge Cache 180s — 0 D1 reads on HIT!)
-      if (path === "/api/jobs/public" && request.method === "GET") {
-        return withCorsSafeEdgeCache(request, env, ctx, EDGE_CACHE_KEY_PUBLIC_JOBS, 180, async () => {
-          if (!(await checkRateLimit(env, `pubjobs:${ip}`, 120, 5 * 60 * 1000))) {
-            return { __rawResponse: json({ error: "Too many requests" }, 429, request, env) };
-          }
-          const jobsRes = await env.DB.prepare(
-            "SELECT id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15 ORDER BY updated_at DESC LIMIT 500"
-          ).all();
-          const enriched = (jobsRes.results || [])
-            .filter((j) => hasHebrew(j.summary_he) && hasHebrew(j.role_overview) && hasHebrew(j.requirements_must))
-            .map((j) => {
-            const sources = safeJsonParse(j.sources_json, []);
-            const sourceUrls = safeJsonParse(j.source_urls_json, {});
-            const primarySource = j.primary_source || (Array.isArray(sources) && sources[0]) || inferPublisherName(j.url);
-            if (j.url && !Object.keys(sourceUrls).length) sourceUrls[primarySource] = j.url;
-            const pubRank = rankPublisherUrl(j.url, primarySource, j.company, j.summary_he);
-            return {
-              ...j,
-              summary_he: cleanHebrewArtifact(j.summary_he),
-              role_overview: cleanHebrewArtifact(j.role_overview),
-              requirements_must: cleanHebrewArtifact(j.requirements_must),
-              requirements_nice: cleanHebrewArtifact(j.requirements_nice),
-              sources: Array.isArray(sources) ? sources : [],
-              source_urls: sourceUrls,
-              primary_source: primarySource,
-              access_tier: j.access_tier || pubRank.tier,
-              no_login_direct: pubRank.no_login,
-              stage: "new",
-              applied: false,
-              starred: false,
-              hidden: false,
-            };
-          });
-          return { jobs: enriched };
+          } catch {}
+          return { ok: true, count: Object.keys(logos).length, logos };
         });
       }
 
-      // Jobs + Full CRM State + Hide Rules (No internal sync_runs exposed to users)
+      // Public Read-Only Guest Jobs Endpoint (CORS-Safe Edge Cache 180s, lean JSON, optional ?limit=30&offset=0 fast boot!)
+      if (path === "/api/jobs/public" && request.method === "GET") {
+        const reqLimitRaw = url.searchParams.get("limit");
+        const reqOffsetRaw = url.searchParams.get("offset");
+        const isFastFirstPage = reqLimitRaw === "30" && (!reqOffsetRaw || reqOffsetRaw === "0");
+        const hasCustomSlice = Boolean(reqLimitRaw || reqOffsetRaw) && !isFastFirstPage;
+        const limitVal = reqLimitRaw ? Math.max(1, Math.min(500, parseInt(reqLimitRaw, 10) || 500)) : 500;
+        const offsetVal = reqOffsetRaw ? Math.max(0, Math.min(2000, parseInt(reqOffsetRaw, 10) || 0)) : 0;
+
+        const producePublicJobs = async () => {
+          if (!(await checkRateLimit(env, `pubjobs:${ip}`, 120, 5 * 60 * 1000))) {
+            return { __rawResponse: json({ error: "Too many requests" }, 429, request, env) };
+          }
+          const dbLimit = isFastFirstPage ? 50 : Math.min(500, limitVal + offsetVal + 30);
+          const [jobsRes, cntRow] = await Promise.all([
+            env.DB.prepare(
+              "SELECT id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15 ORDER BY updated_at DESC LIMIT ?"
+            ).bind(dbLimit).all(),
+            isFastFirstPage
+              ? env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first()
+              : Promise.resolve(null),
+          ]);
+          const allEnriched = (jobsRes.results || [])
+            .filter((j) => hasHebrew(j.summary_he) && hasHebrew(j.role_overview) && hasHebrew(j.requirements_must))
+            .map((j) => {
+              const sources = safeJsonParse(j.sources_json, []);
+              const sourceUrls = safeJsonParse(j.source_urls_json, {});
+              const primarySource = j.primary_source || (Array.isArray(sources) && sources[0]) || inferPublisherName(j.url);
+              if (j.url && !Object.keys(sourceUrls).length) sourceUrls[primarySource] = j.url;
+              const pubRank = rankPublisherUrl(j.url, primarySource, j.company, j.summary_he);
+              return {
+                id: j.id,
+                canonical_key: j.canonical_key,
+                title: j.title,
+                company: j.company,
+                url: j.url,
+                location: j.location,
+                work_mode: j.work_mode,
+                level: j.level,
+                scope: j.scope,
+                domain: j.domain,
+                freshness: j.freshness,
+                published_date: j.published_date,
+                first_seen_at: j.first_seen_at,
+                repost_count: j.repost_count,
+                is_direct_ats: j.is_direct_ats,
+                agency_flag: j.agency_flag,
+                required_skills: j.required_skills,
+                nice_to_have_skills: j.nice_to_have_skills,
+                min_years_exp: j.min_years_exp,
+                summary_he: cleanHebrewArtifact(j.summary_he),
+                role_overview: cleanHebrewArtifact(j.role_overview),
+                requirements_must: cleanHebrewArtifact(j.requirements_must),
+                requirements_nice: cleanHebrewArtifact(j.requirements_nice),
+                sources: Array.isArray(sources) ? sources : [],
+                source_urls: sourceUrls,
+                primary_source: primarySource,
+                access_tier: j.access_tier || pubRank.tier,
+                no_login_direct: pubRank.no_login,
+                priority: j.priority,
+                updated_at: j.updated_at,
+                stage: "new",
+                applied: false,
+                starred: false,
+                hidden: false,
+              };
+            });
+          const sliced = (isFastFirstPage || hasCustomSlice)
+            ? allEnriched.slice(offsetVal, offsetVal + limitVal)
+            : allEnriched;
+          const total = isFastFirstPage ? Number(cntRow?.total || allEnriched.length) : allEnriched.length;
+          return { jobs: sliced, total, has_more: offsetVal + sliced.length < total };
+        };
+
+        if (hasCustomSlice) {
+          const out = await producePublicJobs();
+          if (out && out.__rawResponse) return out.__rawResponse;
+          return json(out, 200, request, env, { "Cache-Control": "public, max-age=60", "X-Cache": "BYPASS" });
+        }
+        const cacheKey = isFastFirstPage ? EDGE_CACHE_KEY_PUBLIC_JOBS_FAST : EDGE_CACHE_KEY_PUBLIC_JOBS;
+        return withCorsSafeEdgeCache(request, env, ctx, cacheKey, 180, producePublicJobs);
+      }
+
+      // Jobs + Full CRM State + Hide Rules (Lean JSON — no duplicate sources_json/source_urls_json)
       if (path === "/api/jobs" && request.method === "GET") {
         const auth = await getAuthUser(request, env);
         if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
-        const jobsRes = await env.DB.prepare("SELECT * FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15 ORDER BY updated_at DESC LIMIT 1500").all();
+        const [jobsRes, stRes, rulesRes] = await Promise.all([
+          env.DB.prepare(
+            "SELECT id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15 ORDER BY updated_at DESC LIMIT 1500"
+          ).all(),
+          env.DB.prepare("SELECT * FROM user_job_state WHERE user_id = ?").bind(auth.uid).all(),
+          env.DB.prepare("SELECT * FROM user_hide_rules WHERE user_id = ? ORDER BY created_at DESC").bind(auth.uid).all(),
+        ]);
         const jobs = (jobsRes.results || []).filter((j) => hasHebrew(j.summary_he) && hasHebrew(j.role_overview) && hasHebrew(j.requirements_must));
-        const stRes = await env.DB.prepare("SELECT * FROM user_job_state WHERE user_id = ?").bind(auth.uid).all();
         const stateMap = {};
         for (const s of (stRes.results || [])) stateMap[s.job_id] = s;
-        const rulesRes = await env.DB.prepare("SELECT * FROM user_hide_rules WHERE user_id = ? ORDER BY created_at DESC").bind(auth.uid).all();
 
         const enriched = jobs.map((j) => {
           const st = stateMap[j.id] || {};
@@ -2853,7 +2950,25 @@ export default {
           const pubRank = rankPublisherUrl(j.url, primarySource, j.company, j.summary_he);
           const derivedStage = st.stage && VALID_STAGES.has(st.stage) ? st.stage : (st.applied ? "applied" : "new");
           return {
-            ...j,
+            id: j.id,
+            canonical_key: j.canonical_key,
+            title: j.title,
+            company: j.company,
+            url: j.url,
+            location: j.location,
+            work_mode: j.work_mode,
+            level: j.level,
+            scope: j.scope,
+            domain: j.domain,
+            freshness: j.freshness,
+            published_date: j.published_date,
+            first_seen_at: j.first_seen_at,
+            repost_count: j.repost_count,
+            is_direct_ats: j.is_direct_ats,
+            agency_flag: j.agency_flag,
+            required_skills: j.required_skills,
+            nice_to_have_skills: j.nice_to_have_skills,
+            min_years_exp: j.min_years_exp,
             summary_he: cleanHebrewArtifact(j.summary_he),
             role_overview: cleanHebrewArtifact(j.role_overview),
             requirements_must: cleanHebrewArtifact(j.requirements_must),
@@ -2863,6 +2978,8 @@ export default {
             primary_source: primarySource,
             access_tier: j.access_tier || pubRank.tier,
             no_login_direct: pubRank.no_login,
+            priority: j.priority,
+            updated_at: j.updated_at,
             stage: derivedStage,
             applied: Boolean(st.applied || ["applied", "screen", "interview", "offer", "rejected", "ghosted"].includes(derivedStage)),
             applied_at: st.applied_at || "",

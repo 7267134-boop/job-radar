@@ -4,18 +4,21 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Job Radar — משרות הייטק פתוחות ומעקב הגשות</title>
+  <link rel="preconnect" href="https://job-radar-api.7267134.workers.dev" crossorigin />
+  <link rel="dns-prefetch" href="https://job-radar-api.7267134.workers.dev" />
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="assets/logo_mascot.png" />
-  <link rel="stylesheet" href="styles.css" />
-  <script src="i18n.js"></script>
-  <script src="scoring_engine.js"></script>
-  <script src="local_vault.js"></script>
-  <script src="mood_assets_manifest.js"></script>
+  <link rel="stylesheet" href="styles.css?v=14.2" />
+  <script defer src="i18n.js?v=14.2"></script>
+  <script defer src="scoring_engine.js?v=14.2"></script>
+  <script defer src="local_vault.js?v=14.2"></script>
+  <script defer src="mood_assets_manifest.js?v=14.2"></script>
+  <script defer src="app.js?v=14.2"></script>
 </head>
 <body class="v14-unified">
 <header class="v14-header">
   <div class="brand" id="brandHomeBtn" role="button" tabindex="0" aria-label="Job Radar — חזרה לחיפוש משרות">
-    <div class="logo-mark mascot-mark" aria-hidden="true"><img src="assets/logo_mascot.png" alt="Job Radar" /></div>
+    <div class="logo-mark mascot-mark" aria-hidden="true"><img src="assets/logo_mascot.png" alt="Job Radar" decoding="async" /></div>
     <div>
       <h1>Job Radar</h1>
       <p data-i18n="brand_sub">משרות הייטק חיות • חיפוש נקי ומעקב</p>
@@ -71,7 +74,7 @@
 
       <!-- Dynamic Mood Atmosphere Hero Banner (7 modes: calm, fun, art, work, people, mix, company) -->
       <div id="moodHeroBanner" class="mood-hero-banner" role="region" aria-label="אווירת הלוח">
-        <img id="moodHeroImg" class="mood-hero-img" src="assets/moods/calm/hero.webp" alt="אווירת הלוח" />
+        <img id="moodHeroImg" class="mood-hero-img" src="assets/moods/calm/hero.webp" alt="אווירת הלוח" fetchpriority="high" decoding="async" />
         <div class="mood-hero-scrim"></div>
         <div class="mood-hero-content">
           <div class="mood-hero-top">
@@ -824,6 +827,5 @@
 </div>
 
 <div id="toastHost" role="status" aria-live="polite"></div>
-<script src="app.js"></script>
 </body>
 </html>

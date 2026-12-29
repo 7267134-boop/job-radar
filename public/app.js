@@ -261,6 +261,9 @@
     if (target === "mood" && typeof renderMoodStudio === "function") renderMoodStudio();
     if (target === "customize" && typeof renderCustomizeTab === "function") renderCustomizeTab();
     if (target === "crm" && typeof renderCrmViews === "function") renderCrmViews();
+    if (target === "cvs" && typeof renderCvs === "function") renderCvs();
+    if (target === "analytics" && typeof renderAnalytics === "function") renderAnalytics();
+    if (target === "profile" && typeof renderCandidateInsights === "function") renderCandidateInsights();
     if (typeof updateControlCenterKpis === "function") updateControlCenterKpis();
   }
 
@@ -276,6 +279,13 @@
     document.getElementById("view-jobs")?.classList.remove("active");
     document.getElementById("view-profile")?.classList.add("active");
     document.getElementById("profileBtn")?.classList.add("active");
+    if (__profileTabsDirty) {
+      __profileTabsDirty = false;
+      if (typeof renderCandidateInsights === "function") renderCandidateInsights();
+      if (typeof renderCvs === "function") renderCvs();
+      if (typeof renderCrmViews === "function") renderCrmViews();
+      if (typeof renderAnalytics === "function") renderAnalytics();
+    }
     setProfileSubTab(targetTab);
     if (typeof renderControlCenterHidden === "function") renderControlCenterHidden();
     if (typeof renderMoodStudio === "function") renderMoodStudio();
@@ -639,20 +649,107 @@
     if (topWrap) topWrap.style.display = (isGuest || CV_DISABLED) ? "none" : "flex";
   }
 
+  // ===== v14.2 Dynamic Loading, SWR Cache & Scoring Memoization =====
+  const SWR_JOBS_KEY = "jr_pub_jobs_swr_v14";
+  const SWR_TTL_MS = 15 * 60 * 1000;
+  const JOBS_PAGE_SIZE = 24;
+  let RENDERED_JOB_COUNT = 0;
+  let LAST_RENDER_CTX = { distOrigin: "lod", hideMatchScore: true, isLoadingMoreBg: false };
+  let __jobsLoadMoreObserver = null;
+  let __scoredCacheRef = { jobs: null, cvs: null, cvDisabled: null, aiProf: null, result: null };
+  let __profileTabsDirty = true;
+
+  function renderJobSkeletons(count = 6) {
+    const grid = document.getElementById("jobsGrid");
+    if (!grid) return;
+    const item = `<div class="job-skeleton-card" aria-hidden="true">
+      <div class="skel-block skel-cover"></div>
+      <div class="skel-pad">
+        <div class="skel-block skel-title"></div>
+        <div class="skel-block skel-sub"></div>
+        <div class="skel-pills"><span class="skel-block skel-pill"></span><span class="skel-block skel-pill"></span></div>
+        <div class="skel-block skel-line"></div>
+        <div class="skel-block skel-line short"></div>
+      </div>
+    </div>`;
+    grid.innerHTML = item.repeat(count);
+  }
+
+  function readSwrPublicJobs() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SWR_JOBS_KEY) || "null");
+      if (raw && Array.isArray(raw.jobs) && raw.jobs.length && (Date.now() - Number(raw.ts || 0)) < SWR_TTL_MS) {
+        return raw.jobs;
+      }
+    } catch {}
+    return null;
+  }
+
+  function saveSwrPublicJobs(jobsList) {
+    try {
+      if (!Array.isArray(jobsList) || !jobsList.length) return;
+      localStorage.setItem(SWR_JOBS_KEY, JSON.stringify({ ts: Date.now(), jobs: jobsList.slice(0, 60) }));
+    } catch {}
+  }
+
   async function initGuestMode() {
     GUEST_MODE = true;
     USER = null;
     CVS = [];
     HIDE_RULES = loadGuestHideRules();
     showAppChrome();
+
+    // 1. Instant Paint from localStorage SWR cache (<50ms) OR sleek shimmer skeletons
+    const cached = readSwrPublicJobs();
+    let paintedInstant = false;
+    if (cached && cached.length) {
+      JOBS = cached;
+      LAST_RENDER_CTX.isLoadingMoreBg = true;
+      populateFilterDropdowns();
+      renderAll();
+      paintedInstant = true;
+    } else {
+      renderJobSkeletons(6);
+    }
+
+    // 2. Two-stage progressive network load:
+    //    Stage A (~45KB, Edge-cached 180s) paints first 30 live jobs ASAP on cold visit
+    //    Stage B (full lean feed, Edge-cached 180s) fills the complete catalog in parallel
+    const fastPromise = paintedInstant
+      ? Promise.resolve(null)
+      : fetch(`${DEFAULT_API_BASE}/api/jobs/public?limit=30&offset=0`)
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null);
+    const fullPromise = fetch(`${DEFAULT_API_BASE}/api/jobs/public`)
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+
+    let fullDone = false;
+    fastPromise.then((fastData) => {
+      if (fullDone || !fastData || !Array.isArray(fastData.jobs) || !fastData.jobs.length) return;
+      JOBS = window.smartDeduplicateJobs ? window.smartDeduplicateJobs(fastData.jobs) : fastData.jobs;
+      LAST_RENDER_CTX.isLoadingMoreBg = Boolean(fastData.has_more);
+      populateFilterDropdowns();
+      renderAll();
+    });
+
     try {
-      const r = await fetch(`${DEFAULT_API_BASE}/api/jobs/public`);
-      const data = await r.json().catch(() => ({}));
-      const rawJobs = Array.isArray(data.jobs) ? data.jobs : [];
-      JOBS = window.smartDeduplicateJobs ? window.smartDeduplicateJobs(rawJobs) : rawJobs;
+      const fullData = await fullPromise;
+      fullDone = true;
+      LAST_RENDER_CTX.isLoadingMoreBg = false;
+      const rawJobs = Array.isArray(fullData?.jobs) ? fullData.jobs : [];
+      if (rawJobs.length) {
+        JOBS = window.smartDeduplicateJobs ? window.smartDeduplicateJobs(rawJobs) : rawJobs;
+        saveSwrPublicJobs(JOBS);
+      } else if (!JOBS.length) {
+        toast(isEn() ? "Unable to load live jobs right now." : "לא ניתן לטעון כרגע את המשרות החיות.", "err");
+      }
     } catch {
-      JOBS = [];
-      toast(isEn() ? "Unable to load live jobs right now." : "לא ניתן לטעון כרגע את המשרות החיות.", "err");
+      fullDone = true;
+      LAST_RENDER_CTX.isLoadingMoreBg = false;
+      if (!JOBS.length) {
+        toast(isEn() ? "Unable to load live jobs right now." : "לא ניתן לטעון כרגע את המשרות החיות.", "err");
+      }
     }
     populateFilterDropdowns();
     renderAll();
@@ -661,6 +758,7 @@
   async function initApp() {
     GUEST_MODE = false;
     showAppChrome();
+    if (!JOBS.length) renderJobSkeletons(6);
     const me = await api("/api/auth/me");
     USER = me.user;
     const pl = document.getElementById("profileBtnLabel");
@@ -874,22 +972,49 @@
   function renderAll() {
     const ct = document.getElementById("cvsCountTab");
     if (ct) ct.textContent = CVS.length;
-    renderCandidateInsights();
+    __scoredCacheRef.result = null; // Invalidate score memo on data refresh
     renderJobs();
-    renderCvs();
-    renderCrmViews();
-    renderAnalytics();
-    if (typeof renderControlCenterHidden === "function") renderControlCenterHidden();
-    if (typeof updateControlCenterKpis === "function") updateControlCenterKpis();
+    const profileActive = document.getElementById("view-profile")?.classList.contains("active");
+    if (profileActive) {
+      __profileTabsDirty = false;
+      renderCandidateInsights();
+      renderCvs();
+      renderCrmViews();
+      renderAnalytics();
+      if (typeof renderControlCenterHidden === "function") renderControlCenterHidden();
+      if (typeof updateControlCenterKpis === "function") updateControlCenterKpis();
+    } else {
+      __profileTabsDirty = true;
+    }
   }
 
   function getScoredJobs() {
+    const aiProf = CV_DISABLED ? null : (USER?.ai_profile || null);
     const activeCvs = CV_DISABLED ? [] : CVS;
-    return JOBS.map((j) => ({
+    if (
+      __scoredCacheRef.result &&
+      __scoredCacheRef.jobs === JOBS &&
+      __scoredCacheRef.cvs === activeCvs &&
+      __scoredCacheRef.cvDisabled === CV_DISABLED &&
+      __scoredCacheRef.aiProf === aiProf &&
+      __scoredCacheRef.result.length === JOBS.length
+    ) {
+      // Refresh mutable stage/starred/hidden flags in O(n) without re-running NLP scoring!
+      const cached = __scoredCacheRef.result;
+      for (let i = 0; i < JOBS.length; i++) {
+        const j = JOBS[i], c = cached[i];
+        c.stage = j.stage; c.applied = j.applied; c.starred = j.starred; c.hidden = j.hidden;
+        c.hide_reason = j.hide_reason; c.notes = j.notes; c.follow_up_due_at = j.follow_up_due_at;
+      }
+      return cached;
+    }
+    const res = JOBS.map((j) => ({
       ...j,
-      _m: scoreJob(j, CV_DISABLED ? null : USER?.ai_profile, activeCvs),
+      _m: scoreJob(j, aiProf, activeCvs),
       _tax: window.classifyJobTaxonomy ? window.classifyJobTaxonomy(j) : null
     }));
+    __scoredCacheRef = { jobs: JOBS, cvs: activeCvs, cvDisabled: CV_DISABLED, aiProf, result: res };
+    return res;
   }
 
   function renderActiveRulesBar() {
@@ -1171,23 +1296,87 @@
     else if (sortBy === "quality") filtered.sort((a, b) => b._m.quality.qualityScore - a._m.quality.qualityScore || b._m.score - a._m.score);
     else filtered.sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || ""));
 
-    FILTERED_JOBS = filtered.slice(0, 350);
+    FILTERED_JOBS = filtered;
     if (ACTIVE_CARD_IDX >= FILTERED_JOBS.length) ACTIVE_CARD_IDX = Math.max(0, FILTERED_JOBS.length - 1);
 
     const srcCnt = document.getElementById("simpleResultCount");
-    if (srcCnt) srcCnt.textContent = filtered.length > FILTERED_JOBS.length
-      ? `${T("showing_jobs", FILTERED_JOBS.length)} (${isEn() ? "of" : "מתוך"} ${filtered.length})`
-      : T("showing_jobs", filtered.length);
+    if (srcCnt) srcCnt.textContent = T("showing_jobs", filtered.length);
 
     const grid = document.getElementById("jobsGrid");
     if (!FILTERED_JOBS.length) {
       grid.innerHTML = `<div class="box" style="grid-column:1/-1;text-align:center">${isEn() ? "No jobs match the current filters." : "לא נמצאו משרות לפי הסינון הנוכחי."}<br/><button class="btn sec sm" style="margin-top:10px" onclick="resetAllFilters()">${T("reset_filters")}</button></div>`;
+      updateJobsLoadMoreBar();
       return;
     }
 
     const hideMatchScore = CV_DISABLED || GUEST_MODE;
-    grid.innerHTML = FILTERED_JOBS.map((j, idx) => buildJobCardHtml(j, idx, distOrigSort, hideMatchScore, false)).join("");
+    LAST_RENDER_CTX.distOrigin = distOrigSort;
+    LAST_RENDER_CTX.hideMatchScore = hideMatchScore;
+
+    // Dynamic Chunked Rendering: paint only the first 24 cards immediately (~14x fewer DOM nodes!)
+    const initialBatch = FILTERED_JOBS.slice(0, JOBS_PAGE_SIZE);
+    RENDERED_JOB_COUNT = initialBatch.length;
+    grid.innerHTML = initialBatch.map((j, idx) => buildJobCardHtml(j, idx, distOrigSort, hideMatchScore, false)).join("");
+    updateJobsLoadMoreBar();
     return;
+  }
+
+  function ensureJobsLoadMoreWrap() {
+    let wrap = document.getElementById("jobsLoadMoreWrap");
+    if (!wrap) {
+      const grid = document.getElementById("jobsGrid");
+      if (!grid || !grid.parentNode) return null;
+      wrap = document.createElement("div");
+      wrap.id = "jobsLoadMoreWrap";
+      wrap.className = "jobs-load-more-wrap";
+      grid.parentNode.insertBefore(wrap, grid.nextSibling);
+    }
+    return wrap;
+  }
+
+  function appendMoreJobsBatch() {
+    if (RENDERED_JOB_COUNT >= FILTERED_JOBS.length) return;
+    const grid = document.getElementById("jobsGrid");
+    if (!grid) return;
+    const nextSlice = FILTERED_JOBS.slice(RENDERED_JOB_COUNT, RENDERED_JOB_COUNT + JOBS_PAGE_SIZE);
+    if (!nextSlice.length) return;
+    const startIdx = RENDERED_JOB_COUNT;
+    const html = nextSlice.map((j, i) => buildJobCardHtml(j, startIdx + i, LAST_RENDER_CTX.distOrigin, LAST_RENDER_CTX.hideMatchScore, false)).join("");
+    grid.insertAdjacentHTML("beforeend", html);
+    RENDERED_JOB_COUNT += nextSlice.length;
+    updateJobsLoadMoreBar();
+  }
+
+  function updateJobsLoadMoreBar() {
+    const wrap = ensureJobsLoadMoreWrap();
+    if (!wrap) return;
+    if (__jobsLoadMoreObserver) {
+      __jobsLoadMoreObserver.disconnect();
+      __jobsLoadMoreObserver = null;
+    }
+    const total = FILTERED_JOBS.length;
+    if (!total || (RENDERED_JOB_COUNT >= total && !LAST_RENDER_CTX.isLoadingMoreBg)) {
+      wrap.innerHTML = "";
+      wrap.style.display = "none";
+      return;
+    }
+    wrap.style.display = "flex";
+    const remaining = Math.max(0, total - RENDERED_JOB_COUNT);
+    const nextN = Math.min(JOBS_PAGE_SIZE, remaining);
+    const metaText = LAST_RENDER_CTX.isLoadingMoreBg
+      ? (isEn() ? `Showing ${RENDERED_JOB_COUNT} jobs • loading full catalog in background…` : `מציג ${RENDERED_JOB_COUNT} משרות ראשונות • טוען את שאר המשרות ברקע...`)
+      : (isEn() ? `Showing ${RENDERED_JOB_COUNT} of ${total} jobs` : `מציג ${RENDERED_JOB_COUNT} מתוך ${total} משרות`);
+    wrap.innerHTML = `
+      <div class="jobs-load-more-meta">${esc(metaText)}</div>
+      ${remaining > 0 ? `<button type="button" id="jobsLoadMoreBtn" class="btn sec jobs-load-more-btn">${isEn() ? `Load ${nextN} more jobs` : `⬇️ טען עוד ${nextN} משרות`}</button>` : ""}`;
+    const btn = document.getElementById("jobsLoadMoreBtn");
+    if (btn) btn.onclick = appendMoreJobsBatch;
+    if (remaining > 0 && typeof IntersectionObserver === "function") {
+      __jobsLoadMoreObserver = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) appendMoreJobsBatch();
+      }, { rootMargin: "550px 0px" });
+      __jobsLoadMoreObserver.observe(wrap);
+    }
   }
 
   const BLOCK_META = {
@@ -1261,9 +1450,9 @@
         const bgGrad = `linear-gradient(135deg, ${vis.brandColor || "#0f766e"} 0%, #0f172a 100%)`;
         coverHtml = `
           <div class="company-card-banner" style="background:${esc(bgGrad)}">
-            ${vis.banner ? `<img class="company-banner-bg" src="${esc(vis.banner)}" alt="" loading="lazy" onerror="this.remove()" />` : ""}
+            ${vis.banner ? `<img class="company-banner-bg" src="${esc(vis.banner)}" alt="" loading="lazy" decoding="async" onerror="this.remove()" />` : ""}
             <div class="company-logo-tile">
-              <img src="${esc(vis.img)}" alt="${esc(j.company || "Job Radar")}" loading="lazy" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" />
+              <img src="${esc(vis.img)}" alt="${esc(j.company || "Job Radar")}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" />
             </div>
             <div class="company-banner-name"><bdi dir="auto">${esc(j.company || "מעסיק חסוי")}</bdi></div>
             ${scoreBadgeHtml ? `<div style="position:absolute;top:10px;inset-inline-start:10px;z-index:3">${scoreBadgeHtml}</div>` : ""}
@@ -1272,7 +1461,7 @@
       } else {
         coverHtml = `
           <div class="simple-card-cover">
-            <img src="${esc(vis.img)}" alt="${esc(D(j.domain) || vis.label)}" loading="lazy" />
+            <img src="${esc(vis.img)}" alt="${esc(D(j.domain) || vis.label)}" loading="lazy" decoding="async" />
             <div class="simple-cover-scrim">
               ${scoreBadgeHtml}
               <button type="button" class="simple-star-btn ${j.starred ? "starred" : ""}" title="${isEn() ? "Favorite" : "שמור למועדפים"}" aria-label="${isEn() ? "Favorite" : "סמן כמועדף"}" onclick="${isSample ? "event.stopPropagation()" : `event.stopPropagation();quickPatchJob('${esc(j.id)}',{starred:${!j.starred}})`}">${j.starred ? "★" : "☆"}</button>
@@ -1350,234 +1539,6 @@
           ${bodyInner}
         </div>
       </article>`;
-  }
-
-  function _unusedLegacyCardRenderer() {
-    const grid = null;
-    if (!grid) return;
-    if (UI_MODE === "simple") {
-      grid.innerHTML = FILTERED_JOBS.map((j, idx) => {
-        const m = j._m;
-        const vis = getCategoryVisual(j.domain, j);
-        const overrideCvId = CARD_CV_OVERRIDE[j.id];
-        const activeCand = !CV_DISABLED && ((overrideCvId && m.cvCandidates.find((c) => c.cv.id === overrideCvId)) || m.cvCandidates[0] || null);
-        const activeCv = activeCand ? activeCand.cv : (CV_DISABLED ? null : m.bestCv);
-        const v97 = buildV97IntelBadges(j, activeCv);
-        const dKm = computeDistanceKm(radiusCity, j.location);
-        const sc = detectJobScope(j);
-        const scoreCls = m.score >= 80 ? "hi" : (m.score >= 60 ? "mid" : "");
-        const hideMatchScore = CV_DISABLED || GUEST_MODE;
-        const scoreBadgeHtml = hideMatchScore
-          ? `<span class="simple-score-pill">${esc(T("cv_mode_off_badge"))}</span>`
-          : `<span class="simple-score-pill ${scoreCls}">✨ <bdi dir="ltr">${m.score}%</bdi> ${esc(T("match_label"))}</span>`;
-        const overviewBullets = splitBullets(j.role_overview).slice(0, 2);
-        const overviewHtml = overviewBullets.length
-          ? `<div class="card-overview-box"><div class="card-overview-title">${esc(T("card_overview_label"))}</div><ul class="card-overview-list">${overviewBullets.map((r) => `<li><bdi dir="auto">${esc(trimPreview(r, 125))}</bdi></li>`).join("")}</ul></div>`
-          : (j.summary_he ? `<div class="card-overview-box"><div class="card-overview-title">${esc(T("card_overview_label"))}</div><p class="simple-card-summary"><bdi dir="auto">${esc(j.summary_he)}</bdi></p></div>` : "");
-        const mustBullets = splitBullets(j.requirements_must).slice(0, 4);
-        const techChips = String(j.required_skills || "").split(/[,;|]+/).map((s) => s.trim()).filter(Boolean).slice(0, 6);
-        const critSpecs = extractCriticalSpecs(j);
-        const reqsPreviewHtml = (mustBullets.length || techChips.length)
-          ? `<div class="card-reqs-preview">
-              <div class="card-reqs-title">${esc(T("card_must_label"))}</div>
-              ${mustBullets.length ? `<ul class="card-reqs-list">${mustBullets.map((r) => `<li><bdi dir="auto">${esc(trimPreview(r, 118))}</bdi></li>`).join("")}</ul>` : ""}
-              ${techChips.length ? `<div class="card-tech-row"><span class="card-tech-lbl">${esc(T("card_tech_label"))}</span><div class="tags">${techChips.map((sk) => `<span class="tag kw"><bdi dir="ltr">${esc(sk)}</bdi></span>`).join("")}</div></div>` : ""}
-            </div>`
-          : "";
-        return `
-          <article class="job-card simple-card ${j.applied ? "applied" : ""}" data-job-idx="${idx}" onclick="openApply('${esc(j.id)}')">
-            <div class="simple-card-cover">
-              <img src="${vis.img}" alt="${esc(D(j.domain) || vis.label)}" loading="lazy" />
-              <div class="simple-cover-scrim">
-                ${scoreBadgeHtml}
-                <button type="button" class="simple-star-btn ${j.starred ? "starred" : ""}" title="${isEn() ? "Favorite" : "שמור למועדפים"}" aria-label="${isEn() ? "Favorite" : "סמן כמועדף"}" onclick="event.stopPropagation();quickPatchJob('${esc(j.id)}',{starred:${!j.starred}})">${j.starred ? "★" : "☆"}</button>
-              </div>
-              <span class="simple-cover-cat">${v97.isGlobal ? "🌍 " : ""}${esc(D(j.domain) || vis.label)}${v97.isFresh ? " • 🔥 <24h" : ""}</span>
-            </div>
-            <div class="simple-card-body">
-              <div class="simple-card-head">
-                <h3><bdi dir="auto">${esc(j.title)}</bdi></h3>
-                <div class="simple-card-comp"><bdi dir="auto">${esc(j.company)}</bdi> • ${esc(j.location || (isEn() ? "Israel" : "ישראל"))}</div>
-              </div>
-              <div class="tags spec-tags">
-                ${critSpecs.map((sp) => `<span class="tag ${sp.cls}"><bdi dir="auto">${esc(sp.txt)}</bdi></span>`).join("")}
-                ${dKm !== null ? `<span class="tag dist-tag">📍 ~${dKm} ${isEn() ? "km" : 'ק"מ'}</span>` : ""}
-                ${j.work_mode ? `<span class="tag cv">🏠 ${esc(j.work_mode)}</span>` : ""}
-              </div>
-              ${overviewHtml}
-              ${reqsPreviewHtml}
-              ${buildCardFitHtml(j, m, CV_DISABLED ? null : activeCv, hideMatchScore)}
-              ${buildSourceAttributionHtml(j, true)}
-              <div class="simple-card-foot card-actions-v13" onclick="event.stopPropagation()">
-                <button type="button" class="btn green" onclick="openApply('${esc(j.id)}')">⚡ ${esc(T("open_details"))}</button>
-                <button type="button" class="btn btn-bookmark sm${j.stage === "saved" ? " saved" : ""}" title="${j.stage === "saved" ? "בטל שמירה" : esc(T("save_job"))}" aria-label="${esc(T("save_job"))}" onclick="quickPatchJob('${esc(j.id)}',{stage:'${j.stage === "saved" ? "new" : "saved"}'})">${j.stage === "saved" ? "✓ נשמר" : "🔖 שמור"}</button>
-                <button type="button" class="btn btn-dismiss sm" title="אל תציג מודעה זו יותר (מכל מקור)" aria-label="אל תציג מודעה זו יותר" onclick="dismissJobForever('${esc(j.id)}')">🚫 אל תציג</button>
-                <a class="btn btn-cancel sm" href="${esc(/^https?:\/\//i.test(String(j.url || "")) ? j.url : "#")}" target="_blank" rel="noopener noreferrer" title="${esc(T("direct_apply"))}" aria-label="${esc(T("direct_apply"))}">↗</a>
-              </div>
-            </div>
-          </article>`;
-      }).join("");
-      return;
-    }
-
-    grid.innerHTML = FILTERED_JOBS.map((j, idx) => {
-      const m = j._m, b = m.breakdown, ql = m.quality;
-      const isHot = (j.freshness || "").includes("חדש");
-      const overrideCvId = CARD_CV_OVERRIDE[j.id];
-      const activeCand = (overrideCvId && m.cvCandidates.find((c) => c.cv.id === overrideCvId)) || m.cvCandidates[0] || null;
-      const activeCv = activeCand ? activeCand.cv : m.bestCv;
-      const stObj = CRM_STAGES.find((s) => s.id === (j.stage || "new")) || CRM_STAGES[0];
-
-      const qHtml = `
-        <div class="quality-strip q-${ql.trafficLight}">
-          <span class="q-dot" aria-hidden="true"></span>
-          <span>אמינות <bdi dir="ltr">${ql.qualityScore}/100</bdi> (${ql.lightLabel})</span>
-          ${ql.flags.map((f) => `<span class="tag ${f.type === "good" ? "kw" : (f.type === "bad" ? "gap" : (f.type === "warn" ? "cvdef" : "src"))}">${esc(f.label)}</span>`).join("")}
-        </div>`;
-
-      let cvRouterHtml = `<div class="cv-router-box"><span style="font-size:12px;color:var(--muted)">⬆️ העלה קבצי קו"ח בכספת (עד 30) להפעלת הנתב השקוף</span></div>`;
-      if (activeCv) {
-        const runnersHtml = m.cvCandidates.length > 1
-          ? `<div class="cv-runners">${m.cvCandidates.map((c, rIdx) => {
-              const isSel = c.cv.id === activeCv.id;
-              const diffParts = [];
-              if (c.diffPlus.length) diffParts.push("+" + c.diffPlus.slice(0, 2).join(", "));
-              if (c.diffMinus.length && rIdx > 0) diffParts.push("-" + c.diffMinus.slice(0, 2).join(", "));
-              const diffTip = diffParts.length ? ` (${diffParts.join(" | ")})` : "";
-              return `<button class="cv-runner-chip ${isSel ? "selected" : ""}" style="--w:${c.score}%" title="${esc(c.reasons.join(" • ") + diffTip)}" onclick="event.stopPropagation();selectCardCv('${esc(j.id)}','${esc(c.cv.id)}')"><bdi dir="ltr">#${c.rank} ${esc(c.cv.filename.replace(/\.pdf$/i, "").slice(0, 24))} (${c.score}%)</bdi>${rIdx > 0 && c.diffPlus.length ? ` <span style="color:var(--green-text)">+<bdi dir="ltr">${esc(c.diffPlus[0])}</bdi></span>` : ""}</button>`;
-            }).join("")}</div>`
-          : "";
-
-        cvRouterHtml = `
-          <div class="cv-router-box">
-            <div class="cv-winner-row">
-              <div class="cv-winner-name">
-                ${m.isDefaultFallback && !overrideCvId ? "★ ברירת מחדל:" : `🏆 #${activeCand ? activeCand.rank : 1} מתוך ${m.cvTotalCount}:`}
-                <bdi class="mono" dir="ltr" style="font-size:11.5px;color:var(--accent-text)">${esc(activeCv.filename)}</bdi>
-                ${m.cvAdvantage > 0 && !overrideCvId ? `<span class="tag kw">+${m.cvAdvantage} נק' מעל הממוצע</span>` : ""}
-              </div>
-              <div style="display:flex;gap:4px">
-                <button class="btn sec sm" title="העתק שם קובץ" aria-label="העתק שם קובץ קורות חיים" onclick="event.stopPropagation();copyText('${esc(activeCv.filename)}','שם קו&quot;ח')">📋</button>
-                <button class="btn sec sm" title="הורד PDF" aria-label="הורד קובץ PDF" onclick="event.stopPropagation();downloadCv('${esc(activeCv.id)}','${esc(activeCv.filename)}')">⬇️</button>
-              </div>
-            </div>
-            ${runnersHtml}
-          </div>`;
-      }
-
-      // Cap missing-keyword pills at 4 + overflow count
-      const visibleGaps = m.gapHits.slice(0, 4);
-      const extraGaps = Math.max(0, m.gapHits.length - 4);
-      const gapHtml = visibleGaps.map((g) => {
-        const altCvs = m.missingCrossCv[g];
-        if (altCvs && altCvs.length) {
-          return `<span class="tag gap gap-clickable" role="button" tabindex="0" title="נמצא בקבצי קו&quot;ח אחרים שלך — לחץ לצפייה" onclick="event.stopPropagation();showMissingCrossCv('${esc(j.id)}','${esc(g)}')">⚠️ <bdi dir="ltr">${esc(g)}</bdi> (בקו"ח #${altCvs[0].rank})</span>`;
-        }
-        return `<span class="tag gap">⚠️ <bdi dir="ltr">${esc(g)}</bdi></span>`;
-      }).join("") + (extraGaps > 0 ? `<span class="tag gap">+${extraGaps} נוספים</span>` : "");
-
-      const advVis = getCategoryVisual(j.domain);
-      const visAdv = getCategoryVisual(j.domain, j);
-      const v97 = buildV97IntelBadges(j, activeCv);
-      const advBannerHtml = `
-        <div class="adv-card-banner">
-          <img src="${visAdv.img}" alt="${esc(visAdv.label)}" loading="lazy" />
-          <div class="adv-banner-overlay">
-            <div class="adv-banner-pills">
-              <span class="v97-glass-pill ${v97.srcType === "Direct ATS" ? "direct" : "agency"}">${v97.srcType === "Direct ATS" ? "⚡ Direct ATS" : "🏷️ Placement / OS"}</span>
-              ${v97.isGlobal ? `<span class="v97-glass-pill global">🌍 Global-IL</span>` : ""}
-              ${v97.isFresh ? `<span class="v97-glass-pill hot">🔥 חדש &lt;24h</span>` : (v97.isStale ? `<span class="v97-glass-pill stale">⚠️ ${v97.ageD}+ ימים</span>` : "")}
-            </div>
-            <span class="v97-glass-pill">${esc(v97.yoe)}</span>
-          </div>
-        </div>`;
-      const v97MetaStrip = `
-        <div class="v97-intel-strip">
-          ${j.company_stage ? `<span class="v97-micro-pill trust">🏢 ${esc(j.company_stage)}</span>` : ""}
-          ${j.glassdoor ? `<span class="v97-micro-pill trust">★ ${esc(j.glassdoor)} Glassdoor</span>` : ""}
-          ${v97.stack.map(sk => `<span class="v97-micro-pill stack"><bdi dir="ltr">${esc(sk)}</bdi></span>`).join("")}
-        </div>
-        ${(v97.matched.length || v97.missing.length) ? `<div class="v97-kw-gap"><strong>🎯 פער מילות מפתח (ATS):</strong> ${v97.matched.map(k => `<span class="v97-micro-pill gap-ok">✓ ${esc(k)}</span>`).join("")} ${v97.missing.map(k => `<span class="v97-micro-pill gap-miss">+ ${esc(k)}</span>`).join("")}</div>` : ""}`;
-      return `
-        <article class="job-card ${j.applied ? "applied" : ""} ${idx === ACTIVE_CARD_IDX ? "kbd-active" : ""}" data-job-idx="${idx}" onclick="setActiveCard(${idx})">
-          ${advBannerHtml}
-          <div class="adv-card-body">
-          <div class="job-top">
-            <div style="flex:1;min-width:0">
-              <h3 class="job-title"><bdi dir="auto">${esc(j.title)}</bdi></h3>
-              <div class="job-comp"><bdi dir="auto">${esc(j.company)}</bdi> • ${esc(j.location)}</div>
-            </div>
-            <div style="display:flex;gap:5px;align-items:center">
-              ${scoreRingSvg(m.score)}
-              <button class="btn sec sm" title="מועדף" aria-label="סמן כמועדף" aria-pressed="${Boolean(j.starred)}" onclick="event.stopPropagation();quickPatchJob('${esc(j.id)}',{starred:${!j.starred}})">${j.starred ? "★" : "☆"}</button>
-            </div>
-          </div>
-
-          ${qHtml}
-          ${v97MetaStrip}
-          ${cvRouterHtml}
-
-          <div class="bars-box">
-            <div class="bar-track" title="פילוח ניקוד שקוף">
-              <div class="bar-seg" style="width:${b.domainPts}%;background:#3b82f6"></div>
-              <div class="bar-seg" style="width:${b.skillPts}%;background:#22c55e"></div>
-              <div class="bar-seg" style="width:${b.levelPts}%;background:#a855f7"></div>
-              <div class="bar-seg" style="width:${b.locPts + b.freshPts + b.titlePts}%;background:#f59e0b"></div>
-            </div>
-            <div>תחום <b>+${b.domainPts}</b> • מיומנויות <b>+${b.skillPts}</b>${m.reqTotal ? ` (<bdi class="mono" dir="ltr">${m.reqMatched}/${m.reqTotal}</bdi> חובה)` : ""} • רמה <b>+${b.levelPts}</b>${b.penalty ? ` • <span style="color:var(--red-text)">קנס -${b.penalty}</span>` : ""}</div>
-            ${(() => {
-              const specsAdv = extractCriticalSpecs(j);
-              const ov = splitBullets(j.role_overview).slice(0, 2);
-              const mb = splitBullets(j.requirements_must).slice(0, 4);
-              const specRow = `<div class="tags spec-tags" style="margin-top:4px">${specsAdv.map((sp) => `<span class="tag ${sp.cls}"><bdi dir="auto">${esc(sp.txt)}</bdi></span>`).join("")}</div>`;
-              if (ov.length || mb.length) {
-                return specRow +
-                  (ov.length ? `<div class="card-overview-box" style="margin-top:6px"><div class="card-overview-title">${esc(T("card_overview_label"))}</div><ul class="card-overview-list">${ov.map((x) => `<li><bdi dir="auto">${esc(trimPreview(x, 120))}</bdi></li>`).join("")}</ul></div>` : "") +
-                  (mb.length ? `<div class="card-reqs-preview" style="margin-top:6px"><div class="card-reqs-title">${esc(T("card_must_label"))}</div><ul class="card-reqs-list">${mb.map((x) => `<li><bdi dir="auto">${esc(trimPreview(x, 114))}</bdi></li>`).join("")}</ul></div>` : "");
-              }
-              return specRow + (j.summary_he ? `<div style="color:var(--text);margin-top:4px">💡 ${esc(j.summary_he)}</div>` : "");
-            })()}
-          </div>
-
-          <div class="tags">
-            <span class="tag" style="border-color:${stObj.color};color:${stObj.color}">${esc(stObj.label)}</span>
-            <span class="tag ${isHot ? "hot" : ""}">${esc(j.freshness || "עדכני")}</span>
-            ${(() => {
-              const rd = j.published_date || j.first_seen_at || j.created_at;
-              if (!rd) return "";
-              const dt = Date.parse(rd);
-              if (Number.isNaN(dt)) return "";
-              const dAge = Math.max(0, Math.floor((Date.now() - dt) / 86400000));
-              const lbl = dAge === 0 ? "🆕 נמצאה היום" : (dAge === 1 ? "📅 נמצאה אתמול" : `📅 לפני ${dAge} ימים`);
-              return `<span class="tag age-tag" title="נמצאה לראשונה: ${esc(String(rd).slice(0, 10))}">${lbl}</span>`;
-            })()}
-            ${(() => {
-              const dKm = computeDistanceKm(radiusCity, j.location);
-              return dKm !== null ? `<span class="tag dist-tag" title="מרחק אווירי משוער מעיר המוצא">📍 ~${dKm} ק"מ</span>` : "";
-            })()}
-            ${(() => {
-              const sc = detectJobScope(j);
-              return sc.id !== "full" ? `<span class="tag scope-tag">⏱️ ${esc(sc.label)}</span>` : "";
-            })()}
-            ${(j.sources || []).slice(0, 2).map((s) => `<span class="tag src"><bdi dir="ltr">${esc(s)}</bdi></span>`).join("")}
-          </div>
-          ${(m.matchedSkills.length || gapHtml || j.nice_to_have_skills) ? `
-          <div class="must-nice-strip">
-            ${(m.matchedSkills.length || gapHtml) ? `<div class="must-nice-row"><span class="mn-label">חובה:</span>${m.matchedSkills.slice(0, 4).map((k) => `<span class="tag kw">✓ <bdi dir="ltr">${esc(k)}</bdi></span>`).join("")}${gapHtml}</div>` : ""}
-            ${j.nice_to_have_skills ? `<div class="must-nice-row"><span class="mn-label">יתרון:</span>${String(j.nice_to_have_skills).split(/[,;|]+/).map((s) => s.trim()).filter(Boolean).slice(0, 4).map((n) => `<span class="tag nice-tag"><bdi dir="ltr">${esc(n)}</bdi></span>`).join("")}</div>` : ""}
-          </div>` : ""}
-          ${buildSourceAttributionHtml(j, false)}
-
-          <div class="card-actions card-actions-v13" onclick="event.stopPropagation()">
-            <button class="btn green" onclick="openApply('${esc(j.id)}')">⚡ הגשה + מגייס</button>
-            <button class="btn btn-bookmark sm${j.stage === "saved" ? " saved" : ""}" onclick="quickPatchJob('${esc(j.id)}',{stage:'${j.stage === "saved" ? "new" : "saved"}'})">${j.stage === "saved" ? "✓ נשמר (בטל)" : "🔖 שמור"}</button>
-            <button class="btn btn-dismiss sm" title="אל תציג מודעה זו יותר מכל מקור" onclick="dismissJobForever('${esc(j.id)}')">🚫 אל תציג יותר</button>
-            <button class="btn btn-cancel btn-icon" title="אפשרויות הסתרה נוספות" aria-label="אפשרויות הסתרה" onclick="openHideModal('${esc(j.id)}')">⚙️</button>
-            <a class="btn btn-cancel btn-icon" href="${esc(/^https?:\/\//i.test(String(j.url || "")) ? j.url : "#")}" target="_blank" rel="noopener noreferrer" title="${esc(T("direct_apply"))}" aria-label="${esc(T("direct_apply"))}">↗</a>
-          </div>
-          </div>
-        </article>`;
-    }).join("");
   }
 
   window.setActiveCard = (idx) => {
@@ -2402,11 +2363,20 @@
     btn.onclick = () => setProfileSubTab(btn.dataset.ptab);
   });
 
+  let __searchDebounceTimer = null;
   ["fSearch", "fSort", "fMinScore", "fDomain", "fLevel", "fStage", "fLocation", "fRadiusCity", "fRadiusKm", "fScope", "fWorkMode", "fSource", "fCompany", "fMaxAge", "fLang", "tDirectOnly", "tHideAgency", "tHideGhosts", "tSearchFullText", "tNoGpaGate"].forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
-    el.addEventListener("input", renderJobs);
-    el.addEventListener("change", renderJobs);
+    if (id === "fSearch") {
+      el.addEventListener("input", () => {
+        clearTimeout(__searchDebounceTimer);
+        __searchDebounceTimer = setTimeout(renderJobs, 120);
+      });
+      el.addEventListener("change", renderJobs);
+    } else {
+      el.addEventListener("input", renderJobs);
+      el.addEventListener("change", renderJobs);
+    }
   });
 
   // AI JSON Validator & Saver
@@ -3779,8 +3749,9 @@
     } catch {}
   };
 
-  // Load static 140+ Israeli company logos JSON + live Sheet overrides
-  (async function loadCompanyLogos() {
+  // Deferred loading of 290+ Israeli company logos JSON + Edge-cached Sheet overrides
+  // Runs immediately ONLY in 'company' mood; otherwise yields to first-paint job loading!
+  async function loadCompanyLogos() {
     try {
       const r = await fetch("company_logos.json");
       if (r.ok) COMPANY_LOGOS = { ...COMPANY_LOGOS, ...(await r.json()) };
@@ -3797,7 +3768,14 @@
       }
     } catch {}
     if (CURRENT_MOOD === "company" && JOBS.length) renderJobs();
-  })();
+  }
+  if (CURRENT_MOOD === "company") {
+    loadCompanyLogos();
+  } else if (typeof requestIdleCallback === "function") {
+    requestIdleCallback(() => loadCompanyLogos(), { timeout: 1200 });
+  } else {
+    setTimeout(loadCompanyLogos, 700);
+  }
 
   // Wire v14.1 controls
   document.getElementById("customizeSearchBtn")?.addEventListener("click", () => window.openProfileView("customize"));
@@ -3880,12 +3858,11 @@
     );
   });
 
-  // Boot initial v14 state + apply default saved preset if set
+  // Boot initial v14 state + apply default saved preset if set (defer hidden Customize tab until opened)
   window.setUiMode("unified", true);
   syncMultiPillUI();
   updateLocTriggerUI();
   renderSearchPresetsUI();
-  renderCustomizeTab();
   applyMood(CURRENT_MOOD, false);
   if (DEFAULT_PRESET_ID) {
     const dp = SEARCH_PRESETS.find((x) => x.id === DEFAULT_PRESET_ID);

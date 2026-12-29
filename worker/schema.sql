@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS user_cvs (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_user_cvs_user ON user_cvs(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_cvs_user_order ON user_cvs(user_id, is_default DESC, uploaded_at DESC);
 
 CREATE TABLE IF NOT EXISTS jobs (
   id TEXT PRIMARY KEY,
@@ -103,6 +104,7 @@ CREATE TABLE IF NOT EXISTS user_hide_rules (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_user_hide_rules_user ON user_hide_rules(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_hide_rules_user_order ON user_hide_rules(user_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS sync_runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
