@@ -256,6 +256,86 @@
     return out || "ישראל";
   }
 
+  const HE_TITLE_REPLACEMENTS = [
+    [/\bForward\s+Deployed\s+Engineer\b/gi, "מהנדס/ת הטמעה ופיתוח"],
+    [/\bDeveloper\s+Support\s+Engineer\b/gi, "מהנדס/ת תמיכת מפתחים"],
+    [/\bTechnical\s+Support\s+Engineer\b/gi, "מהנדס/ת תמיכה טכנית"],
+    [/\bCustomer\s+Support\s+Engineer\b/gi, "מהנדס/ת תמיכת לקוחות"],
+    [/\bManual\s+QA\s+Engineer\b/gi, "מהנדס/ת QA ידני"],
+    [/\bQA\s+Automation\s+Engineer\b/gi, "מהנדס/ת QA ואוטומציה"],
+    [/\bAutomation\s+Engineer\b/gi, "מהנדס/ת אוטומציה"],
+    [/\bEmbedded\s+Software\s+Engineer\b/gi, "מהנדס/ת תוכנה Embedded"],
+    [/\bEmbedded\s+Engineer\b/gi, "מהנדס/ת Embedded"],
+    [/\bFull[\s-]?Stack\s+(?:Software\s+)?(?:Engineer|Developer)\b/gi, "מפתח/ת Full-Stack"],
+    [/\bBack[\s-]?End\s+(?:Software\s+)?(?:Engineer|Developer)\b/gi, "מפתח/ת Backend"],
+    [/\bFront[\s-]?End\s+(?:Software\s+)?(?:Engineer|Developer)\b/gi, "מפתח/ת Frontend"],
+    [/\bMobile\s+(?:Software\s+)?(?:Engineer|Developer)\b/gi, "מפתח/ת מובייל"],
+    [/\bSoftware\s+(?:Development\s+)?Engineer\b/gi, "מהנדס/ת תוכנה"],
+    [/\bSoftware\s+Developer\b/gi, "מפתח/ת תוכנה"],
+    [/\bAlgorithm(?:s)?\s+(?:Engineer|Developer)\b/gi, "מהנדס/ת אלגוריתמים"],
+    [/\bMachine\s+Learning\s+Engineer\b/gi, "מהנדס/ת Machine Learning"],
+    [/\bAI\s+Engineer\b/gi, "מהנדס/ת AI"],
+    [/\bData\s+Engineer\b/gi, "מהנדס/ת דאטה"],
+    [/\bData\s+Analyst\b/gi, "אנליסט/ית דאטה"],
+    [/\bBI\s+Developer\b/gi, "מפתח/ת BI"],
+    [/\bBI\s+Analyst\b/gi, "אנליסט/ית BI"],
+    [/\bSecurity\s+Researcher\b/gi, "חוקר/ת אבטחת מידע"],
+    [/\bNetwork\s*&\s*Information\s+Security\s+Specialist\b/gi, "מומחה/ית רשתות ואבטחת מידע"],
+    [/\bInformation\s+Security\s+(?:Specialist|Engineer|Analyst)\b/gi, "מומחה/ית אבטחת מידע"],
+    [/\bCyber\s*Security\s+Analyst\b/gi, "אנליסט/ית סייבר"],
+    [/\bCyber\s*Security\s+Engineer\b/gi, "מהנדס/ת סייבר"],
+    [/\bSecurity\s+Analyst\b/gi, "אנליסט/ית אבטחת מידע"],
+    [/\bSecurity\s+Engineer\b/gi, "מהנדס/ת אבטחת מידע"],
+    [/\bSOC\s+Analyst\b/gi, "אנליסט/ית SOC"],
+    [/\bGRC\s+Analyst\b/gi, "אנליסט/ית GRC"],
+    [/\bDevOps\s+Engineer\b/gi, "מהנדס/ת DevOps"],
+    [/\bCloud\s+Engineer\b/gi, "מהנדס/ת Cloud"],
+    [/\bSite\s+Reliability\s+Engineer\b/gi, "מהנדס/ת SRE"],
+    [/\bIT\s+Support\s+(?:Specialist|Technician|Engineer)\b/gi, "טכנאי/ת תמיכת IT"],
+    [/\bIT\s+Technician\b/gi, "טכנאי/ת IT"],
+    [/\bHelp\s*Desk\s+(?:Technician|Specialist|Engineer)\b/gi, "טכנאי/ת IT / Help Desk"],
+    [/\bSystem\s+Administrator\b/gi, "מנהל/ת מערכות (SysAdmin)"],
+    [/\bNetwork\s+Engineer\b/gi, "מהנדס/ת רשתות"],
+    [/\bHardware\s+Engineer\b/gi, "מהנדס/ת חומרה"],
+    [/\bVerification\s+Engineer\b/gi, "מהנדס/ת וריפיקציה"],
+    [/\bSolutions?\s+Engineer\b/gi, "מהנדס/ת פתרונות"],
+    [/\bProduct\s+Manager\b/gi, "מנהל/ת מוצר"],
+    [/\bProject\s+Manager\b/gi, "מנהל/ת פרויקטים"],
+    [/\bQA\s+Engineer\b/gi, "מהנדס/ת QA"],
+    [/\bQA\s+Tester\b/gi, "בודק/ת QA"],
+    [/\bNOC\s+Engineer\b/gi, "מהנדס/ת NOC"],
+    [/\bNOC\s+Operator\b/gi, "מפעיל/ת NOC"],
+    [/\bSystem\s+Automation\b/gi, "אוטומציית מערכות"],
+    [/\bStudent\s+Position\b/gi, "משרת סטודנט"],
+    [/\bOutstanding\s+Graduate\b/gi, "בוגר/ת מצטיין/ת"],
+    [/\bNew\s+Grad(?:uate)?\b/gi, "בוגר/ת תואר"],
+    [/\bEntry[\s-]?Level\b/gi, "ללא ניסיון"],
+    [/\bInternship\b/gi, "התמחות"],
+    [/\bIntern\b/gi, "מתמחה"],
+    [/\bStudent\b/gi, "סטודנט/ית"],
+    [/\bGraduate\b/gi, "בוגר/ת"],
+    [/\bJunior\b/gi, "ג'וניור"]
+  ];
+
+  function localizeJobTitle(rawTitle) {
+    const src = String(rawTitle || "").trim();
+    if (!src) return "";
+    if (isEn()) return src;
+    let out = src;
+    // If title is already written in Hebrew, keep it natural and only localize trailing English city names
+    if (!/[\u0590-\u05ff]/.test(out)) {
+      for (const [re, he] of HE_TITLE_REPLACEMENTS) {
+        out = out.replace(re, he);
+      }
+    }
+    // Localize trailing English city names inside title (e.g. "— Netanya" -> "— נתניה")
+    for (const [re, he] of HE_LOC_REPLACEMENTS) {
+      if (re.source.includes("Remote") || re.source.includes("Center") || re.source.includes("North") || re.source.includes("South") || re.source.includes("Israel")) continue;
+      out = out.replace(re, he);
+    }
+    return out.replace(/\s{2,}/g, " ").trim();
+  }
+
   function localizeWorkMode(raw) {
     const s = String(raw || "").trim();
     if (!s) return "";
@@ -888,7 +968,10 @@
 
     if (selEl) {
       selEl.innerHTML = SELECTED_COMPANIES.size
-        ? [...SELECTED_COMPANIES].map((c) => `<button type="button" class="company-sel-chip" data-rm-comp="${esc(c)}">${esc(c)} ✕</button>`).join("")
+        ? [...SELECTED_COMPANIES].map((c) => {
+            const br = resolveCompanyBrand({ company: c });
+            return `<button type="button" class="company-sel-chip" data-rm-comp="${esc(c)}"><img class="company-sel-logo" src="${esc(br.squareUrl || br.logo)}" alt="" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" /><span><bdi dir="auto">${esc(c)}</bdi></span> ✕</button>`;
+          }).join("")
         : "";
       selEl.querySelectorAll("[data-rm-comp]").forEach((b) => {
         b.onclick = () => {
@@ -906,8 +989,13 @@
     }
     listEl.innerHTML = sorted.slice(0, 120).map(([name, cnt]) => {
       const act = SELECTED_COMPANIES.has(name);
+      const br = resolveCompanyBrand({ company: name });
+      const logoSrc = br.squareUrl || br.cartoonUrl || br.logo;
       return `<button type="button" class="company-opt-btn${act ? " active" : ""}" data-comp="${esc(name)}">
-        <span>${act ? "✓ " : ""}<bdi dir="auto">${esc(name)}</bdi></span>
+        <span class="company-opt-main">
+          <img class="company-opt-logo" src="${esc(logoSrc)}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" />
+          <span class="company-opt-name">${act ? "✓ " : ""}<bdi dir="auto">${esc(name)}</bdi></span>
+        </span>
         <span class="company-opt-cnt">${cnt}</span>
       </button>`;
     }).join("");
@@ -1900,6 +1988,39 @@
     </div>`;
   }
 
+  function buildCardSideSquareHtml(j, brand, vis, cardStyle, cfg) {
+    if (!cfg.showImage || BG_MODE === "none") return "";
+    const isCompanyBg = BG_MODE.startsWith("company_");
+    if (isCompanyBg) {
+      if (brand.isAgency) {
+        return `<div class="card-side-tile is-mascot-tile">
+          <img class="card-side-img is-cover" src="assets/logo_mascot.png" alt="Job Radar" loading="lazy" decoding="async" />
+        </div>`;
+      }
+      let imgSrc = "";
+      let isCartoonImg = false;
+      if (cardStyle === "cartoon") {
+        imgSrc = brand.cartoonUrl || brand.squareUrl;
+        isCartoonImg = Boolean(brand.cartoonUrl);
+      } else {
+        imgSrc = brand.squareUrl || brand.cartoonUrl;
+        isCartoonImg = !brand.squareUrl && Boolean(brand.cartoonUrl);
+      }
+      if (imgSrc) {
+        return `<div class="card-side-tile ${isCartoonImg ? "is-cartoon-tile" : "is-square-tile"}">
+          <img class="card-side-img ${isCartoonImg ? "is-cover" : "is-contain"}" src="${esc(imgSrc)}" alt="${esc(j.company || "")}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" />
+        </div>`;
+      }
+      return `<div class="card-side-tile is-fallback-tile" style="--brand-tint:${esc(brand.color || "#0f766e")}">
+        <span class="card-side-fallback-txt"><bdi dir="auto">${esc(String(j.company || "Job Radar").slice(0, 22))}</bdi></span>
+      </div>`;
+    }
+    const moodUrl = vis?.img || "assets/moods/calm/hero.webp";
+    return `<div class="card-side-tile is-mood-tile">
+      <img class="card-side-img is-cover" src="${esc(moodUrl)}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" />
+    </div>`;
+  }
+
   function buildJobCardHtml(j, idx, distOrigin, hideMatchScore, isSample = false) {
     const cfg = CARD_CONFIG || CARD_PRESETS.focused;
     const isCompactTile = Boolean(cfg.compactTile || GRID_DENSITY === "compact");
@@ -1910,8 +2031,8 @@
     const tx = j._tax || (window.classifyJobTaxonomy ? window.classifyJobTaxonomy(j) : null);
     const vis = getCategoryVisual(j.domain, j, cardStyle);
     const brand = resolveCompanyBrand(j);
-    const bgLayerHtml = buildCardBackgroundLayerHtml(j, brand, vis, cardStyle, cfg);
-    const hasTopBg = Boolean(bgLayerHtml);
+    const sideSquareHtml = buildCardSideSquareHtml(j, brand, vis, cardStyle, cfg);
+    const hasSideTile = Boolean(sideSquareHtml);
     const overrideCvId = CARD_CV_OVERRIDE[j.id];
     const activeCand = !CV_DISABLED && ((overrideCvId && m.cvCandidates?.find((c) => c.cv.id === overrideCvId)) || m.cvCandidates?.[0] || null);
     const activeCv = activeCand ? activeCand.cv : (CV_DISABLED ? null : m.bestCv);
@@ -1919,6 +2040,7 @@
     const dKm = computeDistanceKm(distOrigin || getUserCity(), j.location);
     const locLabel = localizeLocation(j.location);
     const wmLabel = localizeWorkMode(j.work_mode);
+    const titleLabel = localizeJobTitle(j.title);
     const scoreCls = m.score >= 80 ? "hi" : (m.score >= 60 ? "mid" : "");
     const scoreBadgeHtml = cfg.showMatchScore
       ? (hideMatchScore
@@ -1944,11 +2066,11 @@
         </div>`
       : "";
 
-    // Split-Zone Card: Top technical zone has vivid translucent company image; bottom requirements zone stays 100% clean!
+    // MATRIX-Style Structured Side-Square Top Zone: crisp full-color 1:1 company square on the side (both Regular & Cartoon!), zero text overlap!
     const miniLogoSrc = (cardStyle === "cartoon" && brand.cartoonUrl) ? brand.cartoonUrl : brand.logo;
     const compactBrandRow = `<div class="tile-brand-row">
       <div class="tile-brand-left">
-        <img class="tile-mini-logo" src="${esc(miniLogoSrc)}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" />
+        ${!hasSideTile ? `<img class="tile-mini-logo" src="${esc(miniLogoSrc)}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" />` : ""}
         <span class="tile-brand-comp"><bdi dir="auto">${esc(j.company || "")}</bdi></span>
       </div>
       <div style="display:inline-flex;align-items:center;gap:4px">
@@ -1964,12 +2086,13 @@
     ].filter(Boolean);
 
     const headerHtml = `
-      <div class="simple-card-head">
-        ${compactBrandRow}
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px">
-          <h3 style="margin:0"><bdi dir="auto">${esc(j.title)}</bdi></h3>
+      <div class="card-top-split">
+        <div class="simple-card-head card-top-text-col">
+          ${compactBrandRow}
+          <h3 style="margin:0"><bdi dir="auto">${esc(titleLabel)}</bdi></h3>
+          <div class="simple-card-comp">${metaParts.join(' <span class="meta-sep">•</span> ')}</div>
         </div>
-        <div class="simple-card-comp">${metaParts.join(' <span class="meta-sep">•</span> ')}</div>
+        ${sideSquareHtml}
       </div>`;
 
     const addedLbl = formatShortDate(j.first_seen_at || j.published_date);
@@ -2031,9 +2154,8 @@
     }).join("");
 
     return `
-      <article class="job-card simple-card style-${cardStyle}${hasTopBg ? " has-split-bg" : ""}${isCompactTile ? " compact-tile" : ""}${cfg.ultraMinimal ? " ultra-minimal" : ""} ${j.applied ? "applied" : ""}" data-job-idx="${idx}" data-job-id="${esc(j.id)}" ${isSample ? "" : `onclick="openApply('${esc(j.id)}')"`}>
-        <div class="card-top-hero${hasTopBg ? " has-top-art" : ""}">
-          ${bgLayerHtml}
+      <article class="job-card simple-card style-${cardStyle} has-split-bg${isCompactTile ? " compact-tile" : ""}${cfg.ultraMinimal ? " ultra-minimal" : ""} ${j.applied ? "applied" : ""}" data-job-idx="${idx}" data-job-id="${esc(j.id)}" ${isSample ? "" : `onclick="openApply('${esc(j.id)}')"`}>
+        <div class="card-top-hero">
           <div class="card-top-hero-inner">
             ${topInner}
           </div>
@@ -2370,7 +2492,7 @@
     const sc = detectJobScope(j);
     const hideMatchScore = CV_DISABLED || GUEST_MODE;
 
-    document.getElementById("mTitle").textContent = j.title;
+    document.getElementById("mTitle").textContent = localizeJobTitle(j.title);
     document.getElementById("mSub").textContent = `${j.company} • ${localizeLocation(j.location)}`;
 
     const metaPillsEl = document.getElementById("mMetaPills");
@@ -2635,7 +2757,7 @@
         mSimSec.style.display = "block";
         mSimList.innerHTML = sims.map((sj) => `
           <div class="m-sim-card" onclick="openApply('${esc(sj.id)}')">
-            <div class="m-sim-title"><bdi dir="auto">${esc(sj.title)}</bdi></div>
+            <div class="m-sim-title"><bdi dir="auto">${esc(localizeJobTitle(sj.title))}</bdi></div>
             <div class="m-sim-meta"><bdi dir="auto">${esc(sj.company)}</bdi> • <bdi dir="auto">${esc(localizeLocation(sj.location))}</bdi></div>
             <div class="m-sim-foot" onclick="event.stopPropagation()">
               <button type="button" class="btn sec sm" onclick="openApply('${esc(sj.id)}')">צפה</button>
@@ -2776,13 +2898,12 @@
 
     if (mainCard) {
       mainCard.innerHTML = `
-        <div class="jd-hero-row card-top-hero${jdBgLayer ? " has-top-art" : ""}">
-          ${jdBgLayer}
+        <div class="jd-hero-row card-top-hero">
           <div class="card-top-hero-inner jd-hero-inner">
             <div class="jd-brand-wrap">
-              <img class="jd-logo" src="${esc((jdStyle === "cartoon" && brand.cartoonUrl) ? brand.cartoonUrl : brand.logo)}" alt="${esc(j.company)}" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" />
+              ${buildCardSideSquareHtml(j, brand, jdVis, jdStyle, { showImage: true })}
               <div>
-                <h2 class="jd-title"><bdi dir="auto">${esc(j.title)}</bdi></h2>
+                <h2 class="jd-title"><bdi dir="auto">${esc(localizeJobTitle(j.title))}</bdi></h2>
                 <div class="jd-company-line"><bdi dir="auto">${esc(j.company)}</bdi> • <bdi dir="auto">${esc(jdLoc)}</bdi>${dKm !== null ? ` • 📍 ~${dKm} ${isEn() ? "km" : 'ק"מ'}` : ""}${jdWm ? ` • 🏠 <bdi dir="auto">${esc(jdWm)}</bdi>` : ""}</div>
                 <div class="tags" style="margin-top:8px">
                   ${tx ? `<span class="tax-breadcrumb-pill">${tx.parentEmoji} ${esc(isEn() ? tx.parentLabelEn : tx.parentLabelHe)} › ${esc(isEn() ? tx.subLabelEn : tx.subLabelHe)}</span>` : ""}
