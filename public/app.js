@@ -1988,39 +1988,6 @@
     </div>`;
   }
 
-  function buildCardSideSquareHtml(j, brand, vis, cardStyle, cfg) {
-    if (!cfg.showImage || BG_MODE === "none") return "";
-    const isCompanyBg = BG_MODE.startsWith("company_");
-    if (isCompanyBg) {
-      if (brand.isAgency) {
-        return `<div class="card-side-tile is-mascot-tile">
-          <img class="card-side-img is-cover" src="assets/logo_mascot.png" alt="Job Radar" loading="lazy" decoding="async" />
-        </div>`;
-      }
-      let imgSrc = "";
-      let isCartoonImg = false;
-      if (cardStyle === "cartoon") {
-        imgSrc = brand.cartoonUrl || brand.squareUrl;
-        isCartoonImg = Boolean(brand.cartoonUrl);
-      } else {
-        imgSrc = brand.squareUrl || brand.cartoonUrl;
-        isCartoonImg = !brand.squareUrl && Boolean(brand.cartoonUrl);
-      }
-      if (imgSrc) {
-        return `<div class="card-side-tile ${isCartoonImg ? "is-cartoon-tile" : "is-square-tile"}">
-          <img class="card-side-img ${isCartoonImg ? "is-cover" : "is-contain"}" src="${esc(imgSrc)}" alt="${esc(j.company || "")}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" />
-        </div>`;
-      }
-      return `<div class="card-side-tile is-fallback-tile" style="--brand-tint:${esc(brand.color || "#0f766e")}">
-        <span class="card-side-fallback-txt"><bdi dir="auto">${esc(String(j.company || "Job Radar").slice(0, 22))}</bdi></span>
-      </div>`;
-    }
-    const moodUrl = vis?.img || "assets/moods/calm/hero.webp";
-    return `<div class="card-side-tile is-mood-tile">
-      <img class="card-side-img is-cover" src="${esc(moodUrl)}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" />
-    </div>`;
-  }
-
   function buildJobCardHtml(j, idx, distOrigin, hideMatchScore, isSample = false) {
     const cfg = CARD_CONFIG || CARD_PRESETS.focused;
     const isCompactTile = Boolean(cfg.compactTile || GRID_DENSITY === "compact");
@@ -2031,8 +1998,8 @@
     const tx = j._tax || (window.classifyJobTaxonomy ? window.classifyJobTaxonomy(j) : null);
     const vis = getCategoryVisual(j.domain, j, cardStyle);
     const brand = resolveCompanyBrand(j);
-    const sideSquareHtml = buildCardSideSquareHtml(j, brand, vis, cardStyle, cfg);
-    const hasSideTile = Boolean(sideSquareHtml);
+    const bgLayerHtml = buildCardBackgroundLayerHtml(j, brand, vis, cardStyle, cfg);
+    const hasTopBg = Boolean(bgLayerHtml);
     const overrideCvId = CARD_CV_OVERRIDE[j.id];
     const activeCand = !CV_DISABLED && ((overrideCvId && m.cvCandidates?.find((c) => c.cv.id === overrideCvId)) || m.cvCandidates?.[0] || null);
     const activeCv = activeCand ? activeCand.cv : (CV_DISABLED ? null : m.bestCv);
@@ -2066,11 +2033,11 @@
         </div>`
       : "";
 
-    // MATRIX-Style Structured Side-Square Top Zone: crisp full-color 1:1 company square on the side (both Regular & Cartoon!), zero text overlap!
+    // MATRIX-Style Full-Height Translucent Side-Square Background in Top Zone + Clean Solid Bottom Zone
     const miniLogoSrc = (cardStyle === "cartoon" && brand.cartoonUrl) ? brand.cartoonUrl : brand.logo;
     const compactBrandRow = `<div class="tile-brand-row">
       <div class="tile-brand-left">
-        ${!hasSideTile ? `<img class="tile-mini-logo" src="${esc(miniLogoSrc)}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" />` : ""}
+        <img class="tile-mini-logo" src="${esc(miniLogoSrc)}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" />
         <span class="tile-brand-comp"><bdi dir="auto">${esc(j.company || "")}</bdi></span>
       </div>
       <div style="display:inline-flex;align-items:center;gap:4px">
@@ -2086,13 +2053,12 @@
     ].filter(Boolean);
 
     const headerHtml = `
-      <div class="card-top-split">
-        <div class="simple-card-head card-top-text-col">
-          ${compactBrandRow}
+      <div class="simple-card-head">
+        ${compactBrandRow}
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px">
           <h3 style="margin:0"><bdi dir="auto">${esc(titleLabel)}</bdi></h3>
-          <div class="simple-card-comp">${metaParts.join(' <span class="meta-sep">•</span> ')}</div>
         </div>
-        ${sideSquareHtml}
+        <div class="simple-card-comp">${metaParts.join(' <span class="meta-sep">•</span> ')}</div>
       </div>`;
 
     const addedLbl = formatShortDate(j.first_seen_at || j.published_date);
@@ -2154,8 +2120,9 @@
     }).join("");
 
     return `
-      <article class="job-card simple-card style-${cardStyle} has-split-bg${isCompactTile ? " compact-tile" : ""}${cfg.ultraMinimal ? " ultra-minimal" : ""} ${j.applied ? "applied" : ""}" data-job-idx="${idx}" data-job-id="${esc(j.id)}" ${isSample ? "" : `onclick="openApply('${esc(j.id)}')"`}>
-        <div class="card-top-hero">
+      <article class="job-card simple-card style-${cardStyle}${hasTopBg ? " has-split-bg" : ""}${isCompactTile ? " compact-tile" : ""}${cfg.ultraMinimal ? " ultra-minimal" : ""} ${j.applied ? "applied" : ""}" data-job-idx="${idx}" data-job-id="${esc(j.id)}" ${isSample ? "" : `onclick="openApply('${esc(j.id)}')"`}>
+        <div class="card-top-hero${hasTopBg ? " has-top-art" : ""}">
+          ${bgLayerHtml}
           <div class="card-top-hero-inner">
             ${topInner}
           </div>
@@ -2898,10 +2865,11 @@
 
     if (mainCard) {
       mainCard.innerHTML = `
-        <div class="jd-hero-row card-top-hero">
+        <div class="jd-hero-row card-top-hero${jdBgLayer ? " has-top-art" : ""}">
+          ${jdBgLayer}
           <div class="card-top-hero-inner jd-hero-inner">
             <div class="jd-brand-wrap">
-              ${buildCardSideSquareHtml(j, brand, jdVis, jdStyle, { showImage: true })}
+              <img class="jd-logo" src="${esc((jdStyle === "cartoon" && brand.cartoonUrl) ? brand.cartoonUrl : brand.logo)}" alt="${esc(j.company)}" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" />
               <div>
                 <h2 class="jd-title"><bdi dir="auto">${esc(localizeJobTitle(j.title))}</bdi></h2>
                 <div class="jd-company-line"><bdi dir="auto">${esc(j.company)}</bdi> • <bdi dir="auto">${esc(jdLoc)}</bdi>${dKm !== null ? ` • 📍 ~${dKm} ${isEn() ? "km" : 'ק"מ'}` : ""}${jdWm ? ` • 🏠 <bdi dir="auto">${esc(jdWm)}</bdi>` : ""}</div>
