@@ -6,14 +6,17 @@
   <title>Job Radar — משרות הייטק פתוחות ומעקב הגשות</title>
   <link rel="preconnect" href="https://job-radar-api.7267134.workers.dev" crossorigin />
   <link rel="dns-prefetch" href="https://job-radar-api.7267134.workers.dev" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700;800&family=Heebo:wght@400;500;600;700&display=swap" />
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="assets/logo_mascot.png" />
-  <link rel="stylesheet" href="styles.css?v=14.3" />
-  <script defer src="i18n.js?v=14.3"></script>
-  <script defer src="scoring_engine.js?v=14.3"></script>
-  <script defer src="local_vault.js?v=14.3"></script>
-  <script defer src="mood_assets_manifest.js?v=14.3"></script>
-  <script defer src="app.js?v=14.3"></script>
+  <link rel="stylesheet" href="styles.css?v=14.4" />
+  <script defer src="i18n.js?v=14.4"></script>
+  <script defer src="scoring_engine.js?v=14.4"></script>
+  <script defer src="local_vault.js?v=14.4"></script>
+  <script defer src="mood_assets_manifest.js?v=14.4"></script>
+  <script defer src="app.js?v=14.4"></script>
 </head>
 <body class="v14-unified">
 <header class="v14-header">
@@ -72,53 +75,110 @@
         </div>
       </div>
 
-      <!-- Supercharged Unified Search, Company Filter, Location Popover & Branded Standard Categories -->
-      <div class="explore-card v14-explore v143-clean-explore">
-        <div class="explore-head">
-          <div>
-            <h2 data-i18n="search_label">חיפוש משרות הייטק</h2>
+      <!-- Subtle First-Visit Discovery Hint (dismissible, guides visitors straight to Personalization Studio) -->
+      <div id="studioDiscoveryBar" class="studio-discovery-bar" role="region" aria-label="התאמה אישית מהירה">
+        <span class="studio-disc-text">✨ חדש כאן? אפשר להתאים אישית את גודל הריבועים, סגנון רגיל/קריקטורי/מעורב ורכיבי הכרטיס</span>
+        <div class="studio-disc-actions">
+          <button type="button" id="openStudioFromDiscoveryBtn" class="btn sm">🎨 התאם תצוגה אישית</button>
+          <button type="button" id="dismissStudioDiscoveryBtn" class="btn sec sm" aria-label="סגור הודעה">✕</button>
+        </div>
+      </div>
+
+      <!-- Ultra-Clean Minimalist Search + Progressive-Disclosure Filter Tiles -->
+      <div class="explore-card v14-explore v143-clean-explore v144-minimal-explore">
+        <div class="search-row v144-top-search">
+          <div class="v144-search-box-wrap">
+            <input id="fSearch" class="search-main" data-i18n-ph="ph_search" placeholder="🔍 חפש תפקיד, חברה או טכנולוגיה (Python, SOC, QA, Wiz...)" aria-label="חיפוש משרות" />
           </div>
-          <div class="explore-metrics">
-            <div class="metric-chip"><b id="heroTotalCnt">0</b><span data-i18n="metric_active_jobs">משרות פעילות</span></div>
+          <div class="explore-metrics v144-inline-metrics">
+            <div class="metric-chip"><b id="heroTotalCnt">0</b><span data-i18n="metric_active_jobs">משרות</span></div>
             <div class="metric-chip accent" id="heroTopWrap"><b id="heroTopCnt">0</b><span data-i18n="metric_top_match">התאמה 80%+</span></div>
           </div>
         </div>
 
-        <div class="search-row v14-search-row v143-search-row">
-          <input id="fSearch" class="search-main" data-i18n-ph="ph_search" placeholder="🔍 חפש תפקיד, חברה או טכנולוגיה (Python, SOC, QA, Wiz...)" aria-label="חיפוש משרות" />
+        <!-- Primary Minimalist Expandable Filter Tiles (Click ANY tile to expand its clean options below!) -->
+        <div id="primaryFilterTiles" class="primary-filter-tiles" role="toolbar" aria-label="סינון מהיר">
+          <button type="button" class="pf-tile" data-fp="category" aria-expanded="false">
+            <span class="pf-ico">🎯</span>
+            <span class="pf-lbl" id="pfLblCategory">תחום ותפקיד</span>
+            <span class="pf-chev">▾</span>
+          </button>
+          <button type="button" class="pf-tile" data-fp="company" aria-expanded="false">
+            <span class="pf-ico">🏢</span>
+            <span class="pf-lbl" id="pfLblCompany">חברות</span>
+            <span class="pf-chev">▾</span>
+          </button>
+          <button type="button" class="pf-tile" data-fp="location" aria-expanded="false">
+            <span class="pf-ico">📍</span>
+            <span class="pf-lbl" id="pfLblLocation">מיקום ומרחק</span>
+            <span class="pf-chev">▾</span>
+          </button>
+          <button type="button" class="pf-tile" data-fp="level" aria-expanded="false">
+            <span class="pf-ico">🎓</span>
+            <span class="pf-lbl" id="pfLblLevel">ניסיון ורמה</span>
+            <span class="pf-chev">▾</span>
+          </button>
+          <button type="button" class="pf-tile" data-fp="work" aria-expanded="false">
+            <span class="pf-ico">🏠</span>
+            <span class="pf-lbl" id="pfLblWork">אופן עבודה</span>
+            <span class="pf-chev">▾</span>
+          </button>
+          <button type="button" class="pf-tile" data-fp="date" aria-expanded="false">
+            <span class="pf-ico">🆕</span>
+            <span class="pf-lbl" id="pfLblDate">תאריך הוספה</span>
+            <span class="pf-chev">▾</span>
+          </button>
+          <button type="button" class="pf-tile pf-tile-more" data-fp="more" id="toggleFiltersDrawerBtn" aria-expanded="false" aria-controls="allFiltersDrawer">
+            <span class="pf-ico">🎛️</span>
+            <span class="pf-lbl">עוד סינונים</span>
+            <span id="activeFilterCountBadge" class="filter-cnt-badge" style="display:none">0</span>
+          </button>
+        </div>
 
-          <!-- Dedicated Searchable Multi-Select Company Filter (ALL Israeli & Global Companies!) -->
-          <div class="company-picker-wrap" id="companyPickerWrap">
-            <button type="button" id="companyTriggerBtn" class="loc-trigger-btn company-trigger-btn" aria-haspopup="true" aria-expanded="false">
-              <span id="companyTriggerText">🏢 כל החברות</span>
-              <span class="mood-caret" aria-hidden="true">▾</span>
-            </button>
-            <div id="companyPopover" class="loc-popover company-popover" role="dialog" aria-label="סינון לפי חברות" style="display:none">
-              <div class="loc-pop-head">
-                <strong>🏢 סינון לפי חברה (בחירה מרובה)</strong>
-                <button type="button" id="companyClearBtn" class="btn sec sm">נקה</button>
-              </div>
-              <input id="companySearchInput" type="search" placeholder="חפש חברה (אלביט, Wiz, Check Point, סטארטאפ...)" aria-label="חיפוש חברה" />
-              <div id="companySelectedPills" class="company-selected-pills"></div>
-              <div id="companyList" class="loc-city-list company-list"></div>
+        <!-- Contextual Expandable Filter Stage (ONLY the clicked tile opens here — zero clutter on landing!) -->
+        <div id="filterExpandStage" class="filter-expand-stage" style="display:none">
+
+          <!-- Panel 1: Category & Optional Sub-Categories -->
+          <div class="fp-panel" data-fp-panel="category" style="display:none">
+            <div class="fp-panel-head">
+              <strong>🎯 בחר קטגוריה ראשית (לחיצה על תחום תפתח את תתי-הקטגוריות שלו)</strong>
+              <button type="button" id="togglePopularSubcatsBtn" class="btn sec sm">✨ פתח תתי-קטגוריות נפוצות</button>
             </div>
+            <div id="simpleTrackChips" class="hero-track-chips branded-cats-bar" role="group" aria-label="קטגוריות ראשיות">
+              <button type="button" class="track-chip active" data-track-group="">✨ הכל</button>
+              <button type="button" class="track-chip" data-track-group="dev">💻 פיתוח תוכנה</button>
+              <button type="button" class="track-chip" data-track-group="cyber">🛡️ סייבר ואבטחת מידע</button>
+              <button type="button" class="track-chip" data-track-group="qa">🧪 בדיקות ואוטומציה</button>
+              <button type="button" class="track-chip" data-track-group="it">☁️ DevOps, ענן ו-IT</button>
+              <button type="button" class="track-chip" data-track-group="data">📊 דאטה, BI ו-AI</button>
+              <button type="button" class="track-chip" data-track-group="hardware">⚙️ חומרה ושבבים</button>
+              <button type="button" class="track-chip" data-track-group="product">🧭 מוצר ומערכות מידע</button>
+            </div>
+            <div id="subCategoryBar" class="subcat-drill-bar" style="display:none" role="group" aria-label="תתי-קטגוריות"></div>
           </div>
 
-          <!-- Inline Searchable Location + Radius Popover (Zero prompt()!) -->
-          <div class="loc-picker-wrap" id="locPickerWrap">
-            <button type="button" id="locTriggerBtn" class="loc-trigger-btn" aria-haspopup="true" aria-expanded="false">
-              <span id="locTriggerText">📍 תל אביב • הכל</span>
-              <span class="mood-caret" aria-hidden="true">▾</span>
-            </button>
-            <div id="locPopover" class="loc-popover" role="dialog" aria-label="מיקום ומרחק" style="display:none">
-              <div class="loc-pop-head">
-                <strong>📍 בחר מיקום ורדיוס נסיעה</strong>
-                <button type="button" id="locGpsAutoBtn" class="btn sm">📡 זהה GPS</button>
-              </div>
-              <input id="locCitySearch" type="search" placeholder="חפש עיר בישראל (לוד, ת&quot;א, חיפה, רעננה...)" aria-label="חיפוש עיר" />
-              <div id="locCityList" class="loc-city-list"></div>
-              <div class="loc-radius-section">
-                <div class="loc-radius-label">רדיוס מקסימלי:</div>
+          <!-- Panel 2: Multi-Select Companies (ALL companies) -->
+          <div class="fp-panel" data-fp-panel="company" style="display:none">
+            <div class="fp-panel-head">
+              <strong>🏢 סינון לפי חברות (בחירה מרובה מכלל החברות בלוח)</strong>
+              <button type="button" id="companyClearBtn" class="btn sec sm">נקה בחירה</button>
+            </div>
+            <input id="companySearchInput" type="search" placeholder="חפש חברה (אלביט, Wiz, Check Point, סטארטאפ...)" aria-label="חיפוש חברה" style="margin-bottom:8px" />
+            <div id="companySelectedPills" class="company-selected-pills"></div>
+            <div id="companyList" class="loc-city-list company-list fp-company-grid"></div>
+          </div>
+
+          <!-- Panel 3: Location, Regions & Radius -->
+          <div class="fp-panel" data-fp-panel="location" style="display:none">
+            <div class="fp-panel-head">
+              <strong>📍 מיקום, אזורים בארץ ורדיוס נסיעה</strong>
+              <button type="button" id="locGpsAutoBtn" class="btn sm">📡 זהה מיקום (GPS)</button>
+            </div>
+            <div class="fp-loc-grid">
+              <div>
+                <div class="fp-sub-lbl">🗺️ אזורים בארץ (בחירה מרובה):</div>
+                <div id="fRegionChips" class="multi-pill-row"></div>
+                <div class="fp-sub-lbl" style="margin-top:10px">📏 רדיוס מקסימלי מעיר המוצא (<span id="locTriggerText">תל אביב • הכל</span>):</div>
                 <div id="locRadiusChips" class="loc-radius-chips">
                   <button type="button" class="multi-pill active" data-km="0">הכל</button>
                   <button type="button" class="multi-pill" data-km="10">10 ק"מ</button>
@@ -130,148 +190,115 @@
                 </div>
                 <label class="toggle-chip" style="margin-top:8px"><input type="checkbox" id="locIncludeRemote" checked /> 🏠 כלול עבודה מרחוק (Remote)</label>
               </div>
-            </div>
-          </div>
-
-          <button type="button" id="toggleFiltersDrawerBtn" class="btn sec filters-drawer-btn" aria-expanded="false" aria-controls="allFiltersDrawer">
-            🎛️ סינונים <span id="activeFilterCountBadge" class="filter-cnt-badge" style="display:none">0</span>
-          </button>
-        </div>
-
-        <!-- Saved Search Presets Strip (Display modes & moods moved to Settings!) -->
-        <div id="searchPresetsBar" class="search-presets-bar" aria-label="חיפושים שמורים">
-          <div id="searchPresetsList" class="presets-list"></div>
-          <div class="presets-actions">
-            <button type="button" id="savePresetQuickBtn" class="btn sec sm">⭐ שמור חיפוש</button>
-            <button type="button" id="customizeSearchBtn" class="btn sec sm">⚙️ תצוגה והגדרות</button>
-          </div>
-        </div>
-
-        <!-- Branded Industry-Standard Categories (7 Standard Hi-Tech Categories) -->
-        <div id="simpleTrackChips" class="hero-track-chips branded-cats-bar" role="group" aria-label="קטגוריות ראשיות">
-          <button type="button" class="track-chip active" data-track-group="">✨ הכל</button>
-          <button type="button" class="track-chip" data-track-group="dev">💻 פיתוח תוכנה</button>
-          <button type="button" class="track-chip" data-track-group="cyber">🛡️ סייבר ואבטחת מידע</button>
-          <button type="button" class="track-chip" data-track-group="qa">🧪 בדיקות ואוטומציה</button>
-          <button type="button" class="track-chip" data-track-group="it">☁️ DevOps, ענן ו-IT</button>
-          <button type="button" class="track-chip" data-track-group="data">📊 דאטה, BI ו-AI</button>
-          <button type="button" class="track-chip" data-track-group="hardware">⚙️ חומרה ושבבים</button>
-          <button type="button" class="track-chip" data-track-group="product">🧭 מוצר ומערכות מידע</button>
-        </div>
-
-        <!-- Upfront Sub-Categories Bar (ALWAYS visible: popular sub-categories on 'All', full drill-down on any category!) -->
-        <div id="subCategoryBar" class="subcat-drill-bar" role="group" aria-label="תתי-קטגוריות"></div>
-
-        <!-- Pinned Multi-Select Levels, Work Mode & First-Added Date Strip -->
-        <div id="pinnedQuickRow" class="pinned-quick-row">
-          <div class="pinned-group" data-pin="levels">
-            <span class="pinned-lbl">רמות:</span>
-            <div id="pinnedLevelChips" class="multi-pill-row"></div>
-          </div>
-          <div class="pinned-group" data-pin="work_mode">
-            <span class="pinned-lbl">אופן עבודה:</span>
-            <div id="pinnedWorkChips" class="multi-pill-row"></div>
-          </div>
-          <div class="pinned-group" data-pin="first_seen">
-            <span class="pinned-lbl">🆕 תאריך הוספה:</span>
-            <div id="pinnedFirstSeenChips" class="multi-pill-row"></div>
-          </div>
-        </div>
-
-        <!-- Expandable Full Filter Drawer (EVERY filter in one spotless drawer) -->
-        <div id="allFiltersDrawer" class="filters-drawer" style="display:none">
-          <div class="drawer-grid">
-            <div class="drawer-section">
-              <div class="drawer-title">🎓 רמת ניסיון (בחירה מרובה)</div>
-              <div id="fLevelChips" class="multi-pill-row"></div>
-            </div>
-            <div class="drawer-section">
-              <div class="drawer-title">🏠 אופן עבודה (בחירה מרובה)</div>
-              <div id="fWorkChips" class="multi-pill-row"></div>
-            </div>
-            <div class="drawer-section">
-              <div class="drawer-title">🗺️ אזורים בארץ (בחירה מרובה)</div>
-              <div id="fRegionChips" class="multi-pill-row"></div>
-            </div>
-            <div class="drawer-section">
-              <div class="drawer-title">🆕 תאריך הוספה ללוח (first_seen)</div>
-              <div id="fFirstSeenChips" class="multi-pill-row"></div>
-              <div class="date-range-row">
-                <label>מתאריך: <input type="date" id="fAddedFrom" aria-label="נוסף מתאריך" /></label>
-                <label>עד תאריך: <input type="date" id="fAddedTo" aria-label="נוסף עד תאריך" /></label>
+              <div>
+                <div class="fp-sub-lbl">🏙️ עיר מוצא לחישוב מרחק:</div>
+                <input id="locCitySearch" type="search" placeholder="חפש עיר בישראל (לוד, ת&quot;א, חיפה, רעננה...)" aria-label="חיפוש עיר" style="margin-bottom:6px" />
+                <div id="locCityList" class="loc-city-list"></div>
               </div>
             </div>
           </div>
 
-          <div class="filters drawer-selects">
-            <select id="fDomain" aria-label="סינון לפי תחום"><option value="" data-i18n="opt_all_domains">כל התחומים</option></select>
-            <select id="fSort" aria-label="מיון משרות">
-              <option value="first_seen_desc">🆕 תאריך הוספה (חדש לישן)</option>
-              <option value="recent">🕒 עדכניות אחרונה</option>
-              <option value="score">🔥 ציון התאמה (גבוה לנמוך)</option>
-              <option value="distance">📍 מרחק (קרוב ביותר)</option>
-              <option value="quality">🛡️ אמינות משרה</option>
-              <option value="first_seen_asc">⏳ תאריך הוספה (ישן לחדש)</option>
-            </select>
-            <select id="fMinScore" aria-label="ציון התאמה מינימלי">
-              <option value="0">כל הציונים</option>
-              <option value="85">85%+ (מושלמת)</option>
-              <option value="80">80%+ (מצוינת)</option>
-              <option value="65">65%+ (טובה)</option>
-              <option value="50">50%+ (בינונית+)</option>
-            </select>
-            <select id="fMaxAge" aria-label="תאריך פרסום">
-              <option value="0">📅 כל התאריכים</option>
-              <option value="1">🆕 24 שעות אחרונות</option>
-              <option value="3">🔥 עד 3 ימים</option>
-              <option value="7">✅ עד 7 ימים</option>
-              <option value="14">📆 עד 14 ימים</option>
-              <option value="30">🗓️ עד 30 ימים</option>
-            </select>
-            <select id="fScope" aria-label="היקף משרה">
-              <option value="">⏱️ כל ההיקפים</option>
-              <option value="part_student">🎓 חלקית / סטודנט</option>
-              <option value="shifts">🌙 משמרות</option>
-              <option value="full">💼 משרה מלאה</option>
-            </select>
-            <select id="fLang" aria-label="שפת המודעה">
-              <option value="">🌐 כל השפות</option>
-              <option value="he">עברית (HE)</option>
-              <option value="en">אנגלית (EN)</option>
-            </select>
-            <select id="fStage" aria-label="שלב במעקב">
-              <option value="todo">חדשות + שמורות</option>
-              <option value="all">הכול (ללא מוסתרות)</option>
-              <option value="saved">שמורות בלבד</option>
-              <option value="applied">הגשתי / בתהליך</option>
-              <option value="starred">מועדפים ★</option>
-              <option value="hidden">מוסתרות</option>
-            </select>
-            <select id="fSource" aria-label="סינון לפי מקור"><option value="">כל המקורות</option></select>
-            <select id="fCompany" aria-label="סינון לפי חברה"><option value="">🏢 כל החברות</option></select>
-            <!-- Legacy hidden state mirrors for clean backward compatibility -->
-            <select id="fRadiusKm" style="display:none" aria-hidden="true">
-              <option value="0">0</option><option value="10">10</option><option value="20">20</option>
-              <option value="30">30</option><option value="50">50</option><option value="70">70</option><option value="100">100</option>
-            </select>
-            <select id="fRadiusCity" style="display:none" aria-hidden="true"><option value="תל אביב">תל אביב</option></select>
-            <select id="fLocation" style="display:none" aria-hidden="true"><option value="">all</option></select>
-            <select id="fWorkMode" style="display:none" aria-hidden="true"><option value="">all</option></select>
-            <select id="fLevel" style="display:none" aria-hidden="true"><option value="">all</option></select>
+          <!-- Panel 4: Experience Levels & Scope -->
+          <div class="fp-panel" data-fp-panel="level" style="display:none">
+            <div class="fp-panel-head"><strong>🎓 רמת ניסיון והיקף משרה (בחירה מרובה)</strong></div>
+            <div id="fLevelChips" class="multi-pill-row"></div>
+            <div id="pinnedLevelChips" style="display:none" aria-hidden="true"></div>
           </div>
 
-          <div class="toggle-group drawer-toggles">
-            <label class="toggle-chip"><input type="checkbox" id="tDirectOnly" /> 🏢 קישור ישיר לחברה</label>
-            <label class="toggle-chip"><input type="checkbox" id="tGlobalIl" /> 🌍 חברות גלובליות</label>
-            <label class="toggle-chip"><input type="checkbox" id="tHideAgency" /> 🚫 הסתר השמה</label>
-            <label class="toggle-chip"><input type="checkbox" id="tHideGhosts" /> 👻 הסתר ישנות/חשודות</label>
-            <label class="toggle-chip"><input type="checkbox" id="tSearchFullText" checked /> 🔎 חפש גם בתיאור</label>
-            <label class="toggle-chip"><input type="checkbox" id="tNoGpaGate" /> 🎓 ללא סף ציונים</label>
+          <!-- Panel 5: Work Mode -->
+          <div class="fp-panel" data-fp-panel="work" style="display:none">
+            <div class="fp-panel-head"><strong>🏠 אופן עבודה (בחירה מרובה)</strong></div>
+            <div id="fWorkChips" class="multi-pill-row"></div>
+            <div id="pinnedWorkChips" style="display:none" aria-hidden="true"></div>
           </div>
 
-          <div id="jobsBatchBar" class="drawer-ext-bar">
-            <span id="extBadge" class="pill">⚪ תוסף כרום לא מחובר</span>
-            <button id="startBatchBtn" class="btn green sm" type="button">🚀 סבב הגשה בתוסף (Batch)</button>
+          <!-- Panel 6: First-Added Date -->
+          <div class="fp-panel" data-fp-panel="date" style="display:none">
+            <div class="fp-panel-head"><strong>🆕 סינון לפי תאריך הוספה ללוח</strong></div>
+            <div id="fFirstSeenChips" class="multi-pill-row"></div>
+            <div id="pinnedFirstSeenChips" style="display:none" aria-hidden="true"></div>
+            <div class="date-range-row">
+              <label>מתאריך: <input type="date" id="fAddedFrom" aria-label="נוסף מתאריך" /></label>
+              <label>עד תאריך: <input type="date" id="fAddedTo" aria-label="נוסף עד תאריך" /></label>
+            </div>
+          </div>
+
+          <!-- Panel 7: More Filters, Presets & Extension Batch -->
+          <div id="allFiltersDrawer" class="fp-panel" data-fp-panel="more" style="display:none">
+            <div id="searchPresetsBar" class="search-presets-bar" aria-label="חיפושים שמורים" style="margin:0 0 10px">
+              <div id="searchPresetsList" class="presets-list"></div>
+              <div class="presets-actions">
+                <button type="button" id="savePresetQuickBtn" class="btn sec sm">⭐ שמור חיפוש</button>
+                <button type="button" id="customizeSearchBtn" class="btn sec sm">⚙️ עיצוב ותצוגה</button>
+              </div>
+            </div>
+            <div class="filters drawer-selects">
+              <select id="fDomain" aria-label="סינון לפי תחום"><option value="" data-i18n="opt_all_domains">כל התחומים</option></select>
+              <select id="fSort" aria-label="מיון משרות">
+                <option value="first_seen_desc">🆕 תאריך הוספה (חדש לישן)</option>
+                <option value="recent">🕒 עדכניות אחרונה</option>
+                <option value="score">🔥 ציון התאמה (גבוה לנמוך)</option>
+                <option value="distance">📍 מרחק (קרוב ביותר)</option>
+                <option value="quality">🛡️ אמינות משרה</option>
+                <option value="first_seen_asc">⏳ תאריך הוספה (ישן לחדש)</option>
+              </select>
+              <select id="fMinScore" aria-label="ציון התאמה מינימלי">
+                <option value="0">כל הציונים</option>
+                <option value="85">85%+ (מושלמת)</option>
+                <option value="80">80%+ (מצוינת)</option>
+                <option value="65">65%+ (טובה)</option>
+                <option value="50">50%+ (בינונית+)</option>
+              </select>
+              <select id="fMaxAge" aria-label="תאריך פרסום">
+                <option value="0">📅 כל התאריכים</option>
+                <option value="1">🆕 24 שעות אחרונות</option>
+                <option value="3">🔥 עד 3 ימים</option>
+                <option value="7">✅ עד 7 ימים</option>
+                <option value="14">📆 עד 14 ימים</option>
+                <option value="30">🗓️ עד 30 ימים</option>
+              </select>
+              <select id="fScope" aria-label="היקף משרה">
+                <option value="">⏱️ כל ההיקפים</option>
+                <option value="part_student">🎓 חלקית / סטודנט</option>
+                <option value="shifts">🌙 משמרות</option>
+                <option value="full">💼 משרה מלאה</option>
+              </select>
+              <select id="fLang" aria-label="שפת המודעה">
+                <option value="">🌐 כל השפות</option>
+                <option value="he">עברית (HE)</option>
+                <option value="en">אנגלית (EN)</option>
+              </select>
+              <select id="fStage" aria-label="שלב במעקב">
+                <option value="todo">חדשות + שמורות</option>
+                <option value="all">הכול (ללא מוסתרות)</option>
+                <option value="saved">שמורות בלבד</option>
+                <option value="applied">הגשתי / בתהליך</option>
+                <option value="starred">מועדפים ★</option>
+                <option value="hidden">מוסתרות</option>
+              </select>
+              <select id="fSource" aria-label="סינון לפי מקור"><option value="">כל המקורות</option></select>
+              <select id="fCompany" aria-label="סינון לפי חברה"><option value="">🏢 כל החברות</option></select>
+              <select id="fRadiusKm" style="display:none" aria-hidden="true">
+                <option value="0">0</option><option value="10">10</option><option value="20">20</option>
+                <option value="30">30</option><option value="50">50</option><option value="70">70</option><option value="100">100</option>
+              </select>
+              <select id="fRadiusCity" style="display:none" aria-hidden="true"><option value="תל אביב">תל אביב</option></select>
+              <select id="fLocation" style="display:none" aria-hidden="true"><option value="">all</option></select>
+              <select id="fWorkMode" style="display:none" aria-hidden="true"><option value="">all</option></select>
+              <select id="fLevel" style="display:none" aria-hidden="true"><option value="">all</option></select>
+            </div>
+            <div class="toggle-group drawer-toggles">
+              <label class="toggle-chip"><input type="checkbox" id="tDirectOnly" /> 🏢 קישור ישיר לחברה</label>
+              <label class="toggle-chip"><input type="checkbox" id="tGlobalIl" /> 🌍 חברות גלובליות</label>
+              <label class="toggle-chip"><input type="checkbox" id="tHideAgency" /> 🚫 הסתר השמה</label>
+              <label class="toggle-chip"><input type="checkbox" id="tHideGhosts" /> 👻 הסתר ישנות/חשודות</label>
+              <label class="toggle-chip"><input type="checkbox" id="tSearchFullText" checked /> 🔎 חפש גם בתיאור</label>
+              <label class="toggle-chip"><input type="checkbox" id="tNoGpaGate" /> 🎓 ללא סף ציונים</label>
+            </div>
+            <div id="jobsBatchBar" class="drawer-ext-bar">
+              <span id="extBadge" class="pill">⚪ תוסף כרום לא מחובר</span>
+              <button id="startBatchBtn" class="btn green sm" type="button">🚀 סבב הגשה בתוסף (Batch)</button>
+            </div>
           </div>
         </div>
 
@@ -373,46 +400,64 @@
         </div>
       </div>
 
-      <!-- CONTROL CENTER SUB-TAB: INTERACTIVE CLICK-TO-EDIT & DRAG-REORDER CARD STUDIO -->
+      <!-- CONTROL CENTER SUB-TAB: SIDE-BY-SIDE INTERACTIVE CARD & STYLE STUDIO -->
       <section id="tab-customize" class="profile-panel" role="tabpanel">
         <div class="box cc-section-card">
-          <div class="cc-section-head">
+          <div class="cc-section-head" style="margin-bottom:14px">
             <div>
-              <h2 style="margin:0 0 4px">🧩 סטודיו עיצוב כרטיסיות אינטראקטיבי</h2>
-              <p style="margin:0;font-size:13px;color:var(--muted)">לחץ ישירות על כל בלוק בכרטיס הדגם כדי להסתיר, להחזיר או להזיז למעלה/למטה (כולל גרירה ⋮⋮) — כל שינוי חל מיד על כל המשרות בלוח.</p>
-            </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-              <button type="button" class="btn sec sm" id="cardPresetCompactBtn">🔲 ריבועים קומפקטיים</button>
-              <button type="button" class="btn sec sm" id="cardPresetUltraBtn">⚡ אולטרה-מינימלי</button>
-              <button type="button" class="btn sec sm" id="cardPresetMinBtn">🪶 מינימלי</button>
-              <button type="button" class="btn sec sm" id="cardPresetBalBtn">⚖️ מאוזן</button>
-              <button type="button" class="btn sec sm" id="cardPresetFullBtn">🔬 מפורט מלא</button>
-              <button type="button" class="btn sec sm" id="cardResetOrderBtn" title="איפוס סדר הרכיבים">↺ אפס סדר</button>
+              <h2 style="margin:0 0 4px">🧩 סטודיו עיצוב כרטיסיות ותצוגה (מקביל בזמן אמת)</h2>
+              <p style="margin:0;font-size:13.5px;color:var(--muted)">בחר פריסט, צפיפות ריבועים, סגנון רגיל/קריקטורי/מעורב ורכיבים — וראה מיד את הכרטיסייה מתעדכנת ממש במקביל.</p>
             </div>
           </div>
-          <div class="card-builder-toolbar">
-            <label class="builder-inline-ctl">
-              <span>📐 צפיפות ריבועים במסך:</span>
-              <select id="gridDensitySelect" aria-label="צפיפות ריבועים במסך">
-                <option value="compact" selected>קומפקטי — 4–5 ריבועים בשורה (הרבה משרות במבט)</option>
-                <option value="balanced">מאוזן — 3–4 ריבועים בשורה</option>
-                <option value="spacious">מרווח — 2–3 כרטיסים גדולים בשורה</option>
-              </select>
-            </label>
-            <label class="builder-inline-ctl">
-              <span>📋 כמות דרישות עיקריות בכרטיס:</span>
-              <select id="cardMaxReqsSelect" aria-label="כמות דרישות עיקריות">
-                <option value="2">2 דרישות</option>
-                <option value="3" selected>3 דרישות</option>
-                <option value="4">4 דרישות</option>
-                <option value="6">6 דרישות</option>
-              </select>
-            </label>
-          </div>
-          <div class="card-builder-grid">
-            <div id="cardTogglesList" class="card-toggles-list"></div>
-            <div class="card-preview-sticky">
-              <div class="preview-badge-lbl">👆 כרטיס דגם אינטראקטיבי — לחץ על ▲ / ▼ / 👁️ או גרור ⋮⋮ לסידור מחדש</div>
+
+          <div class="card-studio-split">
+            <div class="card-studio-controls">
+              <div class="studio-ctrl-group">
+                <div class="studio-ctrl-lbl">⚡ סגנון ויזואלי של הכרטיסים:</div>
+                <div id="visualStyleSwitch" class="visual-style-switch" role="group" aria-label="סגנון ויזואלי">
+                  <button type="button" class="vs-btn" data-vstyle="regular">🧊 רגיל ונקי</button>
+                  <button type="button" class="vs-btn" data-vstyle="cartoon">🎨 קריקטורי / מאויר</button>
+                  <button type="button" class="vs-btn active" data-vstyle="mix">🎲 מעורב (פעם רגיל פעם קריקטורי)</button>
+                </div>
+              </div>
+
+              <div class="studio-ctrl-group">
+                <div class="studio-ctrl-lbl">📋 ברירות מחדל מוכנות לכרטיס:</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                  <button type="button" class="btn sec sm" id="cardPresetCompactBtn">🔲 ריבועים קומפקטיים</button>
+                  <button type="button" class="btn sec sm" id="cardPresetUltraBtn">⚡ אולטרה-מינימלי</button>
+                  <button type="button" class="btn sec sm" id="cardPresetMinBtn">🪶 מינימלי עם תמונה</button>
+                  <button type="button" class="btn sec sm" id="cardPresetBalBtn">⚖️ מאוזן</button>
+                  <button type="button" class="btn sec sm" id="cardPresetFullBtn">🔬 מפורט מלא</button>
+                  <button type="button" class="btn sec sm" id="cardResetOrderBtn" title="איפוס סדר הרכיבים">↺ אפס סדר</button>
+                </div>
+              </div>
+
+              <div class="card-builder-toolbar" style="margin-bottom:10px">
+                <label class="builder-inline-ctl">
+                  <span>📐 צפיפות ריבועים:</span>
+                  <select id="gridDensitySelect" aria-label="צפיפות ריבועים במסך">
+                    <option value="compact" selected>קומפקטי — 4–5 בשורה</option>
+                    <option value="balanced">מאוזן — 3–4 בשורה</option>
+                    <option value="spacious">מרווח — 2–3 בשורה</option>
+                  </select>
+                </label>
+                <label class="builder-inline-ctl">
+                  <span>📝 דרישות בכרטיס:</span>
+                  <select id="cardMaxReqsSelect" aria-label="כמות דרישות עיקריות">
+                    <option value="2">2 דרישות</option>
+                    <option value="3" selected>3 דרישות</option>
+                    <option value="4">4 דרישות</option>
+                    <option value="6">6 דרישות</option>
+                  </select>
+                </label>
+              </div>
+
+              <div id="cardTogglesList" class="card-toggles-list"></div>
+            </div>
+
+            <div class="card-preview-sticky studio-live-preview-col">
+              <div class="preview-badge-lbl">👆 תצוגה חיה במקביל — לחץ ▲ / ▼ / 👁️ או גרור ⋮⋮ לסידור רכיבים</div>
               <div id="sampleCardPreview"></div>
               <div id="hiddenBlocksTray" class="hidden-blocks-tray"></div>
             </div>

@@ -73,8 +73,19 @@
   try { USER_COORDS = JSON.parse(localStorage.getItem("jr_user_coords") || "null"); } catch {}
   let CRM_VIEW_MODE = localStorage.getItem("jr_crm_view") || "graphic";
   let GRID_DENSITY = localStorage.getItem("jr_grid_density_v143") || "compact";
+  let VISUAL_STYLE = localStorage.getItem("jr_visual_style_v144") || "mix";
+  if (!["regular", "cartoon", "mix"].includes(VISUAL_STYLE)) VISUAL_STYLE = "mix";
+  let SAMPLE_PREVIEW_STYLE = "regular";
+  let OPEN_FILTER_PANEL = "";
+  let SHOW_POPULAR_SUBCATS = false;
   let ACTIVE_DETAIL_JOB_ID = "";
   let ORIGIN_DETAIL_JOB_ID = "";
+
+  function getCardVisualStyle(idx = 0) {
+    if (VISUAL_STYLE === "regular") return "regular";
+    if (VISUAL_STYLE === "cartoon") return "cartoon";
+    return (Number(idx) % 2 === 1) ? "cartoon" : "regular";
+  }
 
   const DEFAULT_BLOCK_ORDER = ["cover", "header", "taxonomy", "meta", "overview", "reqs", "fit", "cv", "source", "actions"];
   let CARD_BLOCK_ORDER = [...DEFAULT_BLOCK_ORDER];
@@ -393,7 +404,7 @@
     return { key: "dev", label: "פיתוח תוכנה והנדסה", group: "dev" };
   }
 
-  function getCategoryVisual(domain, job) {
+  function getCategoryVisual(domain, job, styleOverride = "") {
     const mapped = mapDomainToAssetKey(domain, job);
     const seed = job ? `${job.id || ""}|${job.company || ""}|${job.title || ""}` : mapped.key;
     const h = hashStr32(seed);
@@ -402,9 +413,18 @@
       const brand = resolveCompanyBrand(job);
       return { img: brand.logo, banner: brand.banner, brandColor: brand.color, isCompanyMode: true, isMascot: brand.isMascot, label: mapped.label, group: mapped.group, assetKey: mapped.key };
     }
-    const effectiveMood = CURRENT_MOOD === "mix"
-      ? baseMoods[h % baseMoods.length]
-      : ((window.MOOD_ASSETS && window.MOOD_ASSETS[CURRENT_MOOD]) ? CURRENT_MOOD : "calm");
+    let effectiveMood;
+    if (styleOverride === "cartoon") {
+      const cartoonMoods = ["art", "fun"];
+      effectiveMood = cartoonMoods[h % cartoonMoods.length];
+    } else if (styleOverride === "regular") {
+      const regularMoods = ["calm", "work"];
+      effectiveMood = regularMoods[h % regularMoods.length];
+    } else {
+      effectiveMood = CURRENT_MOOD === "mix"
+        ? baseMoods[h % baseMoods.length]
+        : ((window.MOOD_ASSETS && window.MOOD_ASSETS[CURRENT_MOOD]) ? CURRENT_MOOD : "calm");
+    }
     const pack = window.MOOD_ASSETS?.[effectiveMood];
     if (pack && pack.domains) {
       const primaryPool = pack.domains[mapped.key] || pack.domains.dev || [];
@@ -539,10 +559,27 @@
 
     if (!bar) return;
     const parent = taxList.find((p) => p.id === SIMPLE_TRACK_GROUP);
+    const popBtn = document.getElementById("togglePopularSubcatsBtn");
+    if (popBtn) {
+      if (parent) {
+        popBtn.style.display = "none";
+      } else {
+        popBtn.style.display = "inline-flex";
+        popBtn.textContent = SHOW_POPULAR_SUBCATS
+          ? (isEn() ? "✕ Hide Popular Sub-Categories" : "✕ הסתר תתי-קטגוריות נפוצות")
+          : (isEn() ? "✨ Open Popular Sub-Categories" : "✨ פתח תתי-קטגוריות נפוצות");
+      }
+    }
+
+    if (!parent && !SHOW_POPULAR_SUBCATS && SELECTED_SUBCATS.size === 0) {
+      bar.style.display = "none";
+      return;
+    }
+
     bar.style.display = "flex";
 
     if (!parent) {
-      // UPFRONT POPULAR SUB-CATEGORIES when "All" is selected (top 14 standard sub-categories by job count!)
+      // Optional Popular Sub-Categories ONLY when user explicitly opens them or has active sub-categories
       const allSubs = [];
       for (const p of taxList) {
         for (const s of p.subs) {
@@ -596,8 +633,92 @@
     });
   }
 
-  // ===== Dedicated Searchable Multi-Select Company Filter (ALL Companies!) =====
+  // ===== v14.4 Progressive-Disclosure Primary Filter Tiles =====
+  function setOpenFilterPanel(fpName) {
+    const next = (fpName && OPEN_FILTER_PANEL === fpName) ? "" : (fpName || "");
+    OPEN_FILTER_PANEL = next;
+    const stage = document.getElementById("filterExpandStage");
+    if (stage) stage.style.display = next ? "block" : "none";
+    document.querySelectorAll("#filterExpandStage .fp-panel").forEach((p) => {
+      p.style.display = (next && p.dataset.fpPanel === next) ? "block" : "none";
+    });
+    document.querySelectorAll("#primaryFilterTiles .pf-tile").forEach((t) => {
+      const isOpen = Boolean(next && t.dataset.fp === next);
+      t.classList.toggle("open", isOpen);
+      t.setAttribute("aria-expanded", String(isOpen));
+    });
+    if (next === "company") {
+      renderCompanyPickerList(document.getElementById("companySearchInput")?.value || "");
+      setTimeout(() => document.getElementById("companySearchInput")?.focus(), 20);
+    } else if (next === "location") {
+      renderLocCityList(document.getElementById("locCitySearch")?.value || "");
+    }
+  }
+
+  function updatePrimaryFilterTilesUI() {
+    const setTile = (fp, lblId, text, active) => {
+      const lbl = document.getElementById(lblId);
+      if (lbl) lbl.textContent = text;
+      const btn = document.querySelector(`#primaryFilterTiles .pf-tile[data-fp="${fp}"]`);
+      if (btn) btn.classList.toggle("has-active", Boolean(active));
+    };
+
+    const taxList = window.JOB_TAXONOMY || [];
+    const parent = taxList.find((p) => p.id === SIMPLE_TRACK_GROUP);
+    const catActive = Boolean(SIMPLE_TRACK_GROUP || SELECTED_SUBCATS.size > 0);
+    const catTxt = parent
+      ? `${isEn() ? parent.labelEn : parent.labelHe}${SELECTED_SUBCATS.size ? ` (${SELECTED_SUBCATS.size})` : ""}`
+      : (SELECTED_SUBCATS.size ? (isEn() ? `${SELECTED_SUBCATS.size} sub-cats` : `${SELECTED_SUBCATS.size} תתי-תחומים`) : (isEn() ? "Category & Role" : "תחום ותפקיד"));
+    setTile("category", "pfLblCategory", catTxt, catActive);
+
+    const cCnt = SELECTED_COMPANIES.size;
+    const compTxt = cCnt === 0 ? (isEn() ? "Companies" : "חברות") : (cCnt === 1 ? [...SELECTED_COMPANIES][0] : (isEn() ? `${cCnt} companies` : `${cCnt} חברות`));
+    setTile("company", "pfLblCompany", compTxt, cCnt > 0);
+
+    const km = parseInt(document.getElementById("fRadiusKm")?.value || "0", 10);
+    const rCnt = SELECTED_REGIONS.size;
+    const locActive = km > 0 || rCnt > 0;
+    const locTxt = km > 0
+      ? `${getUserCity()} • ${km} ק"מ`
+      : (rCnt > 0 ? (isEn() ? `${rCnt} regions` : `${rCnt} אזורים`) : (isEn() ? "Location & Distance" : "מיקום ומרחק"));
+    setTile("location", "pfLblLocation", locTxt, locActive);
+
+    const lCnt = SELECTED_LEVELS.size;
+    const lvlMap = { student: "סטודנט", intern: "מתמחה", entry: "ללא ניסיון", junior01: "ג'וניור 0–1", junior12: "ג'וניור 1–2" };
+    const lvlTxt = lCnt === 0 ? (isEn() ? "Experience & Level" : "ניסיון ורמה") : (lCnt === 1 ? (lvlMap[[...SELECTED_LEVELS][0]] || "רמה") : (isEn() ? `${lCnt} levels` : `${lCnt} רמות`));
+    setTile("level", "pfLblLevel", lvlTxt, lCnt > 0);
+
+    const wCnt = SELECTED_WORK_MODES.size;
+    const wMap = { remote: "מרחוק", hybrid: "היברידי", onsite: "משרד" };
+    const workTxt = wCnt === 0 ? (isEn() ? "Work Mode" : "אופן עבודה") : (wCnt === 1 ? (wMap[[...SELECTED_WORK_MODES][0]] || "אופן עבודה") : (isEn() ? `${wCnt} modes` : `${wCnt} אופנים`));
+    setTile("work", "pfLblWork", workTxt, wCnt > 0);
+
+    const dateActive = FIRST_SEEN_DAYS > 0 || Boolean(ADDED_FROM || ADDED_TO);
+    const dateTxt = FIRST_SEEN_DAYS > 0
+      ? (FIRST_SEEN_DAYS === 1 ? (isEn() ? "Last 24h" : "היום (24 ש')") : (isEn() ? `Last ${FIRST_SEEN_DAYS}d` : `עד ${FIRST_SEEN_DAYS} ימים`))
+      : ((ADDED_FROM || ADDED_TO) ? (isEn() ? "Date Range" : "טווח תאריכים") : (isEn() ? "Date Added" : "תאריך הוספה"));
+    setTile("date", "pfLblDate", dateTxt, dateActive);
+
+    const moreBtn = document.querySelector('#primaryFilterTiles .pf-tile[data-fp="more"]');
+    const extraActive = Boolean(
+      document.getElementById("fDomain")?.value ||
+      parseInt(document.getElementById("fMinScore")?.value || "0", 10) > 0 ||
+      parseInt(document.getElementById("fMaxAge")?.value || "0", 10) > 0 ||
+      document.getElementById("fScope")?.value ||
+      document.getElementById("fLang")?.value ||
+      document.getElementById("fSource")?.value ||
+      document.getElementById("fCompany")?.value ||
+      document.getElementById("tDirectOnly")?.checked ||
+      document.getElementById("tGlobalIl")?.checked ||
+      document.getElementById("tHideAgency")?.checked ||
+      document.getElementById("tHideGhosts")?.checked ||
+      document.getElementById("tNoGpaGate")?.checked
+    );
+    if (moreBtn) moreBtn.classList.toggle("has-active", extraActive);
+  }
+
   function updateCompanyTriggerUI() {
+    updatePrimaryFilterTilesUI();
     const btn = document.getElementById("companyTriggerBtn");
     const txt = document.getElementById("companyTriggerText");
     if (!txt || !btn) return;
@@ -1335,6 +1456,7 @@
     const scored = getScoredJobs();
     renderSubCategoryBar(scored);
     renderStagePills(scored);
+    updatePrimaryFilterTilesUI();
 
     const analytics = computeFunnelAnalytics(scored, CVS);
     const activeCount = scored.filter((j) => !j.hidden && !matchesHideRules(j, HIDE_RULES)).length;
@@ -1603,10 +1725,16 @@
   function buildJobCardHtml(j, idx, distOrigin, hideMatchScore, isSample = false) {
     const cfg = CARD_CONFIG || CARD_PRESETS.compact;
     const isCompactTile = Boolean(cfg.compactTile || GRID_DENSITY === "compact");
+    const cardStyle = isSample
+      ? (VISUAL_STYLE === "mix" ? SAMPLE_PREVIEW_STYLE : VISUAL_STYLE)
+      : getCardVisualStyle(idx);
     const m = j._m || { score: 86, matchedSkills: ["Python", "SQL"], gapHits: ["Docker"], cvCandidates: [], bestCv: null, missingCrossCv: {} };
     const tx = j._tax || (window.classifyJobTaxonomy ? window.classifyJobTaxonomy(j) : null);
-    const vis = getCategoryVisual(j.domain, j);
+    const vis = getCategoryVisual(j.domain, j, VISUAL_STYLE === "mix" || VISUAL_STYLE === "cartoon" || VISUAL_STYLE === "regular" ? cardStyle : "");
     const brand = resolveCompanyBrand(j);
+    const styleMiniBadgeHtml = (VISUAL_STYLE === "mix" || isSample)
+      ? `<span class="style-mini-badge ${cardStyle}">${cardStyle === "cartoon" ? (isEn() ? "🎨 Illustrated" : "🎨 קריקטורי") : (isEn() ? "🧊 Clean" : "🧊 רגיל")}</span>`
+      : "";
     const overrideCvId = CARD_CV_OVERRIDE[j.id];
     const activeCand = !CV_DISABLED && ((overrideCvId && m.cvCandidates?.find((c) => c.cv.id === overrideCvId)) || m.cvCandidates?.[0] || null);
     const activeCv = activeCand ? activeCand.cv : (CV_DISABLED ? null : m.bestCv);
@@ -1687,10 +1815,11 @@
       </div>`;
 
     const addedLbl = formatShortDate(j.first_seen_at || j.published_date);
-    const taxonomyHtml = ((cfg.showTaxonomy !== false && tx) || (cfg.showAddedDate !== false && addedLbl))
+    const taxonomyHtml = ((cfg.showTaxonomy !== false && tx) || (cfg.showAddedDate !== false && addedLbl) || styleMiniBadgeHtml)
       ? `<div class="tax-breadcrumb-row">
           ${cfg.showTaxonomy !== false && tx ? `<span class="tax-breadcrumb-pill">${tx.parentEmoji} ${esc(isEn() ? tx.subLabelEn : tx.subLabelHe)}</span>` : ""}
           ${cfg.showAddedDate !== false && addedLbl ? `<span class="added-date-pill" title="תאריך הוספה ללוח">🆕 ${esc(addedLbl)}</span>` : ""}
+          ${styleMiniBadgeHtml}
         </div>`
       : "";
 
@@ -1740,7 +1869,7 @@
     }).join("");
 
     return `
-      <article class="job-card simple-card${isCompactTile ? " compact-tile" : ""}${cfg.ultraMinimal ? " ultra-minimal" : ""} ${j.applied ? "applied" : ""}" data-job-idx="${idx}" data-job-id="${esc(j.id)}" ${isSample ? "" : `onclick="openApply('${esc(j.id)}')"`}>
+      <article class="job-card simple-card style-${cardStyle}${isCompactTile ? " compact-tile" : ""}${cfg.ultraMinimal ? " ultra-minimal" : ""} ${j.applied ? "applied" : ""}" data-job-idx="${idx}" data-job-id="${esc(j.id)}" ${isSample ? "" : `onclick="openApply('${esc(j.id)}')"`}>
         ${coverFirst ? coverHtml : ""}
         <div class="simple-card-body">
           ${bodyInner}
@@ -3112,7 +3241,7 @@
   document.getElementById("authTabRegister")?.addEventListener("click", () => setAuthTab("register"));
   document.getElementById("openAuthBtn")?.addEventListener("click", () => window.openAuthModal("login"));
   document.getElementById("guestAuthCta")?.addEventListener("click", () => window.openAuthModal("register"));
-  document.getElementById("guestControlCenterBtn")?.addEventListener("click", () => window.openProfileView("mood"));
+  document.getElementById("guestControlCenterBtn")?.addEventListener("click", () => window.openProfileView("customize"));
   document.getElementById("togglePassVisBtn")?.addEventListener("click", () => {
     const p = document.getElementById("authPass");
     const btn = document.getElementById("togglePassVisBtn");
@@ -3849,10 +3978,11 @@
     renderMultiPillSet("fRegionChips", REGION_DEFS, SELECTED_REGIONS, renderJobs);
     renderFirstSeenChips();
     const tc = document.getElementById("simpleTrackChips");
-    if (tc) tc.style.display = PINNED_FILTERS.includes("tracks") ? "flex" : "none";
+    if (tc) tc.style.display = "flex";
     document.querySelectorAll("#pinnedQuickRow .pinned-group").forEach((g) => {
       g.style.display = PINNED_FILTERS.includes(g.dataset.pin) ? "flex" : "none";
     });
+    updatePrimaryFilterTilesUI();
   }
 
   function syncDensityButtons() {
@@ -3916,8 +4046,15 @@
       <div class="hidden-blocks-pills">${hidden.map((k) => `<button type="button" class="restore-block-pill" onclick="window.__jrToggleBlock('${k}', true)">➕ ${esc(BLOCK_META[k].label)}</button>`).join("")}</div>`;
   }
 
+  function syncVisualStyleButtons() {
+    document.querySelectorAll("#visualStyleSwitch .vs-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.vstyle === VISUAL_STYLE);
+    });
+  }
+
   function renderCustomizeTab() {
     syncDensityButtons();
+    syncVisualStyleButtons();
     const list = document.getElementById("cardTogglesList");
     if (list) {
       list.innerHTML = CARD_TOGGLE_DEFS.map(([k, lbl]) => `
@@ -3926,7 +4063,7 @@
         inp.onchange = () => {
           CARD_CONFIG[inp.dataset.ck] = inp.checked;
           CARD_CONFIG.ultraMinimal = false;
-          try { localStorage.setItem("jr_card_config_v14", JSON.stringify(CARD_CONFIG)); } catch {}
+          try { localStorage.setItem("jr_card_config_v143", JSON.stringify(CARD_CONFIG)); } catch {}
           syncDensityButtons();
           renderSampleCardPreview();
           if (JOBS.length) renderJobs();
@@ -3964,7 +4101,19 @@
       requirements_must: "ללא ניסיון / סטודנט (עד שנה יתרון) | סטודנט למדמ\"ח, יתרת 3 סמסטרים | שליטה ב-Python ו-Linux",
       url: "https://jobs.checkpoint.com", primary_source: "Check Point", access_tier: 1, sources: ["Direct ATS"]
     };
-    host.innerHTML = buildJobCardHtml({ ...sample, _m: sample._m || { score: 89, matchedSkills: ["Python", "Linux"], gapHits: ["Docker"], cvCandidates: [], bestCv: null, missingCrossCv: {} }, _tax: window.classifyJobTaxonomy ? window.classifyJobTaxonomy(sample) : null }, 0, USER_COORDS || getUserCity(), false, true);
+    const mixPreviewToggleHtml = VISUAL_STYLE === "mix"
+      ? `<div style="display:flex;gap:6px;margin-bottom:8px;justify-content:center">
+          <button type="button" class="vs-btn${SAMPLE_PREVIEW_STYLE === "regular" ? " active" : ""}" data-sample-vstyle="regular" style="padding:4px 10px;font-size:11.5px">🧊 תצוגת דגם רגיל</button>
+          <button type="button" class="vs-btn${SAMPLE_PREVIEW_STYLE === "cartoon" ? " active" : ""}" data-sample-vstyle="cartoon" style="padding:4px 10px;font-size:11.5px">🎨 תצוגת דגם קריקטורי</button>
+        </div>`
+      : "";
+    host.innerHTML = mixPreviewToggleHtml + buildJobCardHtml({ ...sample, _m: sample._m || { score: 89, matchedSkills: ["Python", "Linux"], gapHits: ["Docker"], cvCandidates: [], bestCv: null, missingCrossCv: {} }, _tax: window.classifyJobTaxonomy ? window.classifyJobTaxonomy(sample) : null }, 0, USER_COORDS || getUserCity(), false, true);
+    host.querySelectorAll("[data-sample-vstyle]").forEach((b) => {
+      b.onclick = () => {
+        SAMPLE_PREVIEW_STYLE = b.dataset.sampleVstyle || "regular";
+        renderSampleCardPreview();
+      };
+    });
     renderHiddenBlocksTray();
 
     // Wire native drag-and-drop block reordering directly on the sample card!
@@ -4184,6 +4333,40 @@
     setTimeout(loadCompanyLogos, 700);
   }
 
+  // Wire v14.4 controls (Studio Discovery Hint, Progressive Filter Tiles, Visual Style Switch, Optional Popular Subcats)
+  const discBar = document.getElementById("studioDiscoveryBar");
+  if (discBar) {
+    discBar.style.display = (localStorage.getItem("jr_studio_disc_dismissed") === "1") ? "none" : "flex";
+    document.getElementById("openStudioFromDiscoveryBtn")?.addEventListener("click", () => window.openProfileView("customize"));
+    document.getElementById("dismissStudioDiscoveryBtn")?.addEventListener("click", () => {
+      discBar.style.display = "none";
+      try { localStorage.setItem("jr_studio_disc_dismissed", "1"); } catch {}
+    });
+  }
+
+  document.querySelectorAll("#primaryFilterTiles .pf-tile").forEach((tile) => {
+    tile.addEventListener("click", () => setOpenFilterPanel(tile.dataset.fp || ""));
+  });
+
+  document.getElementById("togglePopularSubcatsBtn")?.addEventListener("click", () => {
+    SHOW_POPULAR_SUBCATS = !SHOW_POPULAR_SUBCATS;
+    renderJobs();
+  });
+
+  document.querySelectorAll("#visualStyleSwitch .vs-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = btn.dataset.vstyle || "mix";
+      if (!["regular", "cartoon", "mix"].includes(next)) return;
+      VISUAL_STYLE = next;
+      try { localStorage.setItem("jr_visual_style_v144", VISUAL_STYLE); } catch {}
+      syncVisualStyleButtons();
+      renderSampleCardPreview();
+      if (JOBS.length) renderJobs();
+      const labels = { regular: "🧊 סגנון רגיל ונקי", cartoon: "🎨 סגנון קריקטורי ומאויר", mix: "🎲 סגנון מעורב (פעם רגיל פעם קריקטורי)" };
+      toast(`עודכן: ${labels[VISUAL_STYLE]}`);
+    });
+  });
+
   // Wire v14.3 controls (Company Multi-Picker, Grid Density, Dedicated Job Page Back Nav & Deep-Link)
   document.getElementById("customizeSearchBtn")?.addEventListener("click", () => window.openProfileView("customize"));
   document.getElementById("savePresetQuickBtn")?.addEventListener("click", savePresetInteractive);
@@ -4202,23 +4385,6 @@
     window.openJobsView(true);
   });
 
-  // Searchable Multi-Select Company Filter Popover
-  const compBtn = document.getElementById("companyTriggerBtn"), compPop = document.getElementById("companyPopover");
-  if (compBtn && compPop) {
-    compBtn.onclick = (e) => {
-      e.stopPropagation();
-      const open = compPop.style.display === "block";
-      compPop.style.display = open ? "none" : "block";
-      compBtn.setAttribute("aria-expanded", String(!open));
-      if (!open) {
-        renderCompanyPickerList(document.getElementById("companySearchInput")?.value || "");
-        setTimeout(() => document.getElementById("companySearchInput")?.focus(), 20);
-      }
-    };
-    document.addEventListener("click", (e) => {
-      if (!e.target.closest("#companyPickerWrap")) { compPop.style.display = "none"; compBtn.setAttribute("aria-expanded", "false"); }
-    });
-  }
   document.getElementById("companySearchInput")?.addEventListener("input", (e) => renderCompanyPickerList(e.target.value));
   document.getElementById("companyClearBtn")?.addEventListener("click", () => {
     SELECTED_COMPANIES.clear();
@@ -4245,7 +4411,7 @@
   });
   document.getElementById("cardMaxReqsSelect")?.addEventListener("change", (e) => {
     CARD_CONFIG.maxMustReqs = Math.max(1, Math.min(8, parseInt(e.target.value || "4", 10) || 4));
-    try { localStorage.setItem("jr_card_config_v14", JSON.stringify(CARD_CONFIG)); } catch {}
+    try { localStorage.setItem("jr_card_config_v143", JSON.stringify(CARD_CONFIG)); } catch {}
     renderSampleCardPreview();
     if (JOBS.length) renderJobs();
   });
@@ -4255,27 +4421,6 @@
   document.getElementById("fAddedFrom")?.addEventListener("change", (e) => { ADDED_FROM = e.target.value || ""; renderJobs(); });
   document.getElementById("fAddedTo")?.addEventListener("change", (e) => { ADDED_TO = e.target.value || ""; renderJobs(); });
 
-  const drwBtn = document.getElementById("toggleFiltersDrawerBtn"), drw = document.getElementById("allFiltersDrawer");
-  if (drwBtn && drw) {
-    drwBtn.onclick = () => {
-      const open = drw.style.display === "block";
-      drw.style.display = open ? "none" : "block";
-      drwBtn.setAttribute("aria-expanded", String(!open));
-    };
-  }
-  const locBtn = document.getElementById("locTriggerBtn"), locPop = document.getElementById("locPopover");
-  if (locBtn && locPop) {
-    locBtn.onclick = (e) => {
-      e.stopPropagation();
-      const open = locPop.style.display === "block";
-      locPop.style.display = open ? "none" : "block";
-      locBtn.setAttribute("aria-expanded", String(!open));
-      if (!open) renderLocCityList(document.getElementById("locCitySearch")?.value || "");
-    };
-    document.addEventListener("click", (e) => {
-      if (!e.target.closest("#locPickerWrap")) { locPop.style.display = "none"; locBtn.setAttribute("aria-expanded", "false"); }
-    });
-  }
   document.getElementById("locCitySearch")?.addEventListener("input", (e) => renderLocCityList(e.target.value));
   document.querySelectorAll("#locRadiusChips .multi-pill").forEach((c) => {
     c.onclick = () => {
@@ -4309,12 +4454,14 @@
     );
   });
 
-  // Boot initial v14.3 state + apply compact multi-tile grid + deep-link ?job=<id> detection!
+  // Boot initial v14.4 state + apply compact multi-tile grid + visual style + deep-link ?job=<id> detection!
   window.setUiMode("unified", true);
   applyGridDensity(GRID_DENSITY);
+  syncVisualStyleButtons();
   syncMultiPillUI();
   updateLocTriggerUI();
   updateCompanyTriggerUI();
+  updatePrimaryFilterTilesUI();
   renderSearchPresetsUI();
   applyMood(CURRENT_MOOD, false);
   const initialSharedJobId = new URLSearchParams(window.location.search).get("job");

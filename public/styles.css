@@ -76,7 +76,7 @@
 
 body {
   margin: 0;
-  font-family: "Heebo", "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Assistant", "Heebo", system-ui, -apple-system, sans-serif;
   background-color: var(--bg);
   background-image: var(--bg-mesh);
   background-attachment: fixed;
@@ -84,7 +84,14 @@ body {
   transition: background-color 0.25s ease, color 0.25s ease;
   min-height: 100vh;
   overflow-x: clip;
-  line-height: 1.5;
+  line-height: 1.56;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3, h4 {
+  font-family: "Heebo", "Assistant", system-ui, sans-serif;
+  letter-spacing: -0.012em;
 }
 .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
 :focus-visible { outline: 3px solid rgba(255, 79, 121, 0.45); outline-offset: 2px; }
@@ -4027,5 +4034,264 @@ a.modal-circle-tool {
     font-size: 19px;
   }
 }
+
+/* ===== v14.4 Calm Typography, Minimalist Progressive Filter Tiles, Side-by-Side Studio & Regular/Cartoon/Mix Styles ===== */
+.studio-discovery-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 14px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, var(--accent-soft), var(--card));
+  border: 1px solid rgba(13, 148, 136, 0.22);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.studio-disc-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.v144-minimal-explore {
+  padding: 14px 16px !important;
+  border-radius: 20px !important;
+}
+.v144-top-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.v144-search-box-wrap {
+  flex: 1 1 320px;
+}
+.v144-search-box-wrap .search-main {
+  width: 100%;
+  font-size: 14.5px;
+  font-weight: 500;
+}
+.v144-inline-metrics {
+  display: inline-flex;
+  gap: 6px;
+}
+
+/* Primary Minimalist Filter Trigger Tiles */
+.primary-filter-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 11px;
+}
+.pf-tile {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 13px;
+  background: var(--card2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+}
+.pf-tile:hover {
+  border-color: var(--accent);
+  background: var(--card);
+  transform: translateY(-1px);
+}
+.pf-tile.open {
+  background: var(--card);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 4px 14px rgba(13, 148, 136, 0.14);
+}
+.pf-tile.has-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.pf-tile .pf-chev {
+  font-size: 10px;
+  opacity: 0.65;
+  transition: transform 0.18s ease;
+}
+.pf-tile.open .pf-chev {
+  transform: rotate(180deg);
+}
+
+/* Contextual Expandable Filter Stage */
+.filter-expand-stage {
+  margin-top: 10px;
+  padding: 13px 15px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid rgba(13, 148, 136, 0.25);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  animation: v14SlideIn 0.18s ease;
+}
+.fp-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: var(--text);
+}
+.fp-sub-lbl {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.fp-loc-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 0.9fr;
+  gap: 16px;
+}
+@media (max-width: 760px) {
+  .fp-loc-grid { grid-template-columns: 1fr; }
+}
+.fp-company-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 5px;
+  max-height: 220px;
+}
+
+/* Side-by-Side Live Card Studio (Preview ALWAYS parallel to Presets & Controls!) */
+.card-studio-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 920px) {
+  .card-studio-split { grid-template-columns: 1fr; }
+}
+.card-studio-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.studio-ctrl-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: var(--card2);
+  border: 1px solid var(--border);
+}
+.studio-ctrl-lbl {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+.studio-live-preview-col {
+  position: sticky;
+  top: 76px;
+}
+.visual-style-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.vs-btn {
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  border-radius: 11px;
+  padding: 7px 12px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.vs-btn:hover {
+  border-color: var(--accent);
+}
+.vs-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+
+/* Distinct Regular vs Cartoon/Illustrated Card Styling (and Mix alternating!) */
+.job-card.style-regular {
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.045);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.job-card.style-regular:hover {
+  border-color: rgba(13, 148, 136, 0.36);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
+  transform: translateY(-2px);
+}
+.job-card.style-cartoon {
+  border: 2px solid #1e293b !important;
+  border-radius: 20px !important;
+  box-shadow: 3px 4px 0 rgba(15, 23, 42, 0.16) !important;
+  background: linear-gradient(180deg, #fffdf7 0%, var(--card) 100%);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+[data-theme="dark"] .job-card.style-cartoon {
+  border-color: #5eead4 !important;
+  box-shadow: 3px 4px 0 rgba(45, 212, 191, 0.22) !important;
+  background: linear-gradient(180deg, #1b2833 0%, var(--card) 100%);
+}
+.job-card.style-cartoon:hover {
+  transform: translate(-1px, -2px);
+  box-shadow: 5px 6px 0 rgba(13, 148, 136, 0.26) !important;
+}
+.job-card.style-cartoon .tax-breadcrumb-pill {
+  border: 1.5px solid #0f766e;
+  font-weight: 700;
+}
+.style-mini-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--card2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.job-card.style-cartoon .style-mini-badge {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #f59e0b;
+}
+[data-theme="dark"] .job-card.style-cartoon .style-mini-badge {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+}
+
+/* Softer, Cleaner Typography Hierarchy on Job Cards */
+.job-card .simple-card-head h3 {
+  font-weight: 700 !important;
+  letter-spacing: -0.01em;
+}
+.job-card .card-reqs-title {
+  font-weight: 700 !important;
+  font-size: 11px !important;
+}
+.job-card .card-reqs-list {
+  font-weight: 400 !important;
+  line-height: 1.46 !important;
+}
+
 
 
