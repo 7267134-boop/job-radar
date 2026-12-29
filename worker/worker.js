@@ -91,7 +91,7 @@ function isOriginAllowed(request, env) {
   return true;
 }
 
-const WORKER_VERSION = "15.0.0-d1-pruning";
+const WORKER_VERSION = "15.1.0-d1-pruning-fixes";
 const DRIVE_SQUARE_LOGOS_FOLDER_ID = "122oNpbnhuDuhAOIQudUuHOJhQw_bx1Z7";
 const DRIVE_CARTOON_LOGOS_FOLDER_ID = "1sSanZzkgeu2FmBrGGfRsCpwdqRcq50hQ";
 const EDGE_CACHE_KEY_PUBLIC_JOBS = "https://cache.job-radar.internal/v1/jobs/public";
@@ -304,7 +304,7 @@ function normalizeUrl(rawUrl) {
     const u = new URL(rawUrl.trim());
     const drop = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "ref", "trk", "trackingId", "gh_src", "source", "fbclid", "gclid", "coref", "t"];
     for (const k of drop) u.searchParams.delete(k);
-    const keepKeys = new Set(["gh_jid", "positionuid", "jid", "jobid", "id"]);
+    const keepKeys = new Set(["gh_jid", "positionuid", "jid", "jobid", "id", "jk", "key", "p_mis_misra"]);
     const kept = [];
     for (const [k, v] of u.searchParams.entries()) {
       if (keepKeys.has(k.toLowerCase())) kept.push([k.toLowerCase(), v]);
@@ -313,6 +313,10 @@ function normalizeUrl(rawUrl) {
     const qStr = kept.length ? "?" + kept.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&") : "";
     return (u.origin + u.pathname.replace(/\/+$/, "") + qStr).toLowerCase();
   } catch { return (rawUrl || "").trim().toLowerCase(); }
+}
+
+function isMultiJobBoardUrl(url) {
+  return /sqlink\.com\/career\/|dean\.technion\.ac\.il\//i.test(String(url || ""));
 }
 
 // Strict hostname matching (prevents ?ref=greenhouse.io or fakegreenhouse.io.evil.com spoofing)
@@ -597,6 +601,7 @@ function detectDisqualifyingSeniorityOrYoe(raw) {
   const must = stripHtmlBasic(raw.requirements_must || "");
   const sum = stripHtmlBasic(raw.summary_he || "");
   const expLvlRaw = String(raw.experience_level_raw || "");
+  const levelMeta = `${raw.level || ""} ${raw.experience_level || ""}`;
   const minYearsNum = parseMinYears(raw.min_years_exp);
 
   if (minYearsNum >= 3) return `min_years_exp=${minYearsNum}`;
@@ -605,46 +610,82 @@ function detectDisqualifyingSeniorityOrYoe(raw) {
   }
 
   const isExplicitStudent = /\b(student|intern|internship)\b|סטודנט/i.test(title);
-  const isExplicitJunior = /\b(student|intern|internship|junior|jr\.?|entry[- ]?level|graduate|new grad)\b|סטודנט|ג'?וניור|ללא\s*ניסיון|התחלתי/i.test(title);
-  const hardSeniorTitleRe = /\b(senior|sr\.?|staff|principal|lead|leader|team lead|team leader|pod leader|tech lead|director|vp|vice president|head of|chief|cto|ciso|manager|architect|partner|president|counsel|attorney|lawyer|accountant|payroll|recruiter|talent acquisition|hrbp|human resources|account executive|sales development|sdr|bdr|pre[- ]?sales|sales|customer success(?!\s+engineer)|marketing|brand\s*&\s*social|product designer|ux designer|ui\/ux designer|graphic designer|revops|fp&a|office manager|executive assistant|bookkeeper|controller|mid[- ]?level|mid[- ]?senior|experienced|expert|tier\s*3|tier\s*2\s*[-–]\s*3|l3|cnc|relocation)\b|(?:בכיר[הא]?|ראש\s*צוות|סמנכ["']?ל|מנכ["']?ל|מנהל(?:\.?\/?ת)?\s+(?!רשת|רשתות|מערכות|סיסטם|it\b|תיק|אבטחת\s*מידע\s*ג'?וניור)|מוביל[.\-\/ת]?|ארכיטקט|רוא[הת]\s*חשבון|הנהלת\s*חשבון|חשב[ת]?\s*שכר|משאבי\s*אנוש|מגייס[ת]?|שיווק|מכירות|פרי\s*סייל|עורכ[ת]?\s*דין|מזכיר[הא]?|פקיד[הת]?|מוקדנ|שליח|נהג|חשמלאי|מכונאי|גרפיקאי|מעצב[ת]?\s+(?:גרפי|מוצר|פנים|אופנה|ux|ui)|מהנדס(?:אי)?[\/.\-]?ת?\s*(?:מכונות|בניין|אזרחי|חשמל\s+בכיר)|עבודת\s+cnc|מפעיל\s+cnc|כיוון\s+cnc|רילוקיי?שן)/i;
-  if (hardSeniorTitleRe.test(title)) {
-    if (!(isExplicitStudent && !/\b(senior|lead|leader|manager|director|mid[- ]?level|mid[- ]?senior)\b|בכיר|ראש\s*צוות|מנהל/i.test(title))) {
-      const m = title.match(hardSeniorTitleRe);
+  const isExplicitJunior = /\b(student|intern|internship|junior|jr\.?|entry[- ]?level|graduate|new grad|early[- ]?career)\b|סטודנט|ג'?וניור|ללא\s*ניסיון|התחלתי/i.test(title);
+  const isJuniorTagged = isExplicitJunior || /\b(student|intern|internship|junior|jr\.?|entry[- ]?level|graduate|new grad|early[- ]?career)\b|סטודנט|ג'?וניור|ללא\s*ניסיון|התחלתי/i.test(levelMeta);
+
+  // Strip benign org/division/entry-band phrases on a working title copy before hard seniority/non-tech checks
+  let titleCheck = title
+    .replace(/אגף\s+בכיר/g, "אגף")
+    .replace(/(?:[בלמ]?ארגון|[בלמ]?חבר[הת]|[בלמ]?מוסד|[בלמ]?סטארטאפ|[בלמ]?צוות)\s+(?:[^\s,()\/–-]+\s+){0,3}מוביל(?:ה|ים|ות)?/g, " ")
+    .replace(/\b(?:junior|jr\.?|associate|entry[- ]?level|graduate|new\s+grad|student|intern)\s+(?:technical\s+)?product\s+manager\b/gi, "junior product role")
+    .replace(/\b(?:junior|jr\.?|associate|entry[- ]?level|graduate|new\s+grad|student|intern)\s+(?:cloud\s+|technical\s+)?solutions?\s+architect\b/gi, "junior solutions role");
+
+  if (/\bhris\b|מערכות\s*מידע/i.test(title)) {
+    titleCheck = titleCheck.replace(/[בל]?משאבי\s*אנוש/g, " ");
+  }
+
+  if (/\b(junior|jr\.?|graduate|new\s+grad|entry[- ]?level|intern|internship|student|early[- ]?career)\b/i.test(title)) {
+    titleCheck = titleCheck.replace(
+      /\b(?:early[- ]?career|entry[- ]?level|graduate|new\s+grad|junior|jr\.?|intern|student)\s*(?:\/|to|[-–—]|,)\s*(?:(?:junior|jr\.?|mid[- ]?level|mid[- ]?senior|mid|intermediate|senior|sr\.?|experienced)\s*(?:\/|to|[-–—]|,)\s*)*(?:mid[- ]?level|mid[- ]?senior|mid|senior|sr\.?|experienced)\b/gi,
+      "entry-band"
+    );
+  }
+
+  const hardSeniorTitleRe = /\b(senior|sr\.?|staff|principal|lead|leader|team lead|team leader|pod leader|tech lead|director|vp|vice president|head of|chief|cto|ciso|manager|architect|partner|president|counsel|attorney|lawyer|accountant|payroll|recruiter|talent acquisition|hrbp|human resources|account executive|sales development|sdr|bdr|pre[- ]?sales|sales|customer success(?!\s+engineer)|marketing|brand\s*&\s*social|product designer|ux designer|ui\/ux designer|graphic designer|revops|fp&a|office manager|executive assistant|bookkeeper|controller|mid[- ]?level|mid[- ]?senior|experienced|expert|tier\s*3|tier\s*2\s*[-–]\s*3|l3|cnc|relocation|mechanical\s+engineer(?:ing)?)\b|(?:בכיר[הא]?|ראש\s*צוות|טק\s*ליד|סמנכ["']?ל|מנכ["']?ל|מנהל(?:\.?\/?ת)?\s+(?!רשת|רשתות|מערכות|סיסטם|it\b|תיק|אבטחת\s*מידע\s*ג'?וניור)|מוביל[.\-\/ת]?|ארכיטקט|רוא[הת]\s*חשבון|הנהלת\s*חשבון|חשב[ת]?\s*שכר|משאבי\s*אנוש|מגייס[ת]?|שיווק|מכירות|פרי\s*סייל|עורכ[ת]?\s*דין|מזכיר[הא]?|(?<![\u0590-\u05ff])פקיד[הת]?|מוקדנ|שליח|נהג|חשמלאי|מכונאי|גרפיקאי|מעצב[ת]?\s+(?:גרפי|מוצר|פנים|אופנה|ux|ui)|מהנדס(?:אי)?[\/.\-]?ת?\s*(?:מכונות|בניין|אזרחי|חשמל\s+בכיר)|עבודת\s+cnc|מפעיל\s+cnc|כיוון\s+cnc|רילוקיי?שן)/i;
+  if (hardSeniorTitleRe.test(titleCheck)) {
+    if (!(isExplicitStudent && !/\b(senior|lead|leader|manager|director|mid[- ]?level|mid[- ]?senior)\b|בכיר|ראש\s*צוות|טק\s*ליד|מנהל/i.test(titleCheck))) {
+      const m = titleCheck.match(hardSeniorTitleRe);
       return `title:${m ? m[0] : "senior_or_nontech"}`;
     }
   }
 
-  if (expLvlRaw && /\b(mid[- ]?senior|senior|director|executive)\b|מעל\s*[3-9]\s*שנ|[3-9]\s*-\s*\d+\s*שנ|[4-9]\+?\s*שנ/i.test(expLvlRaw)) {
-    if (!/\b(student|intern|internship|junior|jr\.?|entry)\b|סטודנט|ג'וניור|ללא ניסיון/i.test(title)) {
+  if (expLvlRaw && /\b(mid[- ]?senior|senior|director|executive)\b|מעל\s*(?<![.\d])[3-9]\s*שנ|(?<![.\d])[3-9]\s*-\s*\d+\s*שנ|(?<![.\d])[4-9]\+?\s*שנ/i.test(expLvlRaw)) {
+    if (!/\b(student|intern|internship|junior|jr\.?|entry|graduate|early[- ]?career)\b|סטודנט|ג'וניור|ללא ניסיון/i.test(title)) {
       return `exp_level:${expLvlRaw}`;
     }
   }
 
   const mustClean = stripNiceToHaveAndAboutCompany(must);
   const checkText = stripNiceToHaveAndAboutCompany(`${must}\n${body}`.trim() || sum);
-  const normalizeJuniorRanges = (t) => String(t || "").replace(/\b(?:0|1)\s*(?:[-–]|to|עד)\s*3\s*(?:years?|yrs?|שנ(?:ים|ות))/gi, "1-2 years");
+  const statesEntryCap = /(?:(?<![.\d])0\s*[-–—]\s*2|עד\s+3\s*שנ|up\s+to\s+3\s*(?:years?|yrs?)|\b(?:junior|entry[- ]?level|student|graduate)\b|ג'?וניור|סטודנט|ללא\s*ניסיון)/i.test(checkText);
+  const allowWideJuniorRanges = isJuniorTagged || statesEntryCap;
+
+  const normalizeJuniorRanges = (t) => {
+    let out = String(t || "")
+      .replace(/(?:up\s+to|עד)\s+3\s*(?:years?|yrs?|שנ(?:ים|ות))/gi, "up to 2 years")
+      .replace(/(?<![.\d])(?:0|1)\s*(?:[-–—]|to|עד)\s*\d+\s*(?:years?|yrs?|שנ(?:ים|ות))/gi, "1-2 years")
+      .replace(/(?<![.\d])2\s*(?:[-–—]|to|עד)\s*3\s*(?:years?|yrs?|שנ(?:ים|ות))/gi, "1-2 years");
+    if (allowWideJuniorRanges) {
+      out = out.replace(/(?<![.\d])2\s*(?:[-–—]|to|עד)\s*[4-9]\s*(?:years?|yrs?|שנ(?:ים|ות))/gi, "1-2 years");
+    }
+    return out;
+  };
   const mustForYoe = normalizeJuniorRanges(mustClean);
   const bodyForYoe = normalizeJuniorRanges(checkText);
   const nonJuniorStmt = checkText.match(/\b(mid[- ]?level and above|not a junior|minimum of [3-9] years|at least [3-9] years|mid[- ]senior level)\b/i);
   if (nonJuniorStmt && !isExplicitStudent) return `body:${nonJuniorStmt[0]}`;
 
   const isExplicitTechTitle = /\b(software|cyber|qa|data|soc|developer|devops|backend|frontend|fullstack)\b|מפתח|תוכנה|סייבר|בדיקות/i.test(title);
+  const isMechAllowedTitle = isExplicitStudent || /\b(algorithm|r&d|v&v|test|testing|verification|embedded|firmware|hardware|software|data|cyber|qa|automation)\b|מפתח|תוכנה|סייבר|בדיקות|אלגוריתם|חומרה|אוטומציה/i.test(title);
   if (!isExplicitTechTitle) {
-    const nonTechBody = checkText.match(/\b(mechanical engineering|hvac|bachelor of law|ll\.?b|field sales|account executive)\b|הנדסה מכנית|הנדסת מכונות|משפטים/i);
+    const nonTechBodyRe = isMechAllowedTitle
+      ? /\b(hvac|bachelor of law|ll\.?b|field sales|account executive)\b|משפטים/i
+      : /\b(mechanical engineering|hvac|bachelor of law|ll\.?b|field sales|account executive)\b|הנדסה מכנית|הנדסת מכונות|משפטים/i;
+    const nonTechBody = checkText.match(nonTechBodyRe);
     if (nonTechBody) return `nontech_body:${nonTechBody[0]}`;
   }
 
   const yoePatterns = [
-    { re: /\b([3-9]|1\d)\s*(?:\+|plus|\s*[-–]\s*\d+)?\s*(?:years?|yrs?)\s+(?:of\s+|in\s+|as\s+|working\s+|building\s+|developing\s+|hands[- ]on\s+)?(?:[a-z0-9+#./&,'-]+\s+){0,6}?(?:experience|development|engineering|programming|coding|support|analytics|security|cyber|testing|qa|devops|cloud|backend|frontend|full[- ]?stack|data|ad[- ]?tech|industry|production|commercial|working|building|role|roles|field)\b/i },
-    { re: /\b(?:at least|minimum|min\.?)\s+(?:of\s+)?([3-9]|1\d)\+?\s*(?:years?|yrs?)\b/i },
-    { re: /\bover\s+([3-9]|1\d)\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:[a-z0-9+#./&-]+\s+){0,4}?(?:experience|development|engineering|working|hands[- ]on|security|testing|qa|data|support)\b/i },
-    { re: /\b([3-9]|1\d)\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:proven|relevant|professional|hands[- ]on|practical|commercial|work|direct|related)\b/i },
-    { re: /\b2\s*[-–]\s*([4-9])\s*(?:years?|yrs?)\b/i, skipForJunior: true },
-    { re: /(?:ניסיון\s+(?:מוכח\s+)?(?:של\s+)?([3-9]|1\d)\+?\s*שנ|([3-9]|1\d)\+?\s*שנ(?:ות|ים)\s+ניסיון|לפחות\s+([3-9]|1\d)\s*שנ)/i },
-    { re: /2\s*[-–]\s*([4-9])\s*שנ/i, skipForJunior: true },
+    { re: /(?<![.\d])\b([3-9]|1\d)(?:\.\d+)?\s*(?:\+|plus|\s*[-–]\s*\d+)?\s*(?:years?|yrs?)\s+(?:of\s+|in\s+|as\s+|working\s+|building\s+|developing\s+|hands[- ]on\s+)?(?:[a-z0-9+#./&,'-]+\s+){0,6}?(?:experience|development|engineering|programming|coding|support|analytics|security|cyber|testing|qa|devops|cloud|backend|frontend|full[- ]?stack|data|ad[- ]?tech|industry|production|commercial|working|building|role|roles|field)\b/i },
+    { re: /\b(?:at least|minimum|min\.?)\s+(?:of\s+)?(?<![.\d])([3-9]|1\d)(?:\.\d+)?\+?\s*(?:years?|yrs?)\b/i },
+    { re: /\bover\s+(?<![.\d])([3-9]|1\d)(?:\.\d+)?\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:[a-z0-9+#./&-]+\s+){0,4}?(?:experience|development|engineering|working|hands[- ]on|security|testing|qa|data|support)\b/i },
+    { re: /(?<![.\d])\b([3-9]|1\d)(?:\.\d+)?\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:proven|relevant|professional|hands[- ]on|practical|commercial|work|direct|related)\b/i },
+    { re: /(?<![.\d])\b2\s*(?:[-–—]|to)\s*([4-9])\s*(?:years?|yrs?)\b/i, skipForJunior: true },
+    { re: /(?:ניסיון\s+(?:מוכח\s+)?(?:של\s+)?(?<![.\d])([3-9]|1\d)(?:\.\d+)?\+?\s*שנ|(?<![.\d])([3-9]|1\d)(?:\.\d+)?\+?\s*שנ(?:ות|ים)\s+ניסיון|לפחות\s+(?<![.\d])([3-9]|1\d)(?:\.\d+)?\+?\s*שנ|מינימום\s+(?:של\s+)?(?<![.\d])([3-9]|1\d)(?:\.\d+)?\+?\s*שנ)/i },
+    { re: /(?<![.\d])2\s*(?:[-–—]|עד)\s*([4-9])\s*שנ/i, skipForJunior: true },
   ];
   for (const { re, skipForJunior } of yoePatterns) {
-    if (skipForJunior && isExplicitJunior) continue;
+    if (skipForJunior && isJuniorTagged) continue;
     const mMust = mustForYoe.match(re);
     if (mMust) return `must_yoe:${mMust[0]}`;
     if (!isExplicitStudent) {
@@ -658,7 +699,7 @@ function detectDisqualifyingSeniorityOrYoe(raw) {
 async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", activeCanonicalKeysOut = null) {
   let inserted = 0, merged = 0, rejected = 0, unchanged = 0;
   const now = new Date().toISOString();
-  const EXISTING_COLS = "id, canonical_key, title, company, url, location, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, simhash, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, publish_status, updated_at";
+  const EXISTING_COLS = "id, canonical_key, canonical_url, title, company, url, location, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, simhash, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, publish_status, updated_at";
 
   for (const raw of jobsList) {
     const title = stripHtmlBasic(raw.title || "").trim();
@@ -703,8 +744,8 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
       `SELECT ${EXISTING_COLS} FROM jobs WHERE canonical_key = ? LIMIT 1`
     ).bind(cKey).first();
 
-    // Layer 1b (O(1) indexed lookup on canonical_url — ONLY if Layer 1a missed)
-    if (!existing && cUrl) {
+    // Layer 1b (O(1) indexed lookup on canonical_url — ONLY if Layer 1a missed and not a multi-job board URL)
+    if (!existing && cUrl && !isMultiJobBoardUrl(cUrl)) {
       existing = await env.DB.prepare(
         `SELECT ${EXISTING_COLS} FROM jobs WHERE canonical_url = ? ORDER BY updated_at DESC LIMIT 1`
       ).bind(cUrl).first();
@@ -733,15 +774,31 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
     }
 
     if (existing) {
-      // Tombstone guard: NEVER re-insert or resurrect a permanently rejected >=3 YOE / non-tech job!
+      // Tombstone guard: allow active valid Gemini Sheet rows that now pass filters to recover,
+      // while keeping permanent tombstone protection for Direct ATS Harvester and disqualified/closed rows.
       if (existing.publish_status === "rejected") {
-        rejected++;
-        continue;
+        const canRecoverSheetRow =
+          defaultSource === "Gemini AI Scan" &&
+          !isClosedRow &&
+          !detectDisqualifyingSeniorityOrYoe({ ...raw, title, company }) &&
+          isCompleteHebrewJob({
+            summary_he: pickBestStructuredText(summaryHe, existing.summary_he),
+            role_overview: pickBestStructuredText(roleOverview, existing.role_overview),
+            requirements_must: pickBestStructuredText(reqMust, existing.requirements_must),
+          });
+        if (!canRecoverSheetRow) {
+          rejected++;
+          continue;
+        }
       }
-      // Do not allow Direct ATS Harvester to resurrect jobs archived by Sheet Pruning
+      // Allow Direct ATS Harvester to auto-recover pure Direct-ATS rows falsely archived by v15.0.0,
+      // while keeping Sheet-managed rows intentionally removed from Gemini Sheet archived.
       if (existing.publish_status === "archived" && defaultSource === "Direct ATS Harvester") {
-        unchanged++;
-        continue;
+        const existingSources = safeJsonParse(existing.sources_json, []);
+        if (Array.isArray(existingSources) && existingSources.includes("Gemini Sheet")) {
+          unchanged++;
+          continue;
+        }
       }
       if (activeCanonicalKeysOut instanceof Set) {
         if (existing.canonical_key) activeCanonicalKeysOut.add(String(existing.canonical_key).trim().toLowerCase());
@@ -751,6 +808,8 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
       let sources = safeJsonParse(existing.sources_json, []);
       if (!Array.isArray(sources)) sources = [];
       if (!sources.includes(srcName)) sources.push(srcName);
+      if (defaultSource === "Gemini AI Scan" && !sources.includes("Gemini Sheet")) sources.push("Gemini Sheet");
+      if (defaultSource === "Direct ATS Harvester" && !sources.includes("Direct ATS Harvester")) sources.push("Direct ATS Harvester");
 
       const sourceUrls = safeJsonParse(existing.source_urls_json, {});
       if (existing.url && !Object.values(sourceUrls).includes(existing.url)) {
@@ -801,12 +860,14 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
 
       const nextSourcesJson = JSON.stringify(sources);
       const nextSourceUrlsJson = JSON.stringify(sourceUrls);
+      const bestCanonUrl = normalizeUrl(bestUrl || url);
 
       // No-op UPDATE guard: skip D1 write (and preserve genuine updated_at) when nothing changed
       const isUnchanged =
         String(existing.title || "") === title &&
         String(existing.company || "") === company &&
         String(existing.url || "") === String(bestUrl || "") &&
+        String(existing.canonical_url || "") === String(bestCanonUrl || "") &&
         String(existing.location || "") === String(bestLocation || "") &&
         String(existing.sources_json || "[]") === nextSourcesJson &&
         String(existing.source_urls_json || "{}") === nextSourceUrlsJson &&
@@ -838,12 +899,15 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
       }
 
       await env.DB.prepare(
-        "UPDATE jobs SET title = ?, company = ?, url = ?, location = ?, sources_json = ?, source_urls_json = ?, primary_source = ?, access_tier = ?, published_date = ?, freshness = ?, repost_count = ?, simhash = ?, is_direct_ats = ?, agency_flag = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, summary_en = ?, role_overview_en = ?, requirements_must_en = ?, requirements_nice_en = ?, original_date_source = ?, publish_status = ?, updated_at = ? WHERE id = ?"
-      ).bind(title, company, bestUrl, bestLocation, nextSourcesJson, nextSourceUrlsJson, bestPrimarySource, bestTier, bestDate, bestFreshness, repostCount, simhash, bestDirect, bestAgency, bestReq, bestNice, bestMinYrs, bestSummary, bestOverview, bestMust, bestNiceReq, bestSummaryEn, bestOverviewEn, bestMustEn, bestNiceEn, bestOrigDateSrc, nextStatus, now, existing.id).run();
+        "UPDATE jobs SET title = ?, company = ?, url = ?, canonical_url = ?, location = ?, sources_json = ?, source_urls_json = ?, primary_source = ?, access_tier = ?, published_date = ?, freshness = ?, repost_count = ?, simhash = ?, is_direct_ats = ?, agency_flag = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, summary_en = ?, role_overview_en = ?, requirements_must_en = ?, requirements_nice_en = ?, original_date_source = ?, publish_status = ?, updated_at = ? WHERE id = ?"
+      ).bind(title, company, bestUrl, bestCanonUrl, bestLocation, nextSourcesJson, nextSourceUrlsJson, bestPrimarySource, bestTier, bestDate, bestFreshness, repostCount, simhash, bestDirect, bestAgency, bestReq, bestNice, bestMinYrs, bestSummary, bestOverview, bestMust, bestNiceReq, bestSummaryEn, bestOverviewEn, bestMustEn, bestNiceEn, bestOrigDateSrc, nextStatus, now, existing.id).run();
       merged++;
     } else {
       const id = crypto.randomUUID();
       const sourceUrls = { [srcName]: url };
+      const initSources = [srcName];
+      if (defaultSource === "Gemini AI Scan" && !initSources.includes("Gemini Sheet")) initSources.push("Gemini Sheet");
+      if (defaultSource === "Direct ATS Harvester" && !initSources.includes("Direct ATS Harvester")) initSources.push("Direct ATS Harvester");
       const initStatus = isCompleteHebrewJob({ summary_he: summaryHe, role_overview: roleOverview, requirements_must: reqMust })
         ? "published"
         : "pending_enrich";
@@ -862,7 +926,7 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
         firstSeenIso, simhash, directAts, agencyFlag,
         reqSkills, niceSkills, minYears, summaryHe, roleOverview, reqMust, reqNice,
         summaryEn, roleOverviewEn, reqMustEn, reqNiceEn, origDateSrc,
-        JSON.stringify([srcName]), JSON.stringify(sourceUrls), srcName, incomingRank.tier,
+        JSON.stringify(initSources), JSON.stringify(sourceUrls), srcName, incomingRank.tier,
         raw.priority || "בינונית", initStatus, now, now
       ).run();
       inserted++;
@@ -2122,7 +2186,7 @@ export async function pruneStaleSheetJobs(
 
   // 2. Fetch currently published rows in D1
   const { results: d1Rows } = await env.DB.prepare(
-    `SELECT id, canonical_key, canonical_url, url, source_urls_json
+    `SELECT id, canonical_key, canonical_url, url, source_urls_json, sources_json
      FROM jobs
      WHERE publish_status = 'published'`
   ).all();
@@ -2132,10 +2196,11 @@ export async function pruneStaleSheetJobs(
     const key = String(row.canonical_key || "").trim().toLowerCase();
     const rawUrl = String(row.url || row.apply_url || "").trim();
     const canonUrl = String(row.canonical_url || "").trim().toLowerCase();
+    const parsedSources = safeJsonParse(row.sources_json, []);
+    const sources = Array.isArray(parsedSources) ? parsedSources : [];
     const isSheetManaged =
-      !row.source_type ||
-      row.source_type === "gemini_sheet" ||
-      row.source_type === "sheet";
+      sources.includes("Gemini Sheet") ||
+      !sources.includes("Direct ATS Harvester");
 
     if (isSheetManaged) {
       let stillInSheet =
