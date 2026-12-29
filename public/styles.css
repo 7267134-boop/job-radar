@@ -4294,136 +4294,206 @@ a.modal-circle-tool {
 }
 
 /* ============================================================================
-   JOB RADAR v14.5 — COMPACT TRANSLUCENT-BACKGROUND COMPANY CARDS & 3x3 STUDIO
+   JOB RADAR v14.6 — SPLIT-ZONE CARD (VIVID TOP COMPANY ART + CLEAN BOTTOM)
    ============================================================================ */
-.job-card.has-watermark-bg {
+.job-card.has-split-bg {
+  padding: 0 !important;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.card-top-hero {
   position: relative;
   overflow: hidden;
   isolation: isolate;
+  padding: 13px 14px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
 }
-.job-card.has-watermark-bg .simple-card-body {
+.job-card.compact-tile .card-top-hero {
+  padding: 11px 12px 10px;
+}
+.card-top-hero-inner {
   position: relative;
   z-index: 2;
-  background: transparent !important;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
 }
-.card-bg-layer {
+.card-bottom-zone {
+  position: relative;
+  z-index: 2;
+  background: var(--card);
+  padding: 11px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+.job-card.compact-tile .card-bottom-zone {
+  padding: 9px 12px 10px;
+  gap: 7px;
+}
+
+/* Vivid, Clearly Recognizable Translucent Company Artwork in Top Zone ONLY! */
+.card-top-hero .card-bg-layer {
   position: absolute;
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  border-radius: inherit;
   pointer-events: none;
 }
-.card-bg-img {
+.card-top-hero .card-bg-img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center;
-  opacity: 0.34;
-  transform: scale(1.02);
+  opacity: 0.62;
+  transform: scale(1.01);
   transition: transform 0.28s ease, opacity 0.22s ease;
 }
-.card-bg-img.is-company-square {
+.card-top-hero .card-bg-img.is-company-square {
   object-fit: contain;
-  padding: 18px;
-  opacity: 0.26;
+  object-position: left center;
+  padding: 10px 14px;
+  opacity: 0.56;
 }
-.card-bg-img.is-company-cartoon {
+[dir="ltr"] .card-top-hero .card-bg-img.is-company-square {
+  object-position: right center;
+}
+.card-top-hero .card-bg-img.is-company-cartoon {
   object-fit: cover;
-  opacity: 0.34;
+  object-position: center 30%;
+  opacity: 0.66;
 }
-.card-bg-img.is-mascot-wm {
-  width: 112px;
-  height: 112px;
-  inset: auto auto 8px 10px;
+.card-top-hero .card-bg-img.is-mascot-wm {
+  width: 96px;
+  height: 96px;
+  inset: auto auto 6px 10px;
   object-fit: contain;
-  opacity: 0.22;
+  opacity: 0.44;
 }
-.job-card.has-watermark-bg:hover .card-bg-img {
-  transform: scale(1.06);
-  opacity: 0.42;
+.job-card:hover .card-top-hero .card-bg-img {
+  transform: scale(1.05);
+  opacity: 0.74;
 }
-.job-card.has-watermark-bg:hover .card-bg-img.is-company-square {
-  opacity: 0.34;
+.job-card:hover .card-top-hero .card-bg-img.is-company-square {
+  opacity: 0.68;
 }
-.card-bg-scrim {
+
+/* RTL-Aware Directional Scrim: keeps Hebrew text on right razor-sharp while letting left artwork shine clearly! */
+.card-top-hero .card-bg-scrim {
   position: absolute;
   inset: 0;
   background: linear-gradient(
-    160deg,
+    265deg,
     rgba(255, 255, 255, 0.80) 0%,
-    rgba(255, 255, 255, 0.72) 50%,
-    rgba(255, 255, 255, 0.86) 100%
-  );
-  backdrop-filter: blur(1px);
-  -webkit-backdrop-filter: blur(1px);
-}
-[data-theme="dark"] .card-bg-scrim {
-  background: linear-gradient(
-    160deg,
-    rgba(16, 26, 34, 0.86) 0%,
-    rgba(16, 26, 34, 0.78) 50%,
-    rgba(16, 26, 34, 0.90) 100%
+    rgba(255, 255, 255, 0.54) 55%,
+    rgba(255, 255, 255, 0.30) 100%
   );
 }
-.job-card.style-cartoon.has-watermark-bg .card-bg-scrim {
+[dir="ltr"] .card-top-hero .card-bg-scrim {
   background: linear-gradient(
-    160deg,
+    95deg,
+    rgba(255, 255, 255, 0.80) 0%,
+    rgba(255, 255, 255, 0.54) 55%,
+    rgba(255, 255, 255, 0.30) 100%
+  );
+}
+[data-theme="dark"] .card-top-hero .card-bg-scrim {
+  background: linear-gradient(
+    265deg,
+    rgba(15, 23, 32, 0.86) 0%,
+    rgba(15, 23, 32, 0.62) 55%,
+    rgba(15, 23, 32, 0.38) 100%
+  );
+}
+.job-card.style-cartoon .card-top-hero .card-bg-scrim {
+  background: linear-gradient(
+    265deg,
     rgba(255, 253, 246, 0.78) 0%,
-    rgba(255, 253, 246, 0.68) 50%,
-    rgba(255, 253, 246, 0.86) 100%
+    rgba(255, 253, 246, 0.48) 54%,
+    rgba(255, 253, 246, 0.24) 100%
   );
 }
-[data-theme="dark"] .job-card.style-cartoon.has-watermark-bg .card-bg-scrim {
+[data-theme="dark"] .job-card.style-cartoon .card-top-hero .card-bg-scrim {
   background: linear-gradient(
-    160deg,
-    rgba(24, 34, 44, 0.84) 0%,
-    rgba(24, 34, 44, 0.74) 50%,
-    rgba(24, 34, 44, 0.90) 100%
+    265deg,
+    rgba(22, 32, 42, 0.84) 0%,
+    rgba(22, 32, 42, 0.58) 54%,
+    rgba(22, 32, 42, 0.34) 100%
   );
 }
-.card-bg-watermark-text {
+
+/* Crisp text readability over vivid top artwork */
+.card-top-hero.has-top-art .simple-card-head h3,
+.card-top-hero.has-top-art .tile-brand-comp,
+.card-top-hero.has-top-art .simple-card-comp,
+.card-top-hero.has-top-art .jd-title,
+.card-top-hero.has-top-art .jd-company-line {
+  text-shadow: 0 1px 6px rgba(255, 255, 255, 0.92), 0 0 14px rgba(255, 255, 255, 0.75);
+}
+[data-theme="dark"] .card-top-hero.has-top-art .simple-card-head h3,
+[data-theme="dark"] .card-top-hero.has-top-art .tile-brand-comp,
+[data-theme="dark"] .card-top-hero.has-top-art .simple-card-comp,
+[data-theme="dark"] .card-top-hero.has-top-art .jd-title,
+[data-theme="dark"] .card-top-hero.has-top-art .jd-company-line {
+  text-shadow: 0 1px 8px rgba(10, 16, 24, 0.95), 0 0 14px rgba(10, 16, 24, 0.8);
+}
+.card-top-hero.has-top-art .tax-breadcrumb-pill,
+.card-top-hero.has-top-art .added-date-pill,
+.card-top-hero.has-top-art .spec-tags .tag {
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  background-color: rgba(255, 255, 255, 0.86);
+}
+[data-theme="dark"] .card-top-hero.has-top-art .tax-breadcrumb-pill,
+[data-theme="dark"] .card-top-hero.has-top-art .added-date-pill,
+[data-theme="dark"] .card-top-hero.has-top-art .spec-tags .tag {
+  background-color: rgba(15, 23, 32, 0.82);
+}
+
+.card-top-hero .card-bg-watermark-text {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-size: 28px;
+  justify-content: flex-end;
+  font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--accent);
-  opacity: 0.085;
-  transform: rotate(-11deg);
-  text-align: center;
-  padding: 16px;
+  opacity: 0.14;
+  transform: rotate(-7deg);
+  padding: 12px 22px;
   line-height: 1.05;
   user-select: none;
   overflow: hidden;
 }
-[data-theme="dark"] .card-bg-watermark-text {
-  opacity: 0.12;
+[data-theme="dark"] .card-top-hero .card-bg-watermark-text {
+  opacity: 0.20;
 }
 
-/* Keep requirements & inner chips readable over translucent company backgrounds */
-.job-card.has-watermark-bg .card-reqs-preview {
-  background: rgba(255, 255, 255, 0.72);
-  border-color: rgba(15, 118, 110, 0.16);
+/* Standalone Job Detail Page Top Hero Zone */
+.jd-hero-row.card-top-hero {
+  border-radius: 16px;
+  padding: 18px 20px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border);
 }
-[data-theme="dark"] .job-card.has-watermark-bg .card-reqs-preview {
-  background: rgba(15, 23, 32, 0.66);
-  border-color: rgba(45, 212, 191, 0.18);
+.jd-hero-inner {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
 }
-.job-card.has-watermark-bg .card-overview-box {
-  background: rgba(255, 255, 255, 0.72);
-}
-[data-theme="dark"] .job-card.has-watermark-bg .card-overview-box {
-  background: rgba(15, 23, 32, 0.66);
-}
-.job-card.compact-tile.has-watermark-bg .simple-card-body {
-  padding: 11px 12px 10px;
-  gap: 6px;
+.meta-sep {
+  opacity: 0.55;
+  margin: 0 2px;
 }
 
 /* Simplified 3x3 Default Preset Cards in Studio */

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Job Radar Copilot Pro — v10.9 Company Visuals & Universal Fallback",
-  "version": "10.9.0",
+  "version": "10.9.1",
   "description": "רקע תמונות חברה (רגיל/קריקטורי/מעורב) מסונכרן ב-05:45, מילוי אוטומטי אוניברסלי לכל אתר, 60 שאלות מאומתות, וחיבור ישיר ל-Google Drive + IndexedDB.",
   "permissions": [
     "storage",

@@ -464,20 +464,91 @@ function initPopup() {
     });
   }
 
+  const EXT_HE_LOC_MAP = [
+    [/\bInternational\s+Remote\s*\([^)]*\)/gi, "מרחוק בינלאומי"],
+    [/\bRemote\s*\(?\s*Israel\s*\)?/gi, "מרחוק (ישראל)"],
+    [/\bHaifa\s*\(\s*MATAM\s*\)/gi, 'חיפה (מת"ם)'],
+    [/\bBen\s+Gurion\s+Airport\b/gi, 'נתב"ג'],
+    [/\bAirport\s+City\b/gi, "איירפורט סיטי"],
+    [/\bTel[\s-]+Aviv[\s-]+Yafo\b/gi, "תל אביב-יפו"],
+    [/\bTel[\s-]+Aviv\b/gi, "תל אביב"],
+    [/\bPetah\s+Tikva\b|\bPetach\s+Tikva\b/gi, "פתח תקווה"],
+    [/\bRishon\s+Le[\s-]?Zion\b/gi, "ראשון לציון"],
+    [/\bMigdal\s+Ha['’]?Emek\b/gi, "מגדל העמק"],
+    [/\bYokneam\s+Illit\b/gi, "יקנעם עילית"],
+    [/\bRamat\s+HaSharon\b/gi, "רמת השרון"],
+    [/\bHod\s+HaSharon\b/gi, "הוד השרון"],
+    [/\bRosh\s+Ha['’]?Ayin\b/gi, "ראש העין"],
+    [/\bRamat\s+Gan\b/gi, "רמת גן"],
+    [/\bBnei\s+Brak\b/gi, "בני ברק"],
+    [/\bBat\s+Yam\b/gi, "בת ים"],
+    [/\bKfar\s+Saba\b/gi, "כפר סבא"],
+    [/\bKiryat\s+Ono\b/gi, "קריית אונו"],
+    [/\bKiryat\s+Tivon\b/gi, "קריית טבעון"],
+    [/\bNess?\s+Ziona\b/gi, "נס ציונה"],
+    [/\bBe['’]?er\s+Sheva\b|\bBeersheba\b/gi, "באר שבע"],
+    [/\bBe['’]?er\s+Ya['’]?akov\b/gi, "באר יעקב"],
+    [/\bHerzliya\b/gi, "הרצליה"],
+    [/\bRa['’]?anana\b/gi, "רעננה"],
+    [/\bHaifa\b/gi, "חיפה"],
+    [/\bHolon\b/gi, "חולון"],
+    [/\bJerusalem\b/gi, "ירושלים"],
+    [/\bModi['’]?in\b/gi, "מודיעין"],
+    [/\bRehovot\b/gi, "רחובות"],
+    [/\bNetanya\b/gi, "נתניה"],
+    [/\bAshdod\b/gi, "אשדוד"],
+    [/\bAshkelon\b/gi, "אשקלון"],
+    [/\bYokneam\b/gi, "יקנעם"],
+    [/\bKarmiel\b/gi, "כרמיאל"],
+    [/\bGivatayim\b/gi, "גבעתיים"],
+    [/\bLod\b/gi, "לוד"],
+    [/\bRamla\b/gi, "רמלה"],
+    [/\bYavne\b/gi, "יבנה"],
+    [/\bYehud\b/gi, "יהוד"],
+    [/\bShoham\b/gi, "שוהם"],
+    [/\bCaesarea\b/gi, "קיסריה"],
+    [/\bKrayot\b/gi, "קריות"],
+    [/\bGush\s+Dan\b/gi, "גוש דן"],
+    [/\bCenter\s+District\b|\bCentral\s+Israel\b|\bCenter\s*\(\s*Israel\s*\)/gi, "מרכז"],
+    [/\bNorth\b/gi, "צפון"],
+    [/\bSouth\b/gi, "דרום"],
+    [/\bSharon\b/gi, "שרון"],
+    [/\bShfela\b/gi, "שפלה"],
+    [/\bCenter\b/gi, "מרכז"],
+    [/\bRemote\b/gi, "מרחוק"],
+    [/\bIsrael\b/gi, "ישראל"]
+  ];
+  function locHe(raw) {
+    let out = String(raw || "").trim();
+    if (!out) return "ישראל";
+    if (/[\u0590-\u05ff]/.test(out)) out = out.replace(/\s*\([A-Za-z0-9\s/,'’.-]+\)/g, "").trim();
+    for (const [re, he] of EXT_HE_LOC_MAP) out = out.replace(re, he);
+    return out.replace(/,\s*ישראל\s*$/g, "").replace(/\s{2,}/g, " ").trim() || "ישראל";
+  }
+  function wmHe(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return "";
+    const low = s.toLowerCase();
+    if (/remote|מרחוק|מהבית/.test(low)) return "מרחוק";
+    if (/hybrid|היברידי/.test(low)) return "היברידי";
+    if (/on[\s-]?site|office|משרד/.test(low)) return "במשרד";
+    return s;
+  }
+
   function openJobDetail(item) {
     currentDetailJob = item;
     document.getElementById("alertsListView").style.display = "none";
     document.getElementById("jobDetailPane").classList.add("active");
     document.getElementById("detailScorePill").textContent = `✨ ${item.score || 80}%`;
     document.getElementById("detailTitle").textContent = item.title || "משרה";
-    const locParts = [item.company || "מעסיק", item.location || "ישראל"];
+    const locParts = [item.company || "מעסיק", locHe(item.location)];
     if (item.distKm != null) locParts.push(`📍 ~${item.distKm} ק"מ`);
     document.getElementById("detailCompLoc").textContent = locParts.join(" • ");
     const tagsEl = document.getElementById("detailTags"); tagsEl.replaceChildren();
     const addTag = (txt, cls = "") => { if (!txt) return; const sp = document.createElement("span"); sp.className = "mini-tag" + (cls ? " " + cls : ""); sp.textContent = txt; tagsEl.append(sp); };
     if (item.domain) addTag(`🧭 ${item.domain}`);
     if (item.level) addTag(`🎓 ${item.level}`);
-    if (item.work_mode) addTag(`🏠 ${item.work_mode}`);
+    if (item.work_mode) addTag(`🏠 ${wmHe(item.work_mode)}`);
     if (item.first_seen_at) addTag(`🆕 נוסף ${fmtShortDay(item.first_seen_at)}`);
     if (item.is_direct_ats) addTag(`🏢 ${item.primary_source || "Direct ATS"}`, "direct");
 
@@ -592,20 +663,32 @@ function initPopup() {
       const card = document.createElement("div");
       card.className = "job-item" + (asset?.style === "cartoon" ? " co-cartoon" : "");
       card.setAttribute("role", "button"); card.tabIndex = 0;
-      const bgLayer = buildExtCoBgLayer(asset);
-      if (bgLayer) card.append(bgLayer);
+
+      // Top zone: vivid translucent company background behind title, company, Hebrew location & tags
       const top = document.createElement("div");
+      top.className = "job-item-top";
+      const bgLayer = buildExtCoBgLayer(asset);
+      if (bgLayer) top.append(bgLayer);
       const head = document.createElement("div"); head.className = "job-item-head";
       const t = document.createElement("div"); t.className = "job-item-title"; t.textContent = item.title || "משרה חדשה";
       const sc = document.createElement("span"); sc.className = "score-pill"; sc.textContent = `${item.score || 80}%`;
       head.append(t, sc);
       const meta = document.createElement("div"); meta.className = "job-item-meta";
       const addM = (txt, cls = "") => { if (!txt) return; const s = document.createElement("span"); s.className = "mini-tag" + (cls ? " " + cls : ""); s.textContent = txt; meta.append(s); };
-      addM(item.company || "מעסיק"); addM(`${item.location || "ישראל"}${item.distKm != null ? ` (~${item.distKm} ק"מ)` : ""}`);
-      if (item.work_mode) addM(item.work_mode); if (item.is_direct_ats) addM("🏢 ישיר", "direct");
-      top.append(head, meta); card.append(top);
+      addM(item.company || "מעסיק"); addM(`${locHe(item.location)}${item.distKm != null ? ` (~${item.distKm} ק"מ)` : ""}`);
+      if (item.work_mode) addM(wmHe(item.work_mode)); if (item.is_direct_ats) addM("🏢 ישיר", "direct");
+      top.append(head, meta);
+      card.append(top);
+
+      // Bottom zone: 100% clean solid surface for requirements preview
       const prev = splitBullets(item.requirements_must)[0] || item.summary_he || "";
-      if (prev) { const s = document.createElement("div"); s.className = "job-item-sum"; s.textContent = prev.length > 90 ? prev.slice(0, 89) + "…" : prev; card.append(s); }
+      if (prev) {
+        const bot = document.createElement("div"); bot.className = "job-item-bottom";
+        const s = document.createElement("div"); s.className = "job-item-sum"; s.style.marginTop = "0";
+        s.textContent = prev.length > 90 ? prev.slice(0, 89) + "…" : prev;
+        bot.append(s);
+        card.append(bot);
+      }
       card.addEventListener("click", () => openJobDetail(item));
       card.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openJobDetail(item); } });
       box.append(card);

@@ -144,6 +144,129 @@
     if (sel) sel.value = val;
   }
 
+  const HE_LOC_REPLACEMENTS = [
+    [/\bInternational\s+Remote\s*\([^)]*\)/gi, "מרחוק בינלאומי"],
+    [/\bRemote\s*\(?\s*Israel\s*\)?/gi, "מרחוק (ישראל)"],
+    [/\bHaifa\s*\(\s*MATAM\s*\)/gi, 'חיפה (מת"ם)'],
+    [/\bKrayot\s*\(\s*Machon\s+David\s*\)/gi, "קריות (מכון דוד)"],
+    [/\bGush\s+Segev\b/gi, "גוש שגב"],
+    [/\bBen\s+Gurion\s+Airport\b/gi, 'נתב"ג'],
+    [/\bAirport\s+City\b/gi, "איירפורט סיטי"],
+    [/\bWest\s+Jerusalem\b/gi, "מערב ירושלים"],
+    [/\bTel[\s-]+Aviv[\s-]+Yafo\b/gi, "תל אביב-יפו"],
+    [/\bTel[\s-]+Aviv\b/gi, "תל אביב"],
+    [/\bPetah\s+Tikva\b|\bPetach\s+Tikva\b/gi, "פתח תקווה"],
+    [/\bRishon\s+Le[\s-]?Zion\b/gi, "ראשון לציון"],
+    [/\bMigdal\s+Ha['’]?Emek\b/gi, "מגדל העמק"],
+    [/\bYokneam\s+Illit\b|\bYoqne['’]?am\s+Illit\b/gi, "יקנעם עילית"],
+    [/\bRamat\s+HaSharon\b/gi, "רמת השרון"],
+    [/\bHod\s+HaSharon\b/gi, "הוד השרון"],
+    [/\bRosh\s+Ha['’]?Ayin\b/gi, "ראש העין"],
+    [/\bRamat\s+Gan\b/gi, "רמת גן"],
+    [/\bRamat\s+Hovav\b/gi, "רמת חובב"],
+    [/\bBnei\s+Brak\b/gi, "בני ברק"],
+    [/\bBat\s+Yam\b/gi, "בת ים"],
+    [/\bOr\s+Yehuda\b/gi, "אור יהודה"],
+    [/\bGivat\s+Shmuel\b/gi, "גבעת שמואל"],
+    [/\bKfar\s+Saba\b/gi, "כפר סבא"],
+    [/\bKfar\s+Yona\b/gi, "כפר יונה"],
+    [/\bKiryat\s+Ono\b/gi, "קריית אונו"],
+    [/\bKiryat\s+Tivon\b/gi, "קריית טבעון"],
+    [/\bKiryat\s+Gat\b/gi, "קריית גת"],
+    [/\bKiryat\s+Ata\b/gi, "קריית אתא"],
+    [/\bKiryat\s+Bialik\b/gi, "קריית ביאליק"],
+    [/\bKiryat\s+Motzkin\b/gi, "קריית מוצקין"],
+    [/\bKiryat\s+Yam\b/gi, "קריית ים"],
+    [/\bKiryat\s+Shmona\b/gi, "קריית שמונה"],
+    [/\bTirat\s+Carmel\b/gi, "טירת כרמל"],
+    [/\bNess?\s+Ziona\b/gi, "נס ציונה"],
+    [/\bBe['’]?er\s+Sheva\b|\bBeersheba\b/gi, "באר שבע"],
+    [/\bBe['’]?er\s+Ya['’]?akov\b/gi, "באר יעקב"],
+    [/\bBeit\s+Shemesh\b/gi, "בית שמש"],
+    [/\bMevaseret\s+Zion\b/gi, "מבשרת ציון"],
+    [/\bNof\s+HaGalil\b/gi, "נוף הגליל"],
+    [/\bPardes\s+Hanna\b/gi, "פרדס חנה"],
+    [/\bZikhron\s+Ya['’]?akov\b/gi, "זכרון יעקב"],
+    [/\bEven\s+Yehuda\b/gi, "אבן יהודה"],
+    [/\bTel\s+Mond\b/gi, "תל מונד"],
+    [/\bHerzliya\s+Pituach\b/gi, "הרצליה פיתוח"],
+    [/\bHerzliya\b/gi, "הרצליה"],
+    [/\bRa['’]?anana\b/gi, "רעננה"],
+    [/\bHaifa\b/gi, "חיפה"],
+    [/\bHolon\b/gi, "חולון"],
+    [/\bJerusalem\b/gi, "ירושלים"],
+    [/\bModi['’]?in\b/gi, "מודיעין"],
+    [/\bRehovot\b/gi, "רחובות"],
+    [/\bNetanya\b/gi, "נתניה"],
+    [/\bAshdod\b/gi, "אשדוד"],
+    [/\bAshkelon\b/gi, "אשקלון"],
+    [/\bYokneam\b|\bYoqne['’]?am\b/gi, "יקנעם"],
+    [/\bKarmiel\b/gi, "כרמיאל"],
+    [/\bGivatayim\b/gi, "גבעתיים"],
+    [/\bLod\b/gi, "לוד"],
+    [/\bRamla\b/gi, "רמלה"],
+    [/\bYavne\b/gi, "יבנה"],
+    [/\bYehud\b/gi, "יהוד"],
+    [/\bShoham\b/gi, "שוהם"],
+    [/\bCaesarea\b/gi, "קיסריה"],
+    [/\bHadera\b/gi, "חדרה"],
+    [/\bNesher\b/gi, "נשר"],
+    [/\bNahariya\b/gi, "נהריה"],
+    [/\bAkko\b|\bAcre\b/gi, "עכו"],
+    [/\bAfula\b/gi, "עפולה"],
+    [/\bTiberias\b/gi, "טבריה"],
+    [/\bNazareth\b/gi, "נצרת"],
+    [/\bEilat\b/gi, "אילת"],
+    [/\bSderot\b/gi, "שדרות"],
+    [/\bOfakim\b/gi, "אופקים"],
+    [/\bNetivot\b/gi, "נתיבות"],
+    [/\bDimona\b/gi, "דימונה"],
+    [/\bArad\b/gi, "ערד"],
+    [/\bGedera\b/gi, "גדרה"],
+    [/\bYakum\b/gi, "יקום"],
+    [/\bAzor\b/gi, "אזור"],
+    [/\bOmer\b/gi, "עומר"],
+    [/\bMisgav\b/gi, "משגב"],
+    [/\bKrayot\b/gi, "קריות"],
+    [/\bGush\s+Dan\b/gi, "גוש דן"],
+    [/\bCenter\s+District\b|\bCentral\s+Israel\b|\bCenter\s*\(\s*Israel\s*\)/gi, "מרכז"],
+    [/\bNorthern\s+District\b|\bNorth\b/gi, "צפון"],
+    [/\bSouthern\s+District\b|\bSouth\b/gi, "דרום"],
+    [/\bSharon\b/gi, "שרון"],
+    [/\bShfela\b/gi, "שפלה"],
+    [/\bCenter\b/gi, "מרכז"],
+    [/\bRemote\b/gi, "מרחוק"],
+    [/\bIsrael\b/gi, "ישראל"]
+  ];
+
+  function localizeLocation(raw) {
+    const src = String(raw || "").trim();
+    if (!src) return isEn() ? "Israel" : "ישראל";
+    if (isEn()) return src;
+    let out = src;
+    // Strip redundant English-only parenthetical when Hebrew is already present (e.g. "תל אביב (Tel Aviv)")
+    if (/[\u0590-\u05ff]/.test(out)) {
+      out = out.replace(/\s*\([A-Za-z0-9\s/,'’.-]+\)/g, "").trim();
+    }
+    for (const [re, he] of HE_LOC_REPLACEMENTS) {
+      out = out.replace(re, he);
+    }
+    // Remove redundant ", ישראל" suffix when a specific Israeli city is already shown
+    out = out.replace(/,\s*ישראל\s*$/g, "").replace(/\s{2,}/g, " ").trim();
+    return out || "ישראל";
+  }
+
+  function localizeWorkMode(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return "";
+    if (isEn()) return s;
+    const low = s.toLowerCase();
+    if (/remote|מרחוק|מהבית/.test(low)) return "מרחוק";
+    if (/hybrid|היברידי/.test(low)) return "היברידי";
+    if (/on[\s-]?site|office|משרד/.test(low)) return "במשרד";
+    return s;
+  }
+
   function jobSummaryText(j) {
     if (isEn() && j?.summary_en && j.summary_en.trim().length >= 10) return j.summary_en.trim();
     return cleanHeText(j?.summary_he);
@@ -1788,15 +1911,14 @@
     const vis = getCategoryVisual(j.domain, j, cardStyle);
     const brand = resolveCompanyBrand(j);
     const bgLayerHtml = buildCardBackgroundLayerHtml(j, brand, vis, cardStyle, cfg);
-    const hasWatermarkBg = Boolean(bgLayerHtml);
-    const styleMiniBadgeHtml = ((BG_MODE === "company_mix" || BG_MODE === "mood_mix") || isSample)
-      ? `<span class="style-mini-badge ${cardStyle}">${cardStyle === "cartoon" ? (isEn() ? "🎨 Cartoon" : "🎨 קריקטורי") : (isEn() ? "🏢 Regular" : "🏢 רגיל")}</span>`
-      : "";
+    const hasTopBg = Boolean(bgLayerHtml);
     const overrideCvId = CARD_CV_OVERRIDE[j.id];
     const activeCand = !CV_DISABLED && ((overrideCvId && m.cvCandidates?.find((c) => c.cv.id === overrideCvId)) || m.cvCandidates?.[0] || null);
     const activeCv = activeCand ? activeCand.cv : (CV_DISABLED ? null : m.bestCv);
     const v97 = buildV97IntelBadges(j, activeCv);
     const dKm = computeDistanceKm(distOrigin || getUserCity(), j.location);
+    const locLabel = localizeLocation(j.location);
+    const wmLabel = localizeWorkMode(j.work_mode);
     const scoreCls = m.score >= 80 ? "hi" : (m.score >= 60 ? "mid" : "");
     const scoreBadgeHtml = cfg.showMatchScore
       ? (hideMatchScore
@@ -1822,7 +1944,7 @@
         </div>`
       : "";
 
-    // Compact Overlay Mode: company image sits BEHIND card text (never stacks tall banner above!)
+    // Split-Zone Card: Top technical zone has vivid translucent company image; bottom requirements zone stays 100% clean!
     const miniLogoSrc = (cardStyle === "cartoon" && brand.cartoonUrl) ? brand.cartoonUrl : brand.logo;
     const compactBrandRow = `<div class="tile-brand-row">
       <div class="tile-brand-left">
@@ -1835,21 +1957,26 @@
       </div>
     </div>`;
 
+    const metaParts = [
+      `<span><bdi dir="auto">${esc(locLabel)}</bdi></span>`,
+      dKm !== null ? `<span>📍 ~${dKm} ${isEn() ? "km" : 'ק"מ'}</span>` : "",
+      wmLabel ? `<span><bdi dir="auto">${esc(wmLabel)}</bdi></span>` : ""
+    ].filter(Boolean);
+
     const headerHtml = `
       <div class="simple-card-head">
         ${compactBrandRow}
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px">
           <h3 style="margin:0"><bdi dir="auto">${esc(j.title)}</bdi></h3>
         </div>
-        <div class="simple-card-comp">${esc(j.location || (isEn() ? "Israel" : "ישראל"))}${dKm !== null ? ` • 📍 ~${dKm} ${isEn() ? "km" : 'ק"מ'}` : ""}${j.work_mode ? ` • ${esc(j.work_mode)}` : ""}</div>
+        <div class="simple-card-comp">${metaParts.join(' <span class="meta-sep">•</span> ')}</div>
       </div>`;
 
     const addedLbl = formatShortDate(j.first_seen_at || j.published_date);
-    const taxonomyHtml = ((cfg.showTaxonomy !== false && tx) || (cfg.showAddedDate !== false && addedLbl) || styleMiniBadgeHtml)
+    const taxonomyHtml = ((cfg.showTaxonomy !== false && tx) || (cfg.showAddedDate !== false && addedLbl))
       ? `<div class="tax-breadcrumb-row">
           ${cfg.showTaxonomy !== false && tx ? `<span class="tax-breadcrumb-pill">${tx.parentEmoji} ${esc(isEn() ? tx.subLabelEn : tx.subLabelHe)}</span>` : ""}
           ${cfg.showAddedDate !== false && addedLbl ? `<span class="added-date-pill" title="תאריך הוספה ללוח">🆕 ${esc(addedLbl)}</span>` : ""}
-          ${styleMiniBadgeHtml}
         </div>`
       : "";
 
@@ -1886,22 +2013,32 @@
       actions: actionsHtml
     };
 
+    const TOP_KEYS = new Set(["header", "taxonomy", "meta"]);
     const order = Array.isArray(CARD_BLOCK_ORDER) ? CARD_BLOCK_ORDER : DEFAULT_BLOCK_ORDER;
     const bodyKeys = order.filter((k) => k !== "cover" && Object.prototype.hasOwnProperty.call(blocksMap, k));
     const visibleBodyKeys = bodyKeys.filter((k) => Boolean(blocksMap[k]));
 
-    const bodyInner = bodyKeys.map((k) => {
+    const topInner = bodyKeys.filter((k) => TOP_KEYS.has(k)).map((k) => {
+      const html = blocksMap[k];
+      if (!html) return "";
+      return isSample ? wrapSampleBlock(k, html, visibleBodyKeys) : html;
+    }).join("");
+
+    const bottomInner = bodyKeys.filter((k) => !TOP_KEYS.has(k)).map((k) => {
       const html = blocksMap[k];
       if (!html) return "";
       return isSample ? wrapSampleBlock(k, html, visibleBodyKeys) : html;
     }).join("");
 
     return `
-      <article class="job-card simple-card style-${cardStyle}${hasWatermarkBg ? " has-watermark-bg" : ""}${isCompactTile ? " compact-tile" : ""}${cfg.ultraMinimal ? " ultra-minimal" : ""} ${j.applied ? "applied" : ""}" data-job-idx="${idx}" data-job-id="${esc(j.id)}" ${isSample ? "" : `onclick="openApply('${esc(j.id)}')"`}>
-        ${bgLayerHtml}
-        <div class="simple-card-body">
-          ${bodyInner}
+      <article class="job-card simple-card style-${cardStyle}${hasTopBg ? " has-split-bg" : ""}${isCompactTile ? " compact-tile" : ""}${cfg.ultraMinimal ? " ultra-minimal" : ""} ${j.applied ? "applied" : ""}" data-job-idx="${idx}" data-job-id="${esc(j.id)}" ${isSample ? "" : `onclick="openApply('${esc(j.id)}')"`}>
+        <div class="card-top-hero${hasTopBg ? " has-top-art" : ""}">
+          ${bgLayerHtml}
+          <div class="card-top-hero-inner">
+            ${topInner}
+          </div>
         </div>
+        ${bottomInner ? `<div class="card-bottom-zone">${bottomInner}</div>` : ""}
       </article>`;
   }
 
@@ -2234,16 +2371,17 @@
     const hideMatchScore = CV_DISABLED || GUEST_MODE;
 
     document.getElementById("mTitle").textContent = j.title;
-    document.getElementById("mSub").textContent = `${j.company} • ${j.location || (isEn() ? "Israel" : "ישראל")}`;
+    document.getElementById("mSub").textContent = `${j.company} • ${localizeLocation(j.location)}`;
 
     const metaPillsEl = document.getElementById("mMetaPills");
     if (metaPillsEl) {
       const specsModal = extractCriticalSpecs(j);
+      const modalWm = localizeWorkMode(j.work_mode);
       metaPillsEl.innerHTML = [
         !hideMatchScore ? `<span class="tag ${m.score >= 80 ? "kw" : (m.score >= 60 ? "hot" : "")}">✨ <bdi dir="ltr">${m.score}%</bdi> ${esc(T("match_label"))}</span>` : "",
         ...specsModal.map((sp) => `<span class="tag ${sp.cls}"><bdi dir="auto">${esc(sp.txt)}</bdi></span>`),
         dKm !== null ? `<span class="tag dist-tag">📍 ~${dKm} ${isEn() ? "km" : 'ק"מ'}</span>` : "",
-        j.work_mode ? `<span class="tag cv">🏠 ${esc(j.work_mode)}</span>` : "",
+        modalWm ? `<span class="tag cv">🏠 ${esc(modalWm)}</span>` : "",
         j.domain ? `<span class="tag">${esc(D(j.domain))}</span>` : "",
       ].filter(Boolean).join("");
     }
@@ -2498,7 +2636,7 @@
         mSimList.innerHTML = sims.map((sj) => `
           <div class="m-sim-card" onclick="openApply('${esc(sj.id)}')">
             <div class="m-sim-title"><bdi dir="auto">${esc(sj.title)}</bdi></div>
-            <div class="m-sim-meta"><bdi dir="auto">${esc(sj.company)}</bdi> • ${esc(sj.location || "Israel")}</div>
+            <div class="m-sim-meta"><bdi dir="auto">${esc(sj.company)}</bdi> • <bdi dir="auto">${esc(localizeLocation(sj.location))}</bdi></div>
             <div class="m-sim-foot" onclick="event.stopPropagation()">
               <button type="button" class="btn sec sm" onclick="openApply('${esc(sj.id)}')">צפה</button>
               <div style="display:inline-flex;gap:4px">
@@ -2613,12 +2751,17 @@
     const shareUrl = getJobShareUrl(j.id);
     const copyBtn = document.getElementById("jdCopyLinkBtn");
     if (copyBtn) copyBtn.onclick = () => window.shareJob(j.id);
+    const jdLoc = localizeLocation(j.location);
+    const jdWm = localizeWorkMode(j.work_mode);
     const waBtn = document.getElementById("jdWhatsAppBtn");
-    if (waBtn) waBtn.href = `https://wa.me/?text=${encodeURIComponent(`🎯 ${j.title} בחברת ${j.company} (${j.location || "ישראל"})\n${shareUrl}`)}`;
+    if (waBtn) waBtn.href = `https://wa.me/?text=${encodeURIComponent(`🎯 ${j.title} בחברת ${j.company} (${jdLoc})\n${shareUrl}`)}`;
 
     const m = scoreJob(j, CV_DISABLED ? null : USER?.ai_profile, CV_DISABLED ? [] : CVS);
     const tx = window.classifyJobTaxonomy ? window.classifyJobTaxonomy(j) : null;
     const brand = resolveCompanyBrand(j);
+    const jdStyle = getCardVisualStyle(0);
+    const jdVis = getCategoryVisual(j.domain, j, jdStyle);
+    const jdBgLayer = buildCardBackgroundLayerHtml(j, brand, jdVis, jdStyle, { showImage: true });
     const dKm = computeDistanceKm(USER_COORDS || getUserCity(), j.location);
     const specs = extractCriticalSpecs(j);
     const ovBullets = splitBullets(jobOverviewText(j));
@@ -2633,21 +2776,24 @@
 
     if (mainCard) {
       mainCard.innerHTML = `
-        <div class="jd-hero-row">
-          <div class="jd-brand-wrap">
-            <img class="jd-logo" src="${esc(brand.logo)}" alt="${esc(j.company)}" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" />
-            <div>
-              <h2 class="jd-title"><bdi dir="auto">${esc(j.title)}</bdi></h2>
-              <div class="jd-company-line"><bdi dir="auto">${esc(j.company)}</bdi> • ${esc(j.location || "ישראל")}${dKm !== null ? ` • 📍 ~${dKm} ק"מ` : ""}${j.work_mode ? ` • 🏠 ${esc(j.work_mode)}` : ""}</div>
-              <div class="tags" style="margin-top:8px">
-                ${tx ? `<span class="tax-breadcrumb-pill">${tx.parentEmoji} ${esc(isEn() ? tx.parentLabelEn : tx.parentLabelHe)} › ${esc(isEn() ? tx.subLabelEn : tx.subLabelHe)}</span>` : ""}
-                ${addedLbl ? `<span class="added-date-pill">🆕 ${isEn() ? "Added" : "נוסף"} ${esc(addedLbl)}</span>` : ""}
-                ${j.original_date_source ? `<span class="tag">${esc(j.original_date_source)}</span>` : ""}
-                ${specs.map((sp) => `<span class="tag ${sp.cls}"><bdi dir="auto">${esc(sp.txt)}</bdi></span>`).join("")}
+        <div class="jd-hero-row card-top-hero${jdBgLayer ? " has-top-art" : ""}">
+          ${jdBgLayer}
+          <div class="card-top-hero-inner jd-hero-inner">
+            <div class="jd-brand-wrap">
+              <img class="jd-logo" src="${esc((jdStyle === "cartoon" && brand.cartoonUrl) ? brand.cartoonUrl : brand.logo)}" alt="${esc(j.company)}" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" />
+              <div>
+                <h2 class="jd-title"><bdi dir="auto">${esc(j.title)}</bdi></h2>
+                <div class="jd-company-line"><bdi dir="auto">${esc(j.company)}</bdi> • <bdi dir="auto">${esc(jdLoc)}</bdi>${dKm !== null ? ` • 📍 ~${dKm} ${isEn() ? "km" : 'ק"מ'}` : ""}${jdWm ? ` • 🏠 <bdi dir="auto">${esc(jdWm)}</bdi>` : ""}</div>
+                <div class="tags" style="margin-top:8px">
+                  ${tx ? `<span class="tax-breadcrumb-pill">${tx.parentEmoji} ${esc(isEn() ? tx.parentLabelEn : tx.parentLabelHe)} › ${esc(isEn() ? tx.subLabelEn : tx.subLabelHe)}</span>` : ""}
+                  ${addedLbl ? `<span class="added-date-pill">🆕 ${isEn() ? "Added" : "נוסף"} ${esc(addedLbl)}</span>` : ""}
+                  ${j.original_date_source ? `<span class="tag">${esc(j.original_date_source)}</span>` : ""}
+                  ${specs.map((sp) => `<span class="tag ${sp.cls}"><bdi dir="auto">${esc(sp.txt)}</bdi></span>`).join("")}
+                </div>
               </div>
             </div>
+            ${!(CV_DISABLED || GUEST_MODE) ? `<span class="simple-score-pill ${m.score >= 80 ? "hi" : "mid"}" style="font-size:14px;padding:6px 12px">✨ ${m.score}% התאמה</span>` : ""}
           </div>
-          ${!(CV_DISABLED || GUEST_MODE) ? `<span class="simple-score-pill ${m.score >= 80 ? "hi" : "mid"}" style="font-size:14px;padding:6px 12px">✨ ${m.score}% התאמה</span>` : ""}
         </div>
 
         ${buildModalSourcesHtml(j)}
