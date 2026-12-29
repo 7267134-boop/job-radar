@@ -13,6 +13,12 @@ import {
   normalizeVanishedIdentifiers,
   MAX_VANISHED_PER_CALL,
 } from '../worker_v16_d1_optimization_patch.mjs';
+import {
+  normalizePrimarySource,
+  parseDrushimHebrewJob,
+  isCompleteHebrewJob,
+  detectDisqualifyingSeniorityOrYoe,
+} from '../worker.js';
 
 function makeMockCache() {
   const store = new Map();
@@ -235,4 +241,55 @@ test('runScheduledD1Prune batches live-schema updates and purges cache', async (
 test('purgePublicJobsCache handles missing cache gracefully', async () => {
   assert.equal(await purgePublicJobsCache('https://radar.example.dev', null), false);
   assert.equal(MAX_VANISHED_PER_CALL, 500);
+});
+
+test('normalizePrimarySource canonicalizes fragmented source names', () => {
+  assert.equal(normalizePrimarySource('Drushim'), 'Drushim IL');
+  assert.equal(normalizePrimarySource('Drushim IL'), 'Drushim IL');
+  assert.equal(normalizePrimarySource('Comeet ATS (Direct)'), 'Comeet');
+  assert.equal(normalizePrimarySource('SolarEdge Careers (Comeet)'), 'Comeet');
+  assert.equal(normalizePrimarySource('SQLink Careers'), 'SQLink');
+  assert.equal(normalizePrimarySource('Ashby (Semperis)'), 'Ashby');
+  assert.equal(normalizePrimarySource('Ashby Direct (Candex)'), 'Ashby');
+  assert.equal(normalizePrimarySource('Canonical Careers (Greenhouse)'), 'Greenhouse');
+  assert.equal(normalizePrimarySource('Amazon Jobs (Direct)'), 'Amazon Jobs');
+  assert.equal(normalizePrimarySource('LinkedIn (Muse)'), 'LinkedIn');
+  assert.equal(normalizePrimarySource('Gmail Alert (LinkedIn)'), 'LinkedIn');
+  assert.equal(normalizePrimarySource('Apple Careers (Tel Aviv)'), 'Apple Careers');
+  assert.equal(normalizePrimarySource('Got Friends'), 'GotFriends');
+});
+
+test('parseDrushimHebrewJob satisfies isCompleteHebrewJob when requirements or description is empty', () => {
+  const noReq = parseDrushimHebrewJob({
+    title: 'תומך Help Desk',
+    companyName: 'חילן',
+    city: 'תל אביב',
+    experience: 'ללא ניסיון',
+    scope: 'משרה מלאה',
+    description: 'מתן תמיכה טכנית למשתמשי הארגון. נדרש ידע ב-Windows ו-Active Directory. נדרשת אנגלית טובה.',
+    requirements: '',
+  });
+  assert.equal(isCompleteHebrewJob(noReq), true, `Expected complete Hebrew job (noReq): ${JSON.stringify(noReq)}`);
+
+  const noDesc = parseDrushimHebrewJob({
+    title: 'אנליסט אבטחת מידע',
+    companyName: 'שלמה ביטוח',
+    city: 'פתח תקווה',
+    experience: 'עד שנה',
+    scope: 'משרה מלאה',
+    description: '',
+    requirements: 'תואר במדעי המחשב או קורס סייבר. היכרות עם SIEM ו-SOC. אנגלית ברמה טובה.',
+  });
+  assert.equal(isCompleteHebrewJob(noDesc), true, `Expected complete Hebrew job (noDesc): ${JSON.stringify(noDesc)}`);
+});
+
+test('detectDisqualifyingSeniorityOrYoe rejects mid-level II, procurement, and non-tech Hebrew roles', () => {
+  assert.ok(detectDisqualifyingSeniorityOrYoe({ title: 'Software Engineer II', company: 'Akamai' }));
+  assert.ok(detectDisqualifyingSeniorityOrYoe({ title: 'IT Procurement and Budget Coordinator', company: 'Mobileye' }));
+  assert.ok(detectDisqualifyingSeniorityOrYoe({ title: 'Supplier Quality Engineer', company: 'DRIVENETS' }));
+  assert.ok(detectDisqualifyingSeniorityOrYoe({ title: 'מהנדס מכונות', company: 'חברה' }));
+  assert.ok(detectDisqualifyingSeniorityOrYoe({ title: 'מהנדס.ת מערכות אלקטרומכניקה', company: 'אשטרום' }));
+  assert.equal(detectDisqualifyingSeniorityOrYoe({ title: 'Junior Software Engineer', company: 'Wiz' }), '');
+  assert.equal(detectDisqualifyingSeniorityOrYoe({ title: 'SOC Analyst Tier 1', company: 'Cato' }), '');
+  assert.equal(detectDisqualifyingSeniorityOrYoe({ title: 'Android Student Developer', company: 'Moon Active' }), '');
 });

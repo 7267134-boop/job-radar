@@ -91,7 +91,7 @@ function isOriginAllowed(request, env) {
   return true;
 }
 
-const WORKER_VERSION = "16.1.0-d1-edge-opt";
+const WORKER_VERSION = "16.2.0-sources-zero-neuron";
 const PUBLIC_JOBS_TTL_SECONDS = 300;
 const MAX_VANISHED_PER_CALL = 500;
 const DRIVE_SQUARE_LOGOS_FOLDER_ID = "122oNpbnhuDuhAOIQudUuHOJhQw_bx1Z7";
@@ -450,6 +450,22 @@ function hostMatches(host, list) {
   return list.some((d) => host === d || host.endsWith("." + d));
 }
 
+function normalizePrimarySource(rawSource, url = "") {
+  const s = String(rawSource || "").trim();
+  if (/^drushim(?:\s+il)?$/i.test(s)) return "Drushim IL";
+  if (/comeet/i.test(s)) return "Comeet";
+  if (/^sqlink(?:\s+careers)?$/i.test(s)) return "SQLink";
+  if (/^amazon\s+jobs\b/i.test(s)) return "Amazon Jobs";
+  if (/^ashby\b/i.test(s)) return "Ashby";
+  if (/greenhouse/i.test(s)) return "Greenhouse";
+  if (/^(?:linkedin\s*\(muse\)|gmail\s+alert\s*\(linkedin\))$/i.test(s)) return "LinkedIn";
+  if (/^apple\s+careers\b/i.test(s)) return "Apple Careers";
+  if (/^got\s*friends\b/i.test(s)) return "GotFriends";
+  if (/^telegram\s*\(/i.test(s)) return s.replace(/\s+/g, " ");
+  if (!s && url) return normalizePrimarySource(inferPublisherName(url, ""), "");
+  return s || "Direct";
+}
+
 function inferPublisherName(url, fallbackSource = "") {
   try {
     const host = new URL(String(url || "")).hostname.toLowerCase().replace(/^www\./, "");
@@ -703,7 +719,7 @@ function detectDisqualifyingSeniorityOrYoe(raw) {
     );
   }
 
-  const hardSeniorTitleRe = /\b(senior|sr\.?|staff|principal|lead|leader|team lead|team leader|pod leader|tech lead|director|vp|vice president|head of|chief|cto|ciso|manager|architect|partner|president|counsel|attorney|lawyer|accountant|payroll|recruiter|talent acquisition|hrbp|human resources|account executive|sales development|sdr|bdr|pre[- ]?sales|sales|customer success(?!\s+engineer)|marketing|brand\s*&\s*social|product designer|ux designer|ui\/ux designer|graphic designer|revops|fp&a|office manager|executive assistant|bookkeeper|controller|mid[- ]?level|mid[- ]?senior|experienced|expert|tier\s*3|tier\s*2\s*[-–]\s*3|l3|cnc|relocation|mechanical\s+engineer(?:ing)?)\b|(?:בכיר[הא]?|ראש\s*צוות|טק\s*ליד|סמנכ["']?ל|מנכ["']?ל|מנהל(?:\.?\/?ת)?\s+(?!רשת|רשתות|מערכות|סיסטם|it\b|תיק|אבטחת\s*מידע\s*ג'?וניור)|מוביל[.\-\/ת]?|ארכיטקט|רוא[הת]\s*חשבון|הנהלת\s*חשבון|חשב[ת]?\s*שכר|משאבי\s*אנוש|מגייס[ת]?|שיווק|מכירות|פרי\s*סייל|עורכ[ת]?\s*דין|מזכיר[הא]?|(?<![\u0590-\u05ff])פקיד[הת]?|מוקדנ|שליח|נהג|חשמלאי|מכונאי|גרפיקאי|מעצב[ת]?\s+(?:גרפי|מוצר|פנים|אופנה|ux|ui)|מהנדס(?:אי)?[\/.\-]?ת?\s*(?:מכונות|בניין|אזרחי|חשמל\s+בכיר)|עבודת\s+cnc|מפעיל\s+cnc|כיוון\s+cnc|רילוקיי?שן)/i;
+  const hardSeniorTitleRe = /\b(senior|sr\.?|staff|principal|lead|leader|team lead|team leader|pod leader|tech lead|director|vp|vice president|head of|chief|cto|ciso|manager|architect|partner|president|counsel|attorney|lawyer|accountant|payroll|recruiter|talent acquisition|hrbp|human resources|account executive|sales development|sdr|bdr|pre[- ]?sales|sales|customer success(?!\s+engineer)|marketing|brand\s*&\s*social|product designer|ux designer|ui\/ux designer|graphic designer|revops|fp&a|office manager|executive assistant|bookkeeper|controller|mid[- ]?level|mid[- ]?senior|experienced|expert|tier\s*3|tier\s*2\s*[-–]\s*3|l3|cnc|relocation|mechanical\s+engineer(?:ing)?|procurement|budget\s+coordinator|supplier\s+quality|(?:software|data|devops|cloud|security|qa|systems?|backend|frontend|full[- ]?stack|ml|ai|platform)\s+(?:engineer|developer|analyst)\s+ii)\b|(?:בכיר[הא]?|ראש\s*צוות|טק\s*ליד|סמנכ["']?ל|מנכ["']?ל|מנהל(?:\.?\/?ת)?\s+(?!רשת|רשתות|מערכות|סיסטם|it\b|תיק|אבטחת\s*מידע\s*ג'?וניור)|מוביל[.\-\/ת]?|ארכיטקט|רוא[הת]\s*חשבון|הנהלת\s*חשבון|חשב[ת]?\s*שכר|משאבי\s*אנוש|מגייס[ת]?|שיווק|מכירות|פרי\s*סייל|עורכ[ת]?\s*דין|מזכיר[הא]?|(?<![\u0590-\u05ff])פקיד[הת]?|מוקדנ|שליח|נהג|חשמלאי|מכונאי|גרפיקאי|מעצב[ת]?\s+(?:גרפי|מוצר|פנים|אופנה|ux|ui)|מהנדס(?:אי)?[\/.\-]?ת?\s*(?:מכונות|בניין|אזרחי|חשמל\s+בכיר)|עבודת\s+cnc|מפעיל\s+cnc|כיוון\s+cnc|רילוקיי?שן|אלקטרומכניקה|למפעל\s+פארמה|אינטגרציה\s+לייצור|תחזיות\s+חשמל|כלכלן(?:ית)?(?=$|[\s\-_/|)\],.:]))/i;
   if (hardSeniorTitleRe.test(titleCheck)) {
     if (!(isExplicitStudent && !/\b(senior|lead|leader|manager|director|mid[- ]?level|mid[- ]?senior)\b|בכיר|ראש\s*צוות|טק\s*ליד|מנהל/i.test(titleCheck))) {
       const m = titleCheck.match(hardSeniorTitleRe);
@@ -924,14 +940,33 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
 
     const cKey = await computeCanonicalKey({ ...raw, title, company });
     const cUrl = normalizeUrl(url);
-    const srcName = (raw.source || inferPublisherName(url, defaultSource)).trim();
-    const reqSkills = (raw.required_skills || "").trim();
-    const niceSkills = (raw.nice_to_have_skills || "").trim();
+    const srcName = normalizePrimarySource(raw.source || inferPublisherName(url, defaultSource), url);
+    let reqSkills = (raw.required_skills || "").trim();
+    let niceSkills = (raw.nice_to_have_skills || "").trim();
     const minYears = parseMinYears(raw.min_years_exp);
-    const summaryHe = cleanHebrewArtifact(raw.summary_he || "");
-    const roleOverview = cleanHebrewArtifact(raw.role_overview || "");
-    const reqMust = cleanHebrewArtifact(raw.requirements_must || "");
-    const reqNice = cleanHebrewArtifact(raw.requirements_nice || "");
+    let summaryHe = cleanHebrewArtifact(raw.summary_he || "");
+    let roleOverview = cleanHebrewArtifact(raw.role_overview || "");
+    let reqMust = cleanHebrewArtifact(raw.requirements_must || "");
+    let reqNice = cleanHebrewArtifact(raw.requirements_nice || "");
+    if (/drushim\.co\.il/i.test(url) && hasHebrew(raw.description || "") && !isCompleteHebrewJob({ summary_he: summaryHe, role_overview: roleOverview, requirements_must: reqMust })) {
+      const dp = parseDrushimHebrewJob({
+        title,
+        company,
+        city: raw.location || "",
+        description: raw.description || "",
+        requirements: raw.requirements || "",
+        experience: raw.experience || raw.experience_level_raw || "",
+        scope: raw.scope || "",
+      });
+      if (dp) {
+        if (!summaryHe && dp.summary_he) summaryHe = cleanHebrewArtifact(dp.summary_he);
+        if (dp.role_overview && dp.role_overview.length > roleOverview.length) roleOverview = cleanHebrewArtifact(dp.role_overview);
+        if (dp.requirements_must && dp.requirements_must.length > reqMust.length) reqMust = cleanHebrewArtifact(dp.requirements_must);
+        if (!reqNice && dp.requirements_nice) reqNice = cleanHebrewArtifact(dp.requirements_nice);
+        if (!reqSkills && dp.required_skills) reqSkills = dp.required_skills;
+        if (!niceSkills && dp.nice_to_have_skills) niceSkills = dp.nice_to_have_skills;
+      }
+    }
     const summaryEn = String(raw.summary_en || "").trim().slice(0, 320);
     const roleOverviewEn = String(raw.role_overview_en || "").trim().slice(0, 1200);
     const reqMustEn = String(raw.requirements_must_en || "").trim().slice(0, 1600);
@@ -1033,7 +1068,7 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
 
       const bestPub = pickBestPublisher(sourceUrls, company, summaryHe || existing.summary_he || "");
       const bestUrl = bestPub ? bestPub.url : existing.url;
-      const bestPrimarySource = bestPub ? bestPub.source : (existing.primary_source || srcName);
+      const bestPrimarySource = normalizePrimarySource(bestPub ? bestPub.source : (existing.primary_source || srcName), bestUrl);
       const bestTier = bestPub ? bestPub.tier : (existing.access_tier || incomingRank.tier);
       const bestDirect = (bestTier <= 2 || existing.is_direct_ats || directAts) ? 1 : 0;
       const bestAgency = (bestTier === 5 || agencyFlag) ? 1 : 0;
@@ -1214,58 +1249,29 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
 // DIRECT ATS & PUBLIC RSS HARVESTER (v9.10 — 0 AI Quota, Zero-Login Direct Links)
 // ============================================================================
 const DIRECT_HARVEST_BATCHES = [
-  // Batch 0: Greenhouse Cyber & Cloud Infra (10 verified live IL boards)
+  // Batch 0: High-Velocity IL Cyber / Mobile / Cloud (10 verified live boards)
   [
-    { type: "greenhouse", slug: "catonetworks", name: "Cato Networks" },
+    { type: "ashby", slug: "semperis", name: "Semperis" },
+    { type: "ashby", slug: "moonactive", name: "Moon Active" },
+    { type: "ashby", slug: "candex", name: "Candex" },
+    { type: "greenhouse", slug: "cymulate", name: "Cymulate" },
+    { type: "greenhouse", slug: "honeycombinsurance", name: "Honeycomb Insurance" },
+    { type: "greenhouse", slug: "doitintl", name: "DoiT" },
     { type: "greenhouse", slug: "wizinc", name: "Wiz" },
-    { type: "greenhouse", slug: "axonius", name: "Axonius" },
-    { type: "greenhouse", slug: "transmitsecurity", name: "Transmit Security" },
-    { type: "greenhouse", slug: "apiiro", name: "Apiiro" },
-    { type: "greenhouse", slug: "torq", name: "Torq" },
-    { type: "greenhouse", slug: "saltsecurity", name: "Salt Security" },
-    { type: "greenhouse", slug: "bigid", name: "BigID" },
-    { type: "greenhouse", slug: "sweetsecurity", name: "Sweet Security" },
+    { type: "greenhouse", slug: "catonetworks", name: "Cato Networks" },
     { type: "greenhouse", slug: "orcasecurity", name: "Orca Security" },
+    { type: "greenhouse", slug: "torq", name: "Torq" },
   ],
-  // Batch 1: Greenhouse SaaS, FinTech & Growth (10 verified live IL boards)
-  [
-    { type: "greenhouse", slug: "payoneer", name: "Payoneer" },
-    { type: "greenhouse", slug: "via", name: "Via" },
-    { type: "greenhouse", slug: "riskified", name: "Riskified" },
-    { type: "greenhouse", slug: "jfrog", name: "JFrog" },
-    { type: "greenhouse", slug: "appsflyer", name: "AppsFlyer" },
-    { type: "greenhouse", slug: "similarweb", name: "Similarweb" },
-    { type: "greenhouse", slug: "wolt", name: "Wolt" },
-    { type: "greenhouse", slug: "gongio", name: "Gong" },
-    { type: "greenhouse", slug: "fireblocks", name: "Fireblocks" },
-    { type: "greenhouse", slug: "taboola", name: "Taboola" },
-  ],
-  // Batch 2: Greenhouse + Ashby (14 verified live IL boards)
-  [
-    { type: "greenhouse", slug: "forter", name: "Forter" },
-    { type: "greenhouse", slug: "yotpo", name: "Yotpo" },
-    { type: "greenhouse", slug: "elastic", name: "Elastic" },
-    { type: "greenhouse", slug: "datadog", name: "Datadog" },
-    { type: "greenhouse", slug: "legitsecurity", name: "Legit Security" },
-    { type: "greenhouse", slug: "optimove", name: "Optimove" },
-    { type: "greenhouse", slug: "island", name: "Island" },
-    { type: "greenhouse", slug: "lightrun", name: "Lightrun" },
-    { type: "ashby", slug: "lemonade", name: "Lemonade" },
-    { type: "ashby", slug: "honeybook", name: "HoneyBook" },
-    { type: "ashby", slug: "glow", name: "Glow" },
-    { type: "ashby", slug: "finout", name: "Finout" },
-    { type: "ashby", slug: "unit", name: "Unit" },
-    { type: "ashby", slug: "redis", name: "Redis" },
-  ],
-  // Batch 3: Lever + SmartRecruiters + Official Open RSS/JSON Feeds (5 verified live sources)
+  // Batch 1: Open RSS / Remote / Amazon / Lever / SmartRecruiters (6 verified live sources)
   [
     { type: "lever", slug: "walkme", name: "WalkMe" },
     { type: "lever", slug: "cloudinary", name: "Cloudinary" },
     { type: "smartrecruiters", slug: "Wix2", name: "Wix" },
     { type: "rss_secrettelaviv", url: "https://jobs.secrettelaviv.com/wpjobboard/xml/rss/?filter=active&hide_filled%5B0%5D=1", name: "Secret Tel Aviv" },
     { type: "remotive", url: "https://remotive.com/api/remote-jobs?limit=60", name: "Remotive" },
+    { type: "amazon_il", name: "Amazon Israel" },
   ],
-  // Batch 4: Drushim IL Hi-Tech Junior/Student Categories (8 polite sequential SSR requests)
+  // Batch 2: Drushim IL Hi-Tech Junior/Student Categories (accurate labels + cat28)
   [
     {
       type: "drushim_il",
@@ -1273,16 +1279,17 @@ const DIRECT_HARVEST_BATCHES = [
       queries: [
         { cat: 6, exp: 1, label: "software_0_1" },
         { cat: 6, exp: 2, label: "software_1_2" },
-        { cat: 30, exp: 1, label: "qa_0_1" },
-        { cat: 30, exp: 2, label: "qa_1_2" },
-        { cat: 24, exp: 1, label: "it_support_0_1" },
-        { cat: 24, exp: 2, label: "it_support_1_2" },
-        { cat: 5, exp: 1, label: "students_0_1" },
-        { cat: 4, exp: 1, label: "hitech_general_0_1" },
+        { cat: 30, exp: 1, label: "cyber_0_1" },
+        { cat: 30, exp: 2, label: "cyber_1_2" },
+        { cat: 24, exp: 1, label: "qa_0_1" },
+        { cat: 24, exp: 2, label: "qa_1_2" },
+        { cat: 5, exp: 1, label: "hitech_general_0_1" },
+        { cat: 4, exp: 1, label: "hardware_0_1" },
+        { cat: 28, exp: 1, label: "internet_digital_0_1" },
       ],
     },
   ],
-  // Batch 5: 12 Verified Israeli Comeet Boards + Amazon IL + Active Telegram Channel (14 sources exact)
+  // Batch 3: 14 Verified Israeli Comeet Boards + Junior-Gated Telegram Channel (15 sources)
   [
     { type: "comeet_page", company: "upwind", uid: "49.004", name: "Upwind Security" },
     { type: "comeet_page", company: "abra_rnd", uid: "15.007", name: "abra R&D" },
@@ -1296,7 +1303,8 @@ const DIRECT_HARVEST_BATCHES = [
     { type: "comeet_page", company: "final", uid: "C0.009", name: "Final" },
     { type: "comeet_page", company: "risecodes", uid: "A9.000", name: "Rise Codes" },
     { type: "comeet_page", company: "vastdata", uid: "43.001", name: "VAST Data" },
-    { type: "amazon_il", name: "Amazon Israel" },
+    { type: "comeet_page", company: "infinidat", uid: "D6.003", name: "INFINIDAT" },
+    { type: "comeet_page", company: "k2view", uid: "D5.000", name: "K2view" },
     { type: "telegram_public", handle: "hitech_jobs_in_israel", name: "Telegram @HiTech_Jobs_In_Israel" },
   ],
 ];
@@ -1899,7 +1907,7 @@ async function harvestTelegramChannel(handle) {
     if (/interested in advertising|reach \+?\d+ job seekers|share your support|buy me a coffee|boost\/|t\.me\/boost|subscribe to our channel|donation|פרסום בערוץ|תרומ/i.test(rawHtml)) continue;
     const urls = [...rawHtml.matchAll(/href="(https?:\/\/[^"]+)"/gi)]
       .map((m) => cleanExternalUrl(m[1]))
-      .filter((u) => !/t\.me\/|telegram\.org|buymeacoffee|paypal|ko-fi/i.test(u));
+      .filter((u) => !/t\.me\/|telegram\.org|buymeacoffee|paypal|ko-fi|misrotech\.com|alljobs\.co\.il|goozali\.com|indeed\.com|glassdoor\.com/i.test(u));
     const bestExt = urls.find((u) => /greenhouse|comeet|ashby|lever|smartrecruiters|workable|workday|drushim|amazon\.jobs|linkedin\.com\/jobs/i.test(u)) || urls[0] || "";
     if (!bestExt) continue; // Only ingest posts with a real direct job link (skip referral-DM-only posts)
 
@@ -1919,6 +1927,13 @@ async function harvestTelegramChannel(handle) {
         title = plain.split(/[.!?\n|]+/)[0].trim().slice(0, 110);
         company = inferPublisherName(bestExt, `Telegram @${clean}`);
       }
+    }
+    // Gate short Telegram posts (<220 chars, no JD body) to explicit junior/student/entry roles so Workers AI isn't burned on mid-level spam
+    if (
+      plain.length < 220 &&
+      !/\b(student|intern|internship|junior|jr\.?|entry[- ]?level|graduate|new\s+grad|early[- ]?career|associate|tier\s*1|l1|help\s*desk|it\s+support|noc|soc\s+analyst)\b|סטודנט|ג['׳]?וניור|ללא\s*ני?סיון|בוגר|מתמחה|התחלתי|תמיכה\s+טכנית|הלפ\s*דסק/i.test(title)
+    ) {
+      continue;
     }
     const locMatch = plain.match(/Location:\s*([^\n|•]{2,60})/i);
     if (locMatch) location = locMatch[1].replace(/Press\s+here.*$/i, "").trim();
@@ -1968,18 +1983,50 @@ function parseDrushimHebrewJob(jobObj) {
   }
 
   const expStr = String(jobObj.experience || "").trim();
+  const scopeStr = String(jobObj.scope || "").trim();
+  const titleStr = String(jobObj.title || "").trim();
+  const companyStr = String(jobObj.companyName || jobObj.company || "").trim();
+  const cityStr = String(jobObj.city || (Array.isArray(jobObj.cities) ? jobObj.cities.filter(Boolean).join(", ") : "") || "").trim();
+
   const hasExpInMust = must.some((m) => /ניסיון|שנות|שנה|סטודנט|ללא/.test(m));
   if (expStr && !hasExpInMust) {
     must.unshift(`ניסיון: ${expStr}`);
   }
-  const scopeStr = String(jobObj.scope || "").trim();
   if (scopeStr && /חלקית|סטודנט|משמרות/.test(scopeStr) && !must.some((m) => /היקף|משמרות|חלקית/.test(m)) && must.length < 6) {
     must.push(`היקף: ${scopeStr}`);
   }
 
+  // Fallback for 0-neuron completeness when Drushim leaves requirements or description empty
+  if (must.join(" | ").length < 30) {
+    const reqHintRe = /ניסיון|תואר|שליטה|ידע|אנגלית|בוגר|סטודנט|דרישות|יכולת|היכרות|השכלה|תעודה|הנדסאי|רישיון|משרה|ימים/;
+    for (const l of descLines) {
+      if (must.length >= 6) break;
+      if (!reqHintRe.test(l)) continue;
+      const t = l.length > 180 ? l.slice(0, 177).trim() + "…" : l;
+      if (!must.some((x) => x.slice(0, 32) === t.slice(0, 32))) must.push(t);
+    }
+    if (must.join(" | ").length < 30) {
+      if (expStr && !must.some((m) => m.includes(expStr))) must.push(`ניסיון: ${expStr}`);
+      if (scopeStr && !must.some((m) => m.includes(scopeStr))) must.push(`היקף משרה: ${scopeStr}`);
+      if (cityStr && !must.some((m) => m.includes(cityStr))) must.push(`מיקום: ${cityStr}`);
+    }
+  }
+
+  if (overview.join(" | ").length < 18 && (reqLines.length > 0 || titleStr)) {
+    const baseOv = titleStr
+      ? `תפקיד ${titleStr}${companyStr ? ` בחברת ${companyStr}` : ""}${cityStr ? ` (${cityStr})` : ""}`
+      : "";
+    if (baseOv) overview.unshift(baseOv);
+    if (overview.join(" | ").length < 18 && reqLines[0]) {
+      const r0 = reqLines[0].length > 180 ? reqLines[0].slice(0, 177).trim() + "…" : reqLines[0];
+      overview.push(r0);
+    }
+  }
+
+  const fallbackSum = titleStr ? `${titleStr}${companyStr ? ` — ${companyStr}` : ""}` : "";
   const shortSum = overview[0]
     ? (overview[0].length > 130 ? overview[0].slice(0, 127).trim() + "…" : overview[0])
-    : "";
+    : (fallbackSum.length > 130 ? fallbackSum.slice(0, 127).trim() + "…" : fallbackSum);
   const fullText = `${jobObj.description || ""}\n${jobObj.requirements || ""}\n${expStr}`;
   const reqSkills = extractTechSkills(reqLines.filter((l) => !/יתרון/.test(l)).join(" ") || jobObj.description || "");
   const niceSkills = extractTechSkills(reqLines.filter((l) => /יתרון/.test(l)).join(" ")).filter((sk) => !reqSkills.includes(sk));
@@ -2441,7 +2488,7 @@ async function harvestDirectSources(env, batchIdx = 0) {
   try {
     const tasks = sources.map((s) => harvestSingleSource(s).catch(() => []));
     // Optional public Telegram channels (configured via env.TELEGRAM_CHANNELS, comma-separated handles)
-    if (idx === 3 && env.TELEGRAM_CHANNELS) {
+    if (idx === 1 && env.TELEGRAM_CHANNELS) {
       const handles = String(env.TELEGRAM_CHANNELS).split(",").map((s) => s.trim()).filter(Boolean).slice(0, 6);
       for (const h of handles) tasks.push(harvestTelegramChannel(h).catch(() => []));
     }
@@ -4151,6 +4198,78 @@ export default {
         return json(res, res.ok ? 200 : 500, request, env);
       }
 
+      // STRICT ADMIN-ONLY Pending-Enrich Queue Export (for Scheduled Gemini Tasks at $0)
+      if (path === "/api/admin/pending-enrich" && request.method === "GET") {
+        if (!(await isValidIngestAuth(request, env))) {
+          return json({ error: "Forbidden: valid X-Ingest-Key or Bearer token required" }, 403, request, env);
+        }
+        const limit = Math.max(1, Math.min(50, parseInt(url.searchParams.get("limit") || "25", 10) || 25));
+        const todayUtc = new Date().toISOString().slice(0, 10);
+        let aiQuotaPausedToday = false;
+        try {
+          const qRow = await env.DB.prepare("SELECT v FROM kv_meta WHERE k = ?").bind("ai_quota_exhausted_utc_day").first();
+          if (qRow?.v === todayUtc) aiQuotaPausedToday = true;
+        } catch {}
+        const rows = await env.DB.prepare(
+          `SELECT id, title, company, url, location, domain, level, scope, primary_source, summary_he, role_overview, requirements_must, updated_at
+           FROM jobs WHERE publish_status = 'pending_enrich' ORDER BY updated_at DESC LIMIT ?`
+        ).bind(limit).all();
+        const jobs = rows.results || [];
+        return json({ ok: true, count: jobs.length, ai_quota_paused_today: aiQuotaPausedToday, jobs }, 200, request, env);
+      }
+
+      // STRICT ADMIN-ONLY Apply Hebrew Enrichment Batch (from Scheduled Gemini Tasks at $0)
+      if (path === "/api/admin/enrich-apply" && request.method === "POST") {
+        if (!(await isValidIngestAuth(request, env))) {
+          return json({ error: "Forbidden: valid X-Ingest-Key or Bearer token required" }, 403, request, env);
+        }
+        const body = await readBoundedJson(request, 262144);
+        const items = Array.isArray(body?.items) ? body.items.slice(0, 30) : [];
+        if (!items.length) return json({ ok: true, applied: 0, published: 0, rejected: 0 }, 200, request, env);
+        const now = new Date().toISOString();
+        const stmts = [];
+        let published = 0;
+        let rejected = 0;
+        for (const item of items) {
+          const jid = String(item?.id || "").trim();
+          if (!jid) continue;
+          if (String(item?.verdict || "").toLowerCase().trim() === "reject") {
+            stmts.push(
+              env.DB.prepare("UPDATE jobs SET publish_status = 'rejected', updated_at = ? WHERE id = ?").bind(now, jid)
+            );
+            rejected++;
+            continue;
+          }
+          const cleanField = (val, maxLen) => (Array.isArray(val) ? val.join(" | ") : String(val || "")).replace(/\s+/g, " ").trim().slice(0, maxLen);
+          const sumHe = cleanField(item.summary_he, 220);
+          const ov = cleanField(item.role_overview, 900);
+          const must = cleanField(item.requirements_must, 1200);
+          const nice = cleanField(item.requirements_nice, 700);
+          const reqSk = (Array.isArray(item.required_skills) ? item.required_skills.join(", ") : String(item.required_skills || "")).trim().slice(0, 300);
+          const niceSk = (Array.isArray(item.nice_to_have_skills) ? item.nice_to_have_skills.join(", ") : String(item.nice_to_have_skills || "")).trim().slice(0, 250);
+          const minYrs = Math.max(0, Math.min(2, parseInt(item.min_years_exp ?? 0, 10) || 0));
+          const nextPub = isCompleteHebrewJob({ summary_he: sumHe, role_overview: ov, requirements_must: must })
+            ? "published"
+            : "pending_enrich";
+          if (nextPub === "published") published++;
+          stmts.push(
+            env.DB.prepare(
+              `UPDATE jobs
+               SET summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?,
+                   required_skills = COALESCE(NULLIF(?, ''), required_skills),
+                   nice_to_have_skills = COALESCE(NULLIF(?, ''), nice_to_have_skills),
+                   min_years_exp = ?, publish_status = ?, updated_at = ?
+               WHERE id = ?`
+            ).bind(sumHe, ov, must, nice, reqSk, niceSk, minYrs, nextPub, now, jid)
+          );
+        }
+        if (stmts.length) {
+          await env.DB.batch(stmts);
+          await purgePublicEdgeCaches(ctx);
+        }
+        return json({ ok: true, applied: stmts.length, published, rejected }, 200, request, env);
+      }
+
       // Direct ATS & Public RSS On-Demand Harvest (?batch=0|1|2|3|4|5)
       if (path === "/api/sync/direct" && request.method === "POST") {
         const isAdmin = await isValidIngestAuth(request, env);
@@ -4199,4 +4318,11 @@ export default {
       return json({ error: String(err.message || err) }, 500, request, env);
     }
   },
+};
+
+export {
+  normalizePrimarySource,
+  parseDrushimHebrewJob,
+  isCompleteHebrewJob,
+  detectDisqualifyingSeniorityOrYoe,
 };
