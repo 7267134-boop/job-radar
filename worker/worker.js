@@ -91,7 +91,9 @@ function isOriginAllowed(request, env) {
   return true;
 }
 
-const WORKER_VERSION = "14.3.0-muse-shareable";
+const WORKER_VERSION = "15.0.0-d1-pruning";
+const DRIVE_SQUARE_LOGOS_FOLDER_ID = "122oNpbnhuDuhAOIQudUuHOJhQw_bx1Z7";
+const DRIVE_CARTOON_LOGOS_FOLDER_ID = "1sSanZzkgeu2FmBrGGfRsCpwdqRcq50hQ";
 const EDGE_CACHE_KEY_PUBLIC_JOBS = "https://cache.job-radar.internal/v1/jobs/public";
 const EDGE_CACHE_KEY_PUBLIC_JOBS_FAST = "https://cache.job-radar.internal/v1/jobs/public?limit=30";
 const EDGE_CACHE_KEY_PUBLIC_JOB_PREFIX = "https://cache.job-radar.internal/v1/jobs/item/";
@@ -653,10 +655,10 @@ function detectDisqualifyingSeniorityOrYoe(raw) {
   return "";
 }
 
-async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") {
+async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", activeCanonicalKeysOut = null) {
   let inserted = 0, merged = 0, rejected = 0, unchanged = 0;
   const now = new Date().toISOString();
-  const EXISTING_COLS = "id, title, company, url, location, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, simhash, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, publish_status, updated_at";
+  const EXISTING_COLS = "id, canonical_key, title, company, url, location, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, simhash, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, publish_status, updated_at";
 
   for (const raw of jobsList) {
     const title = stripHtmlBasic(raw.title || "").trim();
@@ -735,6 +737,15 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
       if (existing.publish_status === "rejected") {
         rejected++;
         continue;
+      }
+      // Do not allow Direct ATS Harvester to resurrect jobs archived by Sheet Pruning
+      if (existing.publish_status === "archived" && defaultSource === "Direct ATS Harvester") {
+        unchanged++;
+        continue;
+      }
+      if (activeCanonicalKeysOut instanceof Set) {
+        if (existing.canonical_key) activeCanonicalKeysOut.add(String(existing.canonical_key).trim().toLowerCase());
+        activeCanonicalKeysOut.add(cKey);
       }
 
       let sources = safeJsonParse(existing.sources_json, []);
@@ -855,6 +866,7 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
         raw.priority || "בינונית", initStatus, now, now
       ).run();
       inserted++;
+      if (activeCanonicalKeysOut instanceof Set) activeCanonicalKeysOut.add(cKey);
     }
   }
   return { fetched: jobsList.length, inserted, merged, rejected, unchanged };
@@ -2068,6 +2080,115 @@ async function harvestDirectSources(env, batchIdx = 0) {
   }
 }
 
+export async function pruneStaleSheetJobs(
+  env,
+  activeSheetKeys,
+  activeSheetUrls = new Set()
+) {
+  // Safety circuit-breaker: refuse to prune if Sheet CSV looks abnormally small
+  if (!activeSheetKeys || activeSheetKeys.size < 100) {
+    console.warn(
+      `[D1-Prune] Skipped pruning: activeSheetKeys.size=${activeSheetKeys?.size ?? 0} (< 100 safety threshold)`
+    );
+    return { pruned: 0, closedMarked: 0, removedFromSheet: 0, skipped: true };
+  }
+
+  const safeUrls = activeSheetUrls instanceof Set ? activeSheetUrls : new Set();
+  const normActiveKeys = new Set();
+  for (const k of activeSheetKeys) {
+    const nk = String(k || "").trim().toLowerCase();
+    if (nk) {
+      normActiveKeys.add(nk);
+      if (nk.length > 64) normActiveKeys.add(nk.slice(0, 64));
+    }
+  }
+  const normActiveUrls = new Set();
+  for (const u of safeUrls) {
+    const rawU = String(u || "").trim();
+    if (rawU) {
+      normActiveUrls.add(rawU);
+      normActiveUrls.add(normalizeUrl(rawU));
+    }
+  }
+
+  // 1. Immediately unpublish any row explicitly marked closed in D1
+  const closedRes = await env.DB.prepare(
+    `UPDATE jobs
+     SET publish_status = 'archived',
+         updated_at = CURRENT_TIMESTAMP
+     WHERE publish_status = 'published'
+       AND (freshness LIKE '%נסגרה%' OR freshness LIKE '%הוסרה%' OR freshness LIKE '%Closed%')`
+  ).run();
+
+  // 2. Fetch currently published rows in D1
+  const { results: d1Rows } = await env.DB.prepare(
+    `SELECT id, canonical_key, canonical_url, url, source_urls_json
+     FROM jobs
+     WHERE publish_status = 'published'`
+  ).all();
+
+  const toArchiveIds = [];
+  for (const row of d1Rows || []) {
+    const key = String(row.canonical_key || "").trim().toLowerCase();
+    const rawUrl = String(row.url || row.apply_url || "").trim();
+    const canonUrl = String(row.canonical_url || "").trim().toLowerCase();
+    const isSheetManaged =
+      !row.source_type ||
+      row.source_type === "gemini_sheet" ||
+      row.source_type === "sheet";
+
+    if (isSheetManaged) {
+      let stillInSheet =
+        (key && normActiveKeys.has(key)) ||
+        (rawUrl && (normActiveUrls.has(rawUrl) || normActiveUrls.has(normalizeUrl(rawUrl)))) ||
+        (canonUrl && normActiveUrls.has(canonUrl));
+
+      if (!stillInSheet && row.source_urls_json) {
+        const surls = safeJsonParse(row.source_urls_json, {});
+        for (const u of Object.values(surls || {})) {
+          const su = String(u || "").trim();
+          if (su && (normActiveUrls.has(su) || normActiveUrls.has(normalizeUrl(su)))) {
+            stillInSheet = true;
+            break;
+          }
+        }
+      }
+
+      if (!stillInSheet) {
+        toArchiveIds.push(row.id);
+      }
+    }
+  }
+
+  // 3. Batch-archive missing rows in chunks of 50 (safe for D1 parameter limits)
+  let archivedCount = 0;
+  for (let i = 0; i < toArchiveIds.length; i += 50) {
+    const chunk = toArchiveIds.slice(i, i + 50);
+    const placeholders = chunk.map(() => "?").join(",");
+    const res = await env.DB.prepare(
+      `UPDATE jobs
+       SET publish_status = 'archived',
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id IN (${placeholders})`
+    )
+      .bind(...chunk)
+      .run();
+    archivedCount += res.meta?.changes || 0;
+  }
+
+  const closedMarked = closedRes.meta?.changes || 0;
+  const result = {
+    pruned: closedMarked + archivedCount,
+    closedMarked,
+    removedFromSheet: archivedCount,
+    skipped: false,
+  };
+  console.log(
+    `[D1-Prune] Completed: closedMarked=${closedMarked}, removedFromSheet=${archivedCount}, pruned=${result.pruned}`
+  );
+  return result;
+}
+
 async function syncFromGeminiSheet(env, opts = {}) {
   const csvUrl = env.GEMINI_SHEET_CSV_URL;
   const now = new Date().toISOString();
@@ -2075,7 +2196,7 @@ async function syncFromGeminiSheet(env, opts = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 12000);
   try {
-    const resp = await fetch(csvUrl, { headers: { "User-Agent": "JobRadar-CloudflareWorker/9.0" }, redirect: "follow", signal: ctrl.signal });
+    const resp = await fetch(csvUrl, { headers: { "User-Agent": "JobRadar-CloudflareWorker/15.0" }, redirect: "follow", signal: ctrl.signal });
     if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching Gemini Sheet CSV`);
     const text = await resp.text();
     if (new TextEncoder().encode(text).byteLength > MAX_CSV_BYTES) throw new Error("Sheet CSV exceeded 5 MB limit");
@@ -2088,25 +2209,45 @@ async function syncFromGeminiSheet(env, opts = {}) {
     if (opts?.force !== true) {
       let prevSha = "";
       try {
-        const metaRow = await env.DB.prepare("SELECT v FROM kv_meta WHERE k = ?").bind("gemini_sheet_csv_sha256").first();
+        const metaRow = await env.DB.prepare("SELECT v FROM kv_meta WHERE k = ?").bind("gemini_sheet_csv_sha256_v15").first();
         prevSha = metaRow?.v || "";
       } catch {}
       if (prevSha && prevSha === csvSha256) {
-        return { ok: true, skipped: true, reason: "sheet_unchanged", sha256: csvSha256, fetched: 0, inserted: 0, merged: 0, rejected: 0, unchanged: 0, ran_at: now };
+        return { ok: true, skipped: true, reason: "sheet_unchanged", sha256: csvSha256, fetched: 0, inserted: 0, merged: 0, rejected: 0, unchanged: 0, prune: { pruned: 0, closedMarked: 0, removedFromSheet: 0, skipped: true }, ran_at: now };
       }
     }
 
     const rows = parseCsvRfc4180(text);
-    const stats = await upsertJobsBatch(env, rows, "Gemini AI Scan");
+    const activeSheetKeys = new Set();
+    const activeSheetUrls = new Set();
+    for (const raw of rows) {
+      const title = stripHtmlBasic(raw.title || "").trim();
+      const company = stripHtmlBasic(raw.company || "").trim();
+      const url = (raw.url || raw.job_url || "").trim();
+      const isClosedRow = /נסגרה|הוסרה|\bclosed\b|\bexpired\b/i.test(String(raw.freshness || ""));
+      if (!title || !company || !url || !/^https?:\/\//i.test(url) || isClosedRow) continue;
+      const cKey = await computeCanonicalKey({ ...raw, title, company });
+      activeSheetKeys.add(cKey);
+      if (raw.canonical_key && raw.canonical_key.trim()) {
+        activeSheetKeys.add(raw.canonical_key.trim().toLowerCase());
+      }
+      activeSheetUrls.add(url);
+      activeSheetUrls.add(normalizeUrl(url));
+    }
+
+    const stats = await upsertJobsBatch(env, rows, "Gemini AI Scan", activeSheetKeys);
+    const prune = await pruneStaleSheetJobs(env, activeSheetKeys, activeSheetUrls);
+    console.log("[Sync] Gemini Live Sheet prune result:", JSON.stringify(prune));
+
     try {
       await env.DB.prepare(
         "INSERT INTO kv_meta (k, v, updated_at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at"
-      ).bind("gemini_sheet_csv_sha256", csvSha256, now).run();
+      ).bind("gemini_sheet_csv_sha256_v15", csvSha256, now).run();
     } catch {}
     await env.DB.prepare(
       "INSERT INTO sync_runs (source, fetched, inserted, merged, status, error, ran_at) VALUES (?, ?, ?, ?, 'ok', '', ?)"
     ).bind("Gemini Live Sheet", stats.fetched, stats.inserted, stats.merged, now).run();
-    return { ok: true, skipped: false, sha256: csvSha256, ...stats, ran_at: now };
+    return { ok: true, skipped: false, sha256: csvSha256, ...stats, prune, ran_at: now };
   } catch (err) {
     const msg = String(err.message || err);
     await env.DB.prepare(
@@ -2220,16 +2361,255 @@ async function syncCompletedProfilesFromBridge(env) {
   }
 }
 
+function getIsraelClockParts(date = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Jerusalem",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(date);
+    const get = (t) => parts.find((p) => p.type === t)?.value || "00";
+    return {
+      dayKey: `${get("year")}-${get("month")}-${get("day")}`,
+      hour: parseInt(get("hour"), 10) || 0,
+      minute: parseInt(get("minute"), 10) || 0,
+    };
+  } catch {
+    return {
+      dayKey: date.toISOString().slice(0, 10),
+      hour: (date.getUTCHours() + 2) % 24,
+      minute: date.getUTCMinutes(),
+    };
+  }
+}
+
+function normCompanyKeyForAudit(str) {
+  return String(str || "")
+    .replace(/\s*\(placement agency\)/i, "")
+    .replace(/\s*\([^)]*\)/g, "")
+    .replace(/בע["״]מ|ltd\.?|inc\.?|israel|ישראל/gi, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0590-\u05ff]+/g, "");
+}
+
+async function fetchMergedCompanyLogosCatalog(env) {
+  const logos = {};
+  const baseCsv = String(env.GEMINI_SHEET_CSV_URL || "");
+  const idMatch = baseCsv.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+  if (idMatch) {
+    try {
+      const tabUrl = `https://docs.google.com/spreadsheets/d/${idMatch[1]}/gviz/tq?tqx=out:csv&sheet=company_logos`;
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 7000);
+      const resp = await fetch(tabUrl, { signal: ctrl.signal });
+      clearTimeout(t);
+      if (resp.ok) {
+        const csvTxt = await resp.text();
+        const rows = parseCsvRfc4180(csvTxt);
+        for (const row of rows) {
+          const slug = String(row.company_slug || "").trim().toLowerCase();
+          if (!slug) continue;
+          const lUrl = String(row.logo_url || row.square_logo_url || "").trim();
+          const cUrl = String(row.cartoon_logo_url || "").trim();
+          const bUrl = String(row.banner_url || "").trim();
+          const clr = String(row.brand_color || "").trim();
+          const st = String(row.asset_status || row.logo_status || "").trim().toUpperCase();
+          const isAgency = st === "MASCOT" || lUrl === "mascot" || String(row.is_agency || "").toUpperCase() === "TRUE";
+          const safeSq = (lUrl === "mascot" || /^https:\/\//i.test(lUrl)) ? lUrl : "";
+          const safeCa = /^https:\/\//i.test(cUrl) ? cUrl : "";
+          logos[slug] = {
+            name: String(row.company_name || "").trim(),
+            domain: String(row.official_domain || row.website_domain || "").trim(),
+            logo_url: safeSq,
+            square_url: safeSq !== "mascot" ? safeSq : "",
+            cartoon_logo_url: safeCa,
+            banner_url: /^https:\/\//i.test(bUrl) ? bUrl : "",
+            brand_color: /^#[0-9a-f]{3,8}$/i.test(clr) ? clr : "",
+            category: String(row.category || row.industry || "").trim(),
+            asset_status: st || (safeSq && safeCa ? "READY_BOTH" : (isAgency ? "MASCOT" : "")),
+            is_agency: isAgency,
+          };
+        }
+      }
+    } catch {}
+  }
+
+  // Optional direct Drive v14.2 folder sync via Drive Bridge (picks up brand-new 05:00 AM images even before Sheet update!)
+  let bridgeUsed = false;
+  if (env.DRIVE_BRIDGE_URL && env.BRIDGE_SECRET) {
+    try {
+      const br = await callDriveBridgeGet(env, {
+        action: "list_company_logo_folders",
+        square_folder_id: env.DRIVE_SQUARE_LOGOS_FOLDER_ID || DRIVE_SQUARE_LOGOS_FOLDER_ID,
+        cartoon_folder_id: env.DRIVE_CARTOON_LOGOS_FOLDER_ID || DRIVE_CARTOON_LOGOS_FOLDER_ID,
+      });
+      if (br && br.ok) {
+        bridgeUsed = true;
+        const sqMap = br.square || {};
+        const caMap = br.cartoon || {};
+        for (const [rawSlug, fid] of Object.entries(sqMap)) {
+          const slug = String(rawSlug || "").trim().toLowerCase();
+          if (!slug || !fid) continue;
+          const u = `https://drive.google.com/thumbnail?id=${encodeURIComponent(String(fid))}&sz=w640`;
+          logos[slug] = {
+            ...(logos[slug] || { name: slug, domain: "", banner_url: "", brand_color: "", category: "", is_agency: false }),
+            logo_url: u,
+            square_url: u,
+          };
+        }
+        for (const [rawSlug, fid] of Object.entries(caMap)) {
+          const slug = String(rawSlug || "").trim().toLowerCase();
+          if (!slug || !fid) continue;
+          const u = `https://drive.google.com/thumbnail?id=${encodeURIComponent(String(fid))}&sz=w640`;
+          logos[slug] = {
+            ...(logos[slug] || { name: slug, domain: "", logo_url: "", square_url: "", banner_url: "", brand_color: "", category: "", is_agency: false }),
+            cartoon_logo_url: u,
+          };
+        }
+        for (const [slug, rec] of Object.entries(logos)) {
+          if (rec.square_url && rec.cartoon_logo_url && !rec.is_agency) rec.asset_status = "READY_BOTH";
+        }
+      }
+    } catch {}
+  }
+
+  return { logos, bridgeUsed };
+}
+
+async function syncCompanyLogosCatalog(env, ctx, opts = {}) {
+  const now = new Date().toISOString();
+  const il = getIsraelClockParts();
+  try {
+    const { logos, bridgeUsed } = await fetchMergedCompanyLogosCatalog(env);
+    const totalCatalog = Object.keys(logos).length;
+    if (totalCatalog === 0 && !opts.allowEmpty) {
+      return { ok: false, error: "Empty catalog fetched — keeping previous cache" };
+    }
+
+    // Build normalized lookup + audit against live published companies (~250 rows, 1x/day!)
+    const normSet = new Set();
+    let readyBoth = 0, mascotCount = 0;
+    for (const [slug, rec] of Object.entries(logos)) {
+      if (rec.is_agency || rec.asset_status === "MASCOT") mascotCount++;
+      else if (rec.square_url && rec.cartoon_logo_url) readyBoth++;
+      if (rec.square_url || rec.cartoon_logo_url || rec.is_agency) {
+        normSet.add(normCompanyKeyForAudit(slug));
+        if (rec.name) normSet.add(normCompanyKeyForAudit(rec.name));
+      }
+    }
+    const extraAliasPairs = [
+      ["mertensmalamteam", "malamteam"],
+      ["abrard", "abra"],
+      ["צפוןmatrix", "matrix"],
+      ["eladsystems", "eladsoftware"],
+    ];
+    for (const [al, tgt] of extraAliasPairs) {
+      if (normSet.has(tgt)) normSet.add(al);
+    }
+
+    const compRows = (await env.DB.prepare(
+      "SELECT company, COUNT(*) as cnt FROM jobs WHERE publish_status = 'published' GROUP BY company ORDER BY cnt DESC"
+    ).all()).results || [];
+
+    const missingCompanies = [];
+    let coveredCompanies = 0, coveredJobs = 0, totalJobs = 0;
+    for (const r of compRows) {
+      const comp = String(r.company || "").trim();
+      const cnt = Number(r.cnt || 0);
+      totalJobs += cnt;
+      const k = normCompanyKeyForAudit(comp);
+      const isAg = /placement agency|השמה|חברה חסויה|confidential|gotfriends|sqlink|ethosia|nisha|dialog|seev|tcmcareer|manpower|experis|cps/i.test(comp);
+      if (normSet.has(k) || isAg) {
+        coveredCompanies++;
+        coveredJobs += cnt;
+      } else {
+        missingCompanies.push({ company: comp, jobs: cnt });
+      }
+    }
+
+    const audit = {
+      synced_at: now,
+      israel_day: il.dayKey,
+      schedule_israel: "05:45",
+      bridge_folder_scan: bridgeUsed,
+      total_catalog: totalCatalog,
+      ready_both: readyBoth,
+      mascot: mascotCount,
+      live_companies: compRows.length,
+      covered_companies: coveredCompanies,
+      missing_count: missingCompanies.length,
+      coverage_pct_jobs: totalJobs > 0 ? Math.round((coveredJobs / totalJobs) * 100) : 100,
+      missing_companies: missingCompanies.slice(0, 60),
+    };
+
+    const payload = { ok: true, count: totalCatalog, synced_at: now, logos, audit_summary: {
+      synced_at: now,
+      ready_both: readyBoth,
+      mascot: mascotCount,
+      coverage_pct_jobs: audit.coverage_pct_jobs,
+      missing_count: audit.missing_count,
+    } };
+
+    await Promise.all([
+      env.DB.prepare("INSERT OR REPLACE INTO kv_meta (k, v, updated_at) VALUES (?, ?, ?)").bind("company_logos_catalog_json", JSON.stringify(payload), now).run(),
+      env.DB.prepare("INSERT OR REPLACE INTO kv_meta (k, v, updated_at) VALUES (?, ?, ?)").bind("company_logos_audit_json", JSON.stringify(audit), now).run(),
+      env.DB.prepare("INSERT OR REPLACE INTO kv_meta (k, v, updated_at) VALUES (?, ?, ?)").bind("company_logos_last_sync_day", il.dayKey, now).run(),
+    ]).catch(() => {});
+
+    // Purge cached /api/company-logos so browsers immediately get the fresh 05:45 AM catalog
+    const cache = getEdgeCache();
+    if (cache) {
+      const p = cache.delete(new Request(EDGE_CACHE_KEY_COMPANY_LOGOS, { method: "GET" })).catch(() => {});
+      if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p); else await p;
+    }
+
+    await env.DB.prepare(
+      "INSERT INTO sync_runs (source, fetched, inserted, merged, status, error, ran_at) VALUES (?, ?, ?, ?, 'ok', '', ?)"
+    ).bind("Company Logos 05:45 Sync", totalCatalog, readyBoth, missingCompanies.length, now).run().catch(() => {});
+
+    return { ok: true, audit };
+  } catch (err) {
+    const msg = String(err.message || err);
+    await env.DB.prepare(
+      "INSERT INTO sync_runs (source, fetched, inserted, merged, status, error, ran_at) VALUES (?, 0, 0, 0, 'error', ?, ?)"
+    ).bind("Company Logos 05:45 Sync", msg.slice(0, 300), now).run().catch(() => {});
+    return { ok: false, error: msg };
+  }
+}
+
 export default {
   async scheduled(event, env, ctx) {
     const autoBatch = Math.floor(Date.now() / (15 * 60 * 1000)) % DIRECT_HARVEST_BATCHES.length;
     const tasks = [
-      syncFromGeminiSheet(env),
+      syncFromGeminiSheet(env).then((r) => {
+        if (r && ((r.inserted || 0) + (r.merged || 0) + (r.prune?.pruned || 0) > 0)) {
+          purgePublicEdgeCaches(ctx);
+        }
+        return r;
+      }),
       syncCompletedProfilesFromBridge(env),
       harvestDirectSources(env, autoBatch),
       enrichJobsToPlainHebrewWithWorkersAI(env, 10).catch(() => {}),
       env.DB.prepare("DELETE FROM rate_limits WHERE reset_at < ?").bind(Date.now()).run().catch(() => {}),
     ];
+    // Daily 05:45 AM Israel Time Company Logos Sync & Missing-Image Audit (45 min after 05:00 AM image generation!)
+    const il = getIsraelClockParts();
+    if (il.hour > 5 || (il.hour === 5 && il.minute >= 45)) {
+      tasks.push(
+        (async () => {
+          try {
+            const row = await env.DB.prepare("SELECT v FROM kv_meta WHERE k = 'company_logos_last_sync_day' LIMIT 1").first();
+            if (row?.v !== il.dayKey) {
+              await syncCompanyLogosCatalog(env, ctx);
+            }
+          } catch {}
+        })()
+      );
+    }
     // Keep sync_runs compact (~300 latest rows) once per hour
     if (new Date().getUTCMinutes() < 15) {
       tasks.push(
@@ -2255,7 +2635,7 @@ export default {
         const isAdmin = Boolean(env.INGEST_KEY && timingSafeEqualStr(ingestKey, env.INGEST_KEY));
         if (!isAdmin) {
           return withCorsSafeEdgeCache(request, env, ctx, EDGE_CACHE_KEY_PUBLIC_HEALTH, 120, async () => {
-            const cnt = await env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first();
+            const cnt = await env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND (freshness IS NULL OR (freshness NOT LIKE '%נסגרה%' AND freshness NOT LIKE '%הוסרה%' AND freshness NOT LIKE '%Closed%')) AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first();
             return { ok: true, version: WORKER_VERSION, total_jobs: cnt?.total || 0 };
           });
         }
@@ -2264,7 +2644,7 @@ export default {
         const tD1 = Date.now();
         const [lastSync, cnt, statusRows, srcRows] = await Promise.all([
           env.DB.prepare("SELECT * FROM sync_runs ORDER BY id DESC LIMIT 10").all(),
-          env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first(),
+          env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND (freshness IS NULL OR (freshness NOT LIKE '%נסגרה%' AND freshness NOT LIKE '%הוסרה%' AND freshness NOT LIKE '%Closed%')) AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first(),
           env.DB.prepare("SELECT publish_status, COUNT(*) as cnt FROM jobs GROUP BY publish_status").all(),
           env.DB.prepare("SELECT sources_json, COUNT(*) as cnt FROM jobs WHERE publish_status = 'published' GROUP BY sources_json ORDER BY cnt DESC").all(),
         ]);
@@ -2389,6 +2769,9 @@ export default {
           }
         }
 
+        const logoAuditRow = await env.DB.prepare("SELECT v FROM kv_meta WHERE k = 'company_logos_audit_json' LIMIT 1").first().catch(() => null);
+        const companyLogosAudit = logoAuditRow?.v ? safeJsonParse(logoAuditRow.v, null) : null;
+
         return json({
           ok: true,
           version: WORKER_VERSION,
@@ -2397,6 +2780,8 @@ export default {
           pending_enrich_jobs: pendingEnrichJobs,
           rejected_tombstones: rejectedTombstones,
           cron_schedule: "*/15 * * * *",
+          company_logos_daily_sync_israel: "05:45",
+          company_logos_audit: companyLogosAudit,
           direct_harvester_batches: DIRECT_HARVEST_BATCHES.length,
           direct_sources_count: DIRECT_HARVEST_BATCHES.reduce((a, b) => a + b.length, 0),
           d1_latency_ms: d1LatencyMs,
@@ -2835,42 +3220,29 @@ export default {
         return json({ ok: true }, 200, request, env);
       }
 
-      // Public Cached Company Logos & Brand Directory (CORS-Safe Edge Cache 3600s -> ~15ms!)
-      if (path === "/api/company-logos" && request.method === "GET") {
+      // Public Cached Company Logos & Cartoon Directory (CORS-Safe Edge Cache 3600s -> ~15ms, synced daily at 05:45 Israel time!)
+      if ((path === "/api/company-logos" || path === "/api/logos/public") && request.method === "GET") {
         return withCorsSafeEdgeCache(request, env, ctx, EDGE_CACHE_KEY_COMPANY_LOGOS, 3600, async () => {
-          const logos = {};
           try {
-            const baseCsv = String(env.GEMINI_SHEET_CSV_URL || "");
-            const idMatch = baseCsv.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
-            if (idMatch) {
-              const tabUrl = `https://docs.google.com/spreadsheets/d/${idMatch[1]}/gviz/tq?tqx=out:csv&sheet=company_logos`;
-              const ctrl = new AbortController();
-              const t = setTimeout(() => ctrl.abort(), 5000);
-              const resp = await fetch(tabUrl, { signal: ctrl.signal });
-              clearTimeout(t);
-              if (resp.ok) {
-                const csvTxt = await resp.text();
-                const rows = parseCsvRfc4180(csvTxt);
-                for (const row of rows) {
-                  const slug = String(row.company_slug || "").trim().toLowerCase();
-                  if (!slug) continue;
-                  const lUrl = String(row.logo_url || "").trim();
-                  const bUrl = String(row.banner_url || "").trim();
-                  const clr = String(row.brand_color || "").trim();
-                  logos[slug] = {
-                    name: String(row.company_name || "").trim(),
-                    domain: String(row.official_domain || "").trim(),
-                    logo_url: (lUrl === "mascot" || /^https:\/\//i.test(lUrl)) ? lUrl : "",
-                    banner_url: /^https:\/\//i.test(bUrl) ? bUrl : "",
-                    brand_color: /^#[0-9a-f]{3,8}$/i.test(clr) ? clr : "",
-                    category: String(row.category || "").trim(),
-                  };
-                }
-              }
+            const cachedRow = await env.DB.prepare("SELECT v FROM kv_meta WHERE k = 'company_logos_catalog_json' LIMIT 1").first();
+            if (cachedRow?.v) {
+              const parsed = safeJsonParse(cachedRow.v, null);
+              if (parsed && parsed.logos && Object.keys(parsed.logos).length > 0) return parsed;
             }
           } catch {}
-          return { ok: true, count: Object.keys(logos).length, logos };
+          const { logos } = await fetchMergedCompanyLogosCatalog(env);
+          return { ok: true, count: Object.keys(logos).length, synced_at: new Date().toISOString(), logos };
         });
+      }
+
+      // Admin On-Demand Trigger for the 05:45 Company Logos Sync & Missing-Images Audit
+      if (path === "/api/sync/company-logos" && request.method === "POST") {
+        const ingestKey = request.headers.get("X-Ingest-Key") || "";
+        if (!env.INGEST_KEY || !timingSafeEqualStr(ingestKey, env.INGEST_KEY)) {
+          return json({ error: "Forbidden: valid X-Ingest-Key required" }, 403, request, env);
+        }
+        const res = await syncCompanyLogosCatalog(env, ctx);
+        return json(res, res.ok ? 200 : 500, request, env);
       }
 
       // Single Shareable Job Endpoint (O(1) PK/UNIQUE lookup, 1 rows_read, Edge-cached 180s!)
@@ -2880,9 +3252,9 @@ export default {
         const itemCacheKey = EDGE_CACHE_KEY_PUBLIC_JOB_PREFIX + encodeURIComponent(rawKey);
         return withCorsSafeEdgeCache(request, env, ctx, itemCacheKey, 180, async () => {
           const PUB_COLS = "id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at";
-          let j = await env.DB.prepare(`SELECT ${PUB_COLS} FROM jobs WHERE id = ? AND publish_status = 'published' LIMIT 1`).bind(rawKey).first();
+          let j = await env.DB.prepare(`SELECT ${PUB_COLS} FROM jobs WHERE id = ? AND publish_status = 'published' AND (freshness IS NULL OR (freshness NOT LIKE '%נסגרה%' AND freshness NOT LIKE '%הוסרה%' AND freshness NOT LIKE '%Closed%')) LIMIT 1`).bind(rawKey).first();
           if (!j) {
-            j = await env.DB.prepare(`SELECT ${PUB_COLS} FROM jobs WHERE canonical_key = ? AND publish_status = 'published' LIMIT 1`).bind(rawKey.toLowerCase()).first();
+            j = await env.DB.prepare(`SELECT ${PUB_COLS} FROM jobs WHERE canonical_key = ? AND publish_status = 'published' AND (freshness IS NULL OR (freshness NOT LIKE '%נסגרה%' AND freshness NOT LIKE '%הוסרה%' AND freshness NOT LIKE '%Closed%')) LIMIT 1`).bind(rawKey.toLowerCase()).first();
           }
           if (!j) return { __rawResponse: json({ error: "Job not found" }, 404, request, env) };
           const sources = safeJsonParse(j.sources_json, []);
@@ -2952,10 +3324,10 @@ export default {
           const dbLimit = isFastFirstPage ? 50 : Math.min(500, limitVal + offsetVal + 30);
           const [jobsRes, cntRow] = await Promise.all([
             env.DB.prepare(
-              "SELECT id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15 ORDER BY updated_at DESC LIMIT ?"
+              "SELECT id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs WHERE publish_status = 'published' AND (freshness IS NULL OR (freshness NOT LIKE '%נסגרה%' AND freshness NOT LIKE '%הוסרה%' AND freshness NOT LIKE '%Closed%')) AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15 ORDER BY updated_at DESC LIMIT ?"
             ).bind(dbLimit).all(),
             isFastFirstPage
-              ? env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first()
+              ? env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND (freshness IS NULL OR (freshness NOT LIKE '%נסגרה%' AND freshness NOT LIKE '%הוסרה%' AND freshness NOT LIKE '%Closed%')) AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first()
               : Promise.resolve(null),
           ]);
           const allEnriched = (jobsRes.results || [])
@@ -3030,7 +3402,7 @@ export default {
         if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
         const [jobsRes, stRes, rulesRes] = await Promise.all([
           env.DB.prepare(
-            "SELECT id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15 ORDER BY updated_at DESC LIMIT 1500"
+            "SELECT id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs WHERE publish_status = 'published' AND (freshness IS NULL OR (freshness NOT LIKE '%נסגרה%' AND freshness NOT LIKE '%הוסרה%' AND freshness NOT LIKE '%Closed%')) AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15 ORDER BY updated_at DESC LIMIT 1500"
           ).all(),
           env.DB.prepare("SELECT * FROM user_job_state WHERE user_id = ?").bind(auth.uid).all(),
           env.DB.prepare("SELECT * FROM user_hide_rules WHERE user_id = ? ORDER BY created_at DESC").bind(auth.uid).all(),
@@ -3307,7 +3679,7 @@ export default {
           syncCompletedProfilesFromBridge(env),
           harvestDirectSources(env, autoBatch),
         ]);
-        if ((jobsRes.inserted || 0) + (jobsRes.merged || 0) + (directRes.inserted || 0) + (directRes.merged || 0) > 0) {
+        if ((jobsRes.inserted || 0) + (jobsRes.merged || 0) + (jobsRes.prune?.pruned || 0) + (directRes.inserted || 0) + (directRes.merged || 0) > 0) {
           purgePublicEdgeCaches(ctx);
         }
         const res = {
