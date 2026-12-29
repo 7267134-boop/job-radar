@@ -58,8 +58,9 @@
     };
   }
 
-  // ===== Job Radar v14.1 State (2-Level Taxonomy, First-Added Date Filter, Interactive Reorderable Card Studio, Logos) =====
+  // ===== Job Radar v14.3 State (Standard 7-Cat Taxonomy, Multi-Company Picker, Compact Tiles, Shareable ?job=<id> Pages) =====
   let COMPANY_LOGOS = {};
+  let SELECTED_COMPANIES = new Set();
   let SELECTED_SUBCATS = new Set();
   let SELECTED_LEVELS = new Set();
   let SELECTED_WORK_MODES = new Set();
@@ -71,6 +72,9 @@
   let USER_COORDS = null;
   try { USER_COORDS = JSON.parse(localStorage.getItem("jr_user_coords") || "null"); } catch {}
   let CRM_VIEW_MODE = localStorage.getItem("jr_crm_view") || "graphic";
+  let GRID_DENSITY = localStorage.getItem("jr_grid_density_v143") || "compact";
+  let ACTIVE_DETAIL_JOB_ID = "";
+  let ORIGIN_DETAIL_JOB_ID = "";
 
   const DEFAULT_BLOCK_ORDER = ["cover", "header", "taxonomy", "meta", "overview", "reqs", "fit", "cv", "source", "actions"];
   let CARD_BLOCK_ORDER = [...DEFAULT_BLOCK_ORDER];
@@ -84,15 +88,16 @@
   } catch {}
 
   const CARD_PRESETS = {
-    ultra: { showImage: false, showMatchScore: false, showTaxonomy: true, showAddedDate: true, showMetaPills: false, showOverview: false, showMustReqs: true, maxMustReqs: 3, showTechTags: false, showProfileFit: false, showCvBadge: false, showSourceBar: false, showBtnApply: true, showBtnSave: true, showBtnDismiss: true, showBtnDirect: false, ultraMinimal: true },
-    minimal: { showImage: true, showMatchScore: true, showTaxonomy: true, showAddedDate: true, showMetaPills: true, showOverview: false, showMustReqs: true, maxMustReqs: 3, showTechTags: false, showProfileFit: false, showCvBadge: false, showSourceBar: false, showBtnApply: true, showBtnSave: true, showBtnDismiss: true, showBtnDirect: true, ultraMinimal: false },
-    balanced: { showImage: true, showMatchScore: true, showTaxonomy: true, showAddedDate: true, showMetaPills: true, showOverview: true, showMustReqs: true, maxMustReqs: 4, showTechTags: true, showProfileFit: false, showCvBadge: false, showSourceBar: true, showBtnApply: true, showBtnSave: true, showBtnDismiss: true, showBtnDirect: true, ultraMinimal: false },
-    full: { showImage: true, showMatchScore: true, showTaxonomy: true, showAddedDate: true, showMetaPills: true, showOverview: true, showMustReqs: true, maxMustReqs: 6, showTechTags: true, showProfileFit: true, showCvBadge: true, showSourceBar: true, showBtnApply: true, showBtnSave: true, showBtnDismiss: true, showBtnDirect: true, ultraMinimal: false }
+    compact: { showImage: false, showMatchScore: true, showTaxonomy: true, showAddedDate: true, showMetaPills: true, showOverview: false, showMustReqs: true, maxMustReqs: 3, showTechTags: true, showProfileFit: false, showCvBadge: false, showSourceBar: false, showBtnApply: true, showBtnSave: true, showBtnDismiss: true, showBtnDirect: true, ultraMinimal: false, compactTile: true },
+    ultra: { showImage: false, showMatchScore: false, showTaxonomy: true, showAddedDate: true, showMetaPills: false, showOverview: false, showMustReqs: true, maxMustReqs: 2, showTechTags: false, showProfileFit: false, showCvBadge: false, showSourceBar: false, showBtnApply: true, showBtnSave: true, showBtnDismiss: true, showBtnDirect: false, ultraMinimal: true, compactTile: true },
+    minimal: { showImage: true, showMatchScore: true, showTaxonomy: true, showAddedDate: true, showMetaPills: true, showOverview: false, showMustReqs: true, maxMustReqs: 3, showTechTags: false, showProfileFit: false, showCvBadge: false, showSourceBar: false, showBtnApply: true, showBtnSave: true, showBtnDismiss: true, showBtnDirect: true, ultraMinimal: false, compactTile: false },
+    balanced: { showImage: true, showMatchScore: true, showTaxonomy: true, showAddedDate: true, showMetaPills: true, showOverview: true, showMustReqs: true, maxMustReqs: 4, showTechTags: true, showProfileFit: false, showCvBadge: false, showSourceBar: true, showBtnApply: true, showBtnSave: true, showBtnDismiss: true, showBtnDirect: true, ultraMinimal: false, compactTile: false },
+    full: { showImage: true, showMatchScore: true, showTaxonomy: true, showAddedDate: true, showMetaPills: true, showOverview: true, showMustReqs: true, maxMustReqs: 6, showTechTags: true, showProfileFit: true, showCvBadge: true, showSourceBar: true, showBtnApply: true, showBtnSave: true, showBtnDismiss: true, showBtnDirect: true, ultraMinimal: false, compactTile: false }
   };
-  let CARD_CONFIG = { ...CARD_PRESETS.balanced };
+  let CARD_CONFIG = { ...CARD_PRESETS.compact };
   try {
-    const savedCfg = JSON.parse(localStorage.getItem("jr_card_config_v14") || "null");
-    if (savedCfg && typeof savedCfg === "object") CARD_CONFIG = { ...CARD_PRESETS.balanced, ...savedCfg };
+    const savedCfg = JSON.parse(localStorage.getItem("jr_card_config_v143") || "null");
+    if (savedCfg && typeof savedCfg === "object") CARD_CONFIG = { ...CARD_PRESETS.compact, ...savedCfg };
   } catch {}
   let PINNED_FILTERS = ["tracks", "levels", "work_mode", "first_seen"];
   try {
@@ -103,6 +108,68 @@
   try { SEARCH_PRESETS = JSON.parse(localStorage.getItem("jr_search_presets_v14") || "[]") || []; } catch {}
   let DEFAULT_PRESET_ID = localStorage.getItem("jr_default_preset_v14") || "";
   let ACTIVE_PRESET_ID = "";
+
+  function applyGridDensity(density) {
+    const val = ["compact", "balanced", "spacious"].includes(density) ? density : "compact";
+    GRID_DENSITY = val;
+    try { localStorage.setItem("jr_grid_density_v143", val); } catch {}
+    for (const gid of ["jobsGrid", "jdSimilarGrid"]) {
+      const g = document.getElementById(gid);
+      if (!g) continue;
+      g.classList.remove("density-compact", "density-balanced", "density-spacious");
+      g.classList.add("density-" + val);
+    }
+    const sel = document.getElementById("gridDensitySelect");
+    if (sel) sel.value = val;
+  }
+
+  function jobSummaryText(j) {
+    if (isEn() && j?.summary_en && j.summary_en.trim().length >= 10) return j.summary_en.trim();
+    return cleanHeText(j?.summary_he);
+  }
+  function jobOverviewText(j) {
+    if (isEn() && j?.role_overview_en && j.role_overview_en.trim().length >= 12) return j.role_overview_en.trim();
+    return cleanHeText(j?.role_overview);
+  }
+  function jobMustText(j) {
+    if (isEn() && j?.requirements_must_en && j.requirements_must_en.trim().length >= 12) return j.requirements_must_en.trim();
+    return cleanHeText(j?.requirements_must);
+  }
+  function jobNiceText(j) {
+    if (isEn() && j?.requirements_nice_en && j.requirements_nice_en.trim().length >= 6) return j.requirements_nice_en.trim();
+    return cleanHeText(j?.requirements_nice);
+  }
+
+  function getJobShareUrl(jobOrId) {
+    const jid = typeof jobOrId === "string" ? jobOrId : (jobOrId?.id || jobOrId?.canonical_key || "");
+    const base = `${window.location.origin}${window.location.pathname}`;
+    return jid ? `${base}?job=${encodeURIComponent(jid)}` : base;
+  }
+
+  window.shareJob = async (jobId) => {
+    const j = JOBS.find((x) => x.id === jobId) || { id: jobId, title: "", company: "" };
+    const shareUrl = getJobShareUrl(j.id);
+    const shareTitle = j.title ? `${j.title} — ${j.company || "Job Radar"}` : "Job Radar";
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        toast(isEn() ? "🔗 Share link copied!" : `🔗 קישור למשרה הועתק לשיתוף!`);
+        return;
+      }
+    } catch {}
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = shareUrl;
+      ta.style.cssText = "position:fixed;opacity:0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+      toast(isEn() ? "🔗 Share link copied!" : "🔗 קישור למשרה הועתק לשיתוף!");
+    } catch {
+      window.prompt(shareTitle, shareUrl);
+    }
+  };
 
   function cleanHeText(s) {
     return String(s || "").replace(/^\s*(?:hebrew|עברית)\s*:\s*/i, "").replace(/\|\s*(?:hebrew|עברית)\s*:\s*/gi, "| ").trim();
@@ -267,16 +334,22 @@
     if (typeof updateControlCenterKpis === "function") updateControlCenterKpis();
   }
 
-  window.openJobsView = () => {
+  window.openJobsView = (clearUrl = true) => {
     document.getElementById("view-jobs")?.classList.add("active");
     document.getElementById("view-profile")?.classList.remove("active");
+    document.getElementById("view-job-detail")?.classList.remove("active");
     document.getElementById("profileBtn")?.classList.remove("active");
+    ACTIVE_DETAIL_JOB_ID = "";
+    if (clearUrl && window.location.search.includes("job=")) {
+      try { window.history.pushState({}, "", window.location.pathname); } catch {}
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   window.openProfileView = (subtab = "crm") => {
-    const targetTab = (GUEST_MODE && !["mood", "hidden", "customize", "profile"].includes(subtab)) ? "mood" : subtab;
+    const targetTab = (GUEST_MODE && !["mood", "hidden", "customize", "profile"].includes(subtab)) ? "customize" : subtab;
     document.getElementById("view-jobs")?.classList.remove("active");
+    document.getElementById("view-job-detail")?.classList.remove("active");
     document.getElementById("view-profile")?.classList.add("active");
     document.getElementById("profileBtn")?.classList.add("active");
     if (__profileTabsDirty) {
@@ -419,51 +492,95 @@
     }
     const d = `${job.domain || ""} ${job.title || ""}`.toLowerCase();
     if (group === "cyber") return /cyber|soc|pentest|appsec|security|malware|grc|iam|סייבר|אבטחת מידע/.test(d);
-    if (group === "dev") return /software|swe|backend|frontend|fullstack|embedded|mobile|developer|engineer|פיתוח|תוכנה/.test(d) && !/qa|helpdesk|soc/.test(d);
+    if (group === "dev") return /software|swe|backend|frontend|fullstack|embedded|mobile|developer|engineer|פיתוח|תוכנה/.test(d) && !/qa|helpdesk|soc|vlsi|fpga|hardware/.test(d);
     if (group === "data") return /data|bi |analyst|algorithm|ai\b|ml\b|machine learning|nlp|sql|דאטה|בינה/.test(d);
     if (group === "qa") return /qa|sdet|automation|test|בדיקות|אוטומציה/.test(d);
     if (group === "it") return /it\b|helpdesk|help desk|noc|system|network|devops|cloud|טכנאי|תמיכה|רשתות/.test(d);
-    if (group === "product") return /product|pmo|solutions|pre-sale|defense|ביטחון|מוצר|הטמעה/.test(d);
+    if (group === "hardware") return /vlsi|fpga|asic|hardware|silicon|verification|pcb|robotics|חומרה|שבבים|אלקטרוניקה/.test(d);
+    if (group === "product") return /product|pmo|solutions|pre-sale|defense|salesforce|sap|erp|crm|ביטחון|מוצר|הטמעה|מערכות מידע/.test(d);
     return true;
   }
 
   function renderSubCategoryBar(scoredPool) {
     const bar = document.getElementById("subCategoryBar");
-    if (!bar) return;
     const taxList = window.JOB_TAXONOMY || [];
-    const parent = taxList.find((p) => p.id === SIMPLE_TRACK_GROUP);
-    if (!parent) {
-      bar.style.display = "none";
-      bar.innerHTML = "";
-      return;
-    }
     const visibleJobs = (scoredPool || []).filter((j) => !j.hidden && !matchesHideRules(j, HIDE_RULES));
-    const counts = {};
-    for (const sub of parent.subs) counts[sub.id] = 0;
-    let parentTotal = 0;
+
+    // Compute live counts for ALL parent categories & sub-categories
+    const parentCounts = {};
+    const subCounts = {};
+    for (const p of taxList) {
+      parentCounts[p.id] = 0;
+      for (const s of p.subs) subCounts[s.id] = 0;
+    }
     for (const j of visibleJobs) {
       const tx = j._tax || (window.classifyJobTaxonomy ? window.classifyJobTaxonomy(j) : null);
       if (!tx) continue;
-      if (tx.allParentIds.includes(parent.id)) parentTotal++;
+      for (const pid of tx.allParentIds) {
+        if (parentCounts[pid] !== undefined) parentCounts[pid]++;
+      }
       for (const sid of tx.allSubIds) {
-        if (counts[sid] !== undefined) counts[sid]++;
+        if (subCounts[sid] !== undefined) subCounts[sid]++;
       }
     }
+
+    // Update branded live count badges on main category chips!
+    document.querySelectorAll("#simpleTrackChips .track-chip").forEach((chip) => {
+      const grp = chip.dataset.trackGroup || "";
+      const cnt = grp ? (parentCounts[grp] || 0) : visibleJobs.length;
+      let badge = chip.querySelector(".cat-cnt-badge");
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "cat-cnt-badge";
+        chip.appendChild(badge);
+      }
+      badge.textContent = String(cnt);
+    });
+
+    if (!bar) return;
+    const parent = taxList.find((p) => p.id === SIMPLE_TRACK_GROUP);
     bar.style.display = "flex";
-    const headTitle = isEn() ? `${parent.emoji} ${parent.labelEn} — Drill into Sub-Categories` : `${parent.emoji} ${parent.labelHe} — סינון תתי-קטגוריות מדויק (בחירה מרובה)`;
-    bar.innerHTML = `
-      <div class="subcat-drill-head">
-        <span>${esc(headTitle)}</span>
-        ${SELECTED_SUBCATS.size ? `<button type="button" class="btn sec sm" id="clearSubcatsBtn">↺ כל תתי-הקטגוריות (${parentTotal})</button>` : `<span style="font-size:11.5px;color:var(--muted)">${parentTotal} משרות בתחום</span>`}
-      </div>
-      <div class="subcat-pills-wrap">
-        <button type="button" class="subcat-pill${SELECTED_SUBCATS.size === 0 ? " active" : ""}" data-sub="">✨ הכל ב${esc(isEn() ? parent.labelEn : parent.labelHe)} <span class="subcat-cnt">${parentTotal}</span></button>
-        ${parent.subs.map((s) => {
-          const c = counts[s.id] || 0;
-          const act = SELECTED_SUBCATS.has(s.id);
-          return `<button type="button" class="subcat-pill${act ? " active" : ""}${c === 0 && !act ? " zero" : ""}" data-sub="${esc(s.id)}">${esc(isEn() ? s.labelEn : s.labelHe)} <span class="subcat-cnt">${c}</span></button>`;
-        }).join("")}
-      </div>`;
+
+    if (!parent) {
+      // UPFRONT POPULAR SUB-CATEGORIES when "All" is selected (top 14 standard sub-categories by job count!)
+      const allSubs = [];
+      for (const p of taxList) {
+        for (const s of p.subs) {
+          allSubs.push({ ...s, parentEmoji: p.emoji, count: subCounts[s.id] || 0 });
+        }
+      }
+      allSubs.sort((a, b) => (SELECTED_SUBCATS.has(b.id) ? 1 : 0) - (SELECTED_SUBCATS.has(a.id) ? 1 : 0) || b.count - a.count);
+      const topSubs = allSubs.filter((s) => s.count > 0 || SELECTED_SUBCATS.has(s.id)).slice(0, 14);
+      const headTitle = isEn() ? "🎯 Popular Sub-Categories (click to filter):" : "🎯 תתי-קטגוריות נפוצות (סינון מהיר בלחיצה):";
+      bar.innerHTML = `
+        <div class="subcat-drill-head">
+          <span>${esc(headTitle)}</span>
+          ${SELECTED_SUBCATS.size ? `<button type="button" class="btn sec sm" id="clearSubcatsBtn">↺ נקה תתי-קטגוריות (${SELECTED_SUBCATS.size})</button>` : `<span style="font-size:11.5px;color:var(--muted)">בחר תחום למעלה לכל תתי-הקטגוריות</span>`}
+        </div>
+        <div class="subcat-pills-wrap">
+          ${topSubs.map((s) => {
+            const act = SELECTED_SUBCATS.has(s.id);
+            return `<button type="button" class="subcat-pill${act ? " active" : ""}" data-sub="${esc(s.id)}">${esc(isEn() ? s.labelEn : s.labelHe)} <span class="subcat-cnt">${s.count}</span></button>`;
+          }).join("")}
+        </div>`;
+    } else {
+      const parentTotal = parentCounts[parent.id] || 0;
+      const headTitle = isEn() ? `${parent.emoji} ${parent.labelEn} — Sub-Categories` : `${parent.emoji} ${parent.labelHe} — תתי-קטגוריות (בחירה מרובה)`;
+      bar.innerHTML = `
+        <div class="subcat-drill-head">
+          <span>${esc(headTitle)}</span>
+          ${SELECTED_SUBCATS.size ? `<button type="button" class="btn sec sm" id="clearSubcatsBtn">↺ כל תתי-הקטגוריות (${parentTotal})</button>` : `<span style="font-size:11.5px;color:var(--muted)">${parentTotal} משרות בתחום</span>`}
+        </div>
+        <div class="subcat-pills-wrap">
+          <button type="button" class="subcat-pill${SELECTED_SUBCATS.size === 0 ? " active" : ""}" data-sub="">✨ הכל ב${esc(isEn() ? parent.labelEn : parent.labelHe)} <span class="subcat-cnt">${parentTotal}</span></button>
+          ${parent.subs.map((s) => {
+            const c = subCounts[s.id] || 0;
+            const act = SELECTED_SUBCATS.has(s.id);
+            return `<button type="button" class="subcat-pill${act ? " active" : ""}${c === 0 && !act ? " zero" : ""}" data-sub="${esc(s.id)}">${esc(isEn() ? s.labelEn : s.labelHe)} <span class="subcat-cnt">${c}</span></button>`;
+          }).join("")}
+        </div>`;
+    }
+
     bar.querySelector("#clearSubcatsBtn")?.addEventListener("click", () => {
       SELECTED_SUBCATS.clear();
       renderJobs();
@@ -474,6 +591,73 @@
         if (!sid) SELECTED_SUBCATS.clear();
         else if (SELECTED_SUBCATS.has(sid)) SELECTED_SUBCATS.delete(sid);
         else SELECTED_SUBCATS.add(sid);
+        renderJobs();
+      };
+    });
+  }
+
+  // ===== Dedicated Searchable Multi-Select Company Filter (ALL Companies!) =====
+  function updateCompanyTriggerUI() {
+    const btn = document.getElementById("companyTriggerBtn");
+    const txt = document.getElementById("companyTriggerText");
+    if (!txt || !btn) return;
+    const cnt = SELECTED_COMPANIES.size;
+    btn.classList.toggle("has-selection", cnt > 0);
+    if (cnt === 0) {
+      txt.textContent = isEn() ? "🏢 All Companies" : "🏢 כל החברות";
+    } else if (cnt === 1) {
+      txt.textContent = `🏢 ${[...SELECTED_COMPANIES][0]}`;
+    } else {
+      txt.textContent = isEn() ? `🏢 ${cnt} Companies` : `🏢 ${cnt} חברות נבחרו`;
+    }
+  }
+
+  function renderCompanyPickerList(searchTerm = "") {
+    const listEl = document.getElementById("companyList");
+    const selEl = document.getElementById("companySelectedPills");
+    if (!listEl) return;
+    const counts = new Map();
+    for (const j of JOBS) {
+      if (j.hidden || matchesHideRules(j, HIDE_RULES) || !j.company) continue;
+      counts.set(j.company, (counts.get(j.company) || 0) + 1);
+    }
+    const q = String(searchTerm || "").trim().toLowerCase();
+    const sorted = [...counts.entries()]
+      .filter(([name]) => !q || name.toLowerCase().includes(q))
+      .sort((a, b) => (SELECTED_COMPANIES.has(b[0]) ? 1 : 0) - (SELECTED_COMPANIES.has(a[0]) ? 1 : 0) || b[1] - a[1] || a[0].localeCompare(b[0]));
+
+    if (selEl) {
+      selEl.innerHTML = SELECTED_COMPANIES.size
+        ? [...SELECTED_COMPANIES].map((c) => `<button type="button" class="company-sel-chip" data-rm-comp="${esc(c)}">${esc(c)} ✕</button>`).join("")
+        : "";
+      selEl.querySelectorAll("[data-rm-comp]").forEach((b) => {
+        b.onclick = () => {
+          SELECTED_COMPANIES.delete(b.dataset.rmComp);
+          updateCompanyTriggerUI();
+          renderCompanyPickerList(document.getElementById("companySearchInput")?.value || "");
+          renderJobs();
+        };
+      });
+    }
+
+    if (!sorted.length) {
+      listEl.innerHTML = `<div style="padding:10px;font-size:12px;color:var(--muted);text-align:center">${isEn() ? "No matching companies" : "לא נמצאו חברות תואמות"}</div>`;
+      return;
+    }
+    listEl.innerHTML = sorted.slice(0, 120).map(([name, cnt]) => {
+      const act = SELECTED_COMPANIES.has(name);
+      return `<button type="button" class="company-opt-btn${act ? " active" : ""}" data-comp="${esc(name)}">
+        <span>${act ? "✓ " : ""}<bdi dir="auto">${esc(name)}</bdi></span>
+        <span class="company-opt-cnt">${cnt}</span>
+      </button>`;
+    }).join("");
+    listEl.querySelectorAll(".company-opt-btn").forEach((b) => {
+      b.onclick = () => {
+        const comp = b.dataset.comp;
+        if (SELECTED_COMPANIES.has(comp)) SELECTED_COMPANIES.delete(comp);
+        else SELECTED_COMPANIES.add(comp);
+        updateCompanyTriggerUI();
+        renderCompanyPickerList(document.getElementById("companySearchInput")?.value || "");
         renderJobs();
       };
     });
@@ -974,6 +1158,10 @@
     if (ct) ct.textContent = CVS.length;
     __scoredCacheRef.result = null; // Invalidate score memo on data refresh
     renderJobs();
+    if (ACTIVE_DETAIL_JOB_ID) {
+      const dj = JOBS.find((x) => x.id === ACTIVE_DETAIL_JOB_ID || x.canonical_key === ACTIVE_DETAIL_JOB_ID);
+      if (dj) renderJobDetailSimilar(dj);
+    }
     const profileActive = document.getElementById("view-profile")?.classList.contains("active");
     if (profileActive) {
       __profileTabsDirty = false;
@@ -1073,6 +1261,7 @@
     if (document.getElementById("tSearchFullText")) document.getElementById("tSearchFullText").checked = true;
     if (document.getElementById("tNoGpaGate")) document.getElementById("tNoGpaGate").checked = false;
     SIMPLE_TRACK_GROUP = "";
+    SELECTED_COMPANIES.clear();
     SELECTED_SUBCATS.clear();
     SELECTED_LEVELS.clear();
     SELECTED_WORK_MODES.clear();
@@ -1087,6 +1276,7 @@
     const incRem = document.getElementById("locIncludeRemote");
     if (incRem) incRem.checked = true;
     document.querySelectorAll("#simpleTrackChips .track-chip").forEach((c) => c.classList.toggle("active", (c.dataset.trackGroup || "") === ""));
+    updateCompanyTriggerUI();
     if (typeof syncMultiPillUI === "function") syncMultiPillUI();
     if (typeof updateLocTriggerUI === "function") updateLocTriggerUI();
     if (typeof renderSearchPresetsUI === "function") renderSearchPresetsUI();
@@ -1137,10 +1327,10 @@
     const searchFullText = document.getElementById("tSearchFullText") ? document.getElementById("tSearchFullText").checked : true;
     const noGpaGate = document.getElementById("tNoGpaGate")?.checked || false;
 
-    const hasCustomFilter = Boolean(q || SIMPLE_TRACK_GROUP || SELECTED_SUBCATS.size > 0 || FIRST_SEEN_DAYS > 0 || ADDED_FROM || ADDED_TO || sortBy !== "first_seen_desc" || minScore > 0 || dom || lvl || locFilter || radiusKm > 0 || scopeFilter || workModeFilter || stageF !== "todo" || src || compFilter || maxAgeDays > 0 || langFilter || directOnly || hideAgency || hideGhosts || !searchFullText || noGpaGate);
+    const hasCustomFilter = Boolean(q || SIMPLE_TRACK_GROUP || SELECTED_COMPANIES.size > 0 || SELECTED_SUBCATS.size > 0 || FIRST_SEEN_DAYS > 0 || ADDED_FROM || ADDED_TO || sortBy !== "first_seen_desc" || minScore > 0 || dom || lvl || locFilter || radiusKm > 0 || scopeFilter || workModeFilter || stageF !== "todo" || src || compFilter || maxAgeDays > 0 || langFilter || directOnly || hideAgency || hideGhosts || !searchFullText || noGpaGate);
     document.getElementById("resetFiltersBtn").style.display = hasCustomFilter ? "inline-flex" : "none";
     const rsb = document.getElementById("resetFiltersSimpleBtn");
-    if (rsb) rsb.style.display = (q || SIMPLE_TRACK_GROUP || SELECTED_SUBCATS.size > 0 || FIRST_SEEN_DAYS > 0 || dom || radiusKm > 0 || workModeFilter) ? "inline-flex" : "none";
+    if (rsb) rsb.style.display = (q || SIMPLE_TRACK_GROUP || SELECTED_COMPANIES.size > 0 || SELECTED_SUBCATS.size > 0 || FIRST_SEEN_DAYS > 0 || dom || radiusKm > 0 || workModeFilter) ? "inline-flex" : "none";
 
     const scored = getScoredJobs();
     renderSubCategoryBar(scored);
@@ -1186,6 +1376,7 @@
           : `${j.title} ${j.company} ${j.location} ${j.domain} ${j.required_skills || ""} ${j.nice_to_have_skills || ""}`;
         if (!searchHay.toLowerCase().includes(q)) return false;
       }
+      if (SELECTED_COMPANIES.size > 0 && !SELECTED_COMPANIES.has(j.company)) return false;
       if (compFilter && j.company !== compFilter) return false;
       if (maxAgeDays > 0) {
         const refDate = j.published_date || j.first_seen_at || j.created_at || j.updated_at;
@@ -1285,7 +1476,7 @@
       return true;
     });
 
-    const activeBadgeCnt = (dom ? 1 : 0) + (minScore > 0 ? 1 : 0) + (maxAgeDays > 0 ? 1 : 0) + (FIRST_SEEN_DAYS > 0 ? 1 : 0) + (ADDED_FROM || ADDED_TO ? 1 : 0) + SELECTED_SUBCATS.size + (langFilter ? 1 : 0) + (scopeFilter ? 1 : 0) + (src ? 1 : 0) + (compFilter ? 1 : 0) + SELECTED_LEVELS.size + SELECTED_WORK_MODES.size + SELECTED_REGIONS.size + (directOnly ? 1 : 0) + (hideAgency ? 1 : 0) + (hideGhosts ? 1 : 0) + (noGpaGate ? 1 : 0) + (globalIlOnly ? 1 : 0);
+    const activeBadgeCnt = (dom ? 1 : 0) + (minScore > 0 ? 1 : 0) + (maxAgeDays > 0 ? 1 : 0) + (FIRST_SEEN_DAYS > 0 ? 1 : 0) + (ADDED_FROM || ADDED_TO ? 1 : 0) + SELECTED_COMPANIES.size + SELECTED_SUBCATS.size + (langFilter ? 1 : 0) + (scopeFilter ? 1 : 0) + (src ? 1 : 0) + (compFilter ? 1 : 0) + SELECTED_LEVELS.size + SELECTED_WORK_MODES.size + SELECTED_REGIONS.size + (directOnly ? 1 : 0) + (hideAgency ? 1 : 0) + (hideGhosts ? 1 : 0) + (noGpaGate ? 1 : 0) + (globalIlOnly ? 1 : 0);
     const fcb = document.getElementById("activeFilterCountBadge");
     if (fcb) { fcb.textContent = String(activeBadgeCnt); fcb.style.display = activeBadgeCnt > 0 ? "inline-flex" : "none"; }
     const distOrigSort = USER_COORDS || radiusCity;
@@ -1410,10 +1601,12 @@
   }
 
   function buildJobCardHtml(j, idx, distOrigin, hideMatchScore, isSample = false) {
-    const cfg = CARD_CONFIG || CARD_PRESETS.balanced;
+    const cfg = CARD_CONFIG || CARD_PRESETS.compact;
+    const isCompactTile = Boolean(cfg.compactTile || GRID_DENSITY === "compact");
     const m = j._m || { score: 86, matchedSkills: ["Python", "SQL"], gapHits: ["Docker"], cvCandidates: [], bestCv: null, missingCrossCv: {} };
     const tx = j._tax || (window.classifyJobTaxonomy ? window.classifyJobTaxonomy(j) : null);
     const vis = getCategoryVisual(j.domain, j);
+    const brand = resolveCompanyBrand(j);
     const overrideCvId = CARD_CV_OVERRIDE[j.id];
     const activeCand = !CV_DISABLED && ((overrideCvId && m.cvCandidates?.find((c) => c.cv.id === overrideCvId)) || m.cvCandidates?.[0] || null);
     const activeCv = activeCand ? activeCand.cv : (CV_DISABLED ? null : m.bestCv);
@@ -1422,25 +1615,25 @@
     const scoreCls = m.score >= 80 ? "hi" : (m.score >= 60 ? "mid" : "");
     const scoreBadgeHtml = cfg.showMatchScore
       ? (hideMatchScore
-          ? `<span class="simple-score-pill">${esc(T("cv_mode_off_badge"))}</span>`
-          : `<span class="simple-score-pill ${scoreCls}">✨ <bdi dir="ltr">${m.score}%</bdi> ${esc(T("match_label"))}</span>`)
+          ? ""
+          : `<span class="simple-score-pill ${scoreCls}">✨ <bdi dir="ltr">${m.score}%</bdi></span>`)
       : "";
-    const cleanOv = cleanHeText(j.role_overview);
-    const cleanSum = cleanHeText(j.summary_he);
+    const cleanOv = jobOverviewText(j);
+    const cleanSum = jobSummaryText(j);
     const overviewBullets = splitBullets(cleanOv).slice(0, 2);
     const overviewHtml = cfg.showOverview
       ? (overviewBullets.length
           ? `<div class="card-overview-box"><div class="card-overview-title">${esc(T("card_overview_label"))}</div><ul class="card-overview-list">${overviewBullets.map((r) => `<li><bdi dir="auto">${esc(trimPreview(r, 125))}</bdi></li>`).join("")}</ul></div>`
           : (cleanSum ? `<div class="card-overview-box"><div class="card-overview-title">${esc(T("card_overview_label"))}</div><p class="simple-card-summary"><bdi dir="auto">${esc(cleanSum)}</bdi></p></div>` : ""))
       : "";
-    const maxReqs = Math.max(1, Math.min(8, Number(cfg.maxMustReqs) || 4));
-    const mustBullets = splitBullets(cleanHeText(j.requirements_must)).slice(0, maxReqs);
-    const techChips = String(j.required_skills || "").split(/[,;|]+/).map((s) => s.trim()).filter(Boolean).slice(0, 6);
-    const critSpecs = extractCriticalSpecs(j);
+    const maxReqs = Math.max(1, Math.min(8, Number(cfg.maxMustReqs) || 3));
+    const mustBullets = splitBullets(jobMustText(j)).slice(0, maxReqs);
+    const techChips = String(j.required_skills || "").split(/[,;|]+/).map((s) => s.trim()).filter(Boolean).slice(0, isCompactTile ? 4 : 6);
+    const critSpecs = extractCriticalSpecs(j).slice(0, isCompactTile ? 3 : 6);
     const reqsPreviewHtml = ((cfg.showMustReqs && mustBullets.length) || (cfg.showTechTags && techChips.length))
       ? `<div class="card-reqs-preview">
-          ${cfg.showMustReqs && mustBullets.length ? `<div class="card-reqs-title">${esc(T("card_must_label"))}</div><ul class="card-reqs-list">${mustBullets.map((r) => `<li><bdi dir="auto">${esc(trimPreview(r, 118))}</bdi></li>`).join("")}</ul>` : ""}
-          ${cfg.showTechTags && techChips.length ? `<div class="card-tech-row"><span class="card-tech-lbl">${esc(T("card_tech_label"))}</span><div class="tags">${techChips.map((sk) => `<span class="tag kw"><bdi dir="ltr">${esc(sk)}</bdi></span>`).join("")}</div></div>` : ""}
+          ${cfg.showMustReqs && mustBullets.length ? `<div class="card-reqs-title">${esc(T("card_must_label"))}</div><ul class="card-reqs-list">${mustBullets.map((r) => `<li><bdi dir="auto">${esc(trimPreview(r, isCompactTile ? 88 : 118))}</bdi></li>`).join("")}</ul>` : ""}
+          ${cfg.showTechTags && techChips.length ? `<div class="card-tech-row"><div class="tags">${techChips.map((sk) => `<span class="tag kw"><bdi dir="ltr">${esc(sk)}</bdi></span>`).join("")}</div></div>` : ""}
         </div>`
       : "";
 
@@ -1471,39 +1664,53 @@
       }
     }
 
+    const compactBrandRow = !cfg.showImage
+      ? `<div class="tile-brand-row">
+          <div class="tile-brand-left">
+            <img class="tile-mini-logo" src="${esc(brand.logo)}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" />
+            <span class="tile-brand-comp"><bdi dir="auto">${esc(j.company || "")}</bdi></span>
+          </div>
+          <div style="display:inline-flex;align-items:center;gap:4px">
+            ${scoreBadgeHtml}
+            <button type="button" class="simple-star-btn ${j.starred ? "starred" : ""}" style="width:26px;height:26px;font-size:13px" aria-label="מועדף" onclick="${isSample ? "event.stopPropagation()" : `event.stopPropagation();quickPatchJob('${esc(j.id)}',{starred:${!j.starred}})`}">${j.starred ? "★" : "☆"}</button>
+          </div>
+        </div>`
+      : "";
+
     const headerHtml = `
       <div class="simple-card-head">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+        ${compactBrandRow}
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px">
           <h3 style="margin:0"><bdi dir="auto">${esc(j.title)}</bdi></h3>
-          ${!cfg.showImage && scoreBadgeHtml ? scoreBadgeHtml : ""}
         </div>
-        <div class="simple-card-comp"><bdi dir="auto">${esc(j.company)}</bdi> • ${esc(j.location || (isEn() ? "Israel" : "ישראל"))}${dKm !== null && !cfg.showMetaPills ? ` • 📍 ~${dKm} ${isEn() ? "km" : 'ק"מ'}` : ""}</div>
+        <div class="simple-card-comp">${cfg.showImage ? `<bdi dir="auto">${esc(j.company)}</bdi> • ` : ""}${esc(j.location || (isEn() ? "Israel" : "ישראל"))}${dKm !== null ? ` • 📍 ~${dKm} ${isEn() ? "km" : 'ק"מ'}` : ""}${j.work_mode ? ` • ${esc(j.work_mode)}` : ""}</div>
       </div>`;
 
     const addedLbl = formatShortDate(j.first_seen_at || j.published_date);
     const taxonomyHtml = ((cfg.showTaxonomy !== false && tx) || (cfg.showAddedDate !== false && addedLbl))
       ? `<div class="tax-breadcrumb-row">
-          ${cfg.showTaxonomy !== false && tx ? `<span class="tax-breadcrumb-pill">${tx.parentEmoji} ${esc(isEn() ? tx.parentLabelEn : tx.parentLabelHe)} › ${esc(isEn() ? tx.subLabelEn : tx.subLabelHe)}</span>` : ""}
-          ${cfg.showAddedDate !== false && addedLbl ? `<span class="added-date-pill" title="תאריך הוספה ללוח">🆕 ${isEn() ? "Added" : "נוסף"} ${esc(addedLbl)}</span>` : ""}
+          ${cfg.showTaxonomy !== false && tx ? `<span class="tax-breadcrumb-pill">${tx.parentEmoji} ${esc(isEn() ? tx.subLabelEn : tx.subLabelHe)}</span>` : ""}
+          ${cfg.showAddedDate !== false && addedLbl ? `<span class="added-date-pill" title="תאריך הוספה ללוח">🆕 ${esc(addedLbl)}</span>` : ""}
         </div>`
       : "";
 
     const metaHtml = cfg.showMetaPills
       ? `<div class="tags spec-tags">
           ${critSpecs.map((sp) => `<span class="tag ${sp.cls}"><bdi dir="auto">${esc(sp.txt)}</bdi></span>`).join("")}
-          ${dKm !== null ? `<span class="tag dist-tag">📍 ~${dKm} ${isEn() ? "km" : 'ק"מ'}</span>` : ""}
-          ${j.work_mode ? `<span class="tag cv">🏠 ${esc(j.work_mode)}</span>` : ""}
         </div>`
       : "";
 
     const fitHtml = cfg.showProfileFit ? buildCardFitHtml(j, m, CV_DISABLED ? null : activeCv, hideMatchScore) : "";
     const cvBadgeHtml = (cfg.showCvBadge && activeCv) ? `<div class="simple-cv-pill"><span>📄 ${isEn() ? "Best CV:" : 'קו"ח מומלץ:'}</span><bdi class="mono" dir="ltr">${esc(activeCv.filename)}</bdi></div>` : "";
     const sourceHtml = cfg.showSourceBar ? buildSourceAttributionHtml(j, true) : "";
+    const shareHref = getJobShareUrl(j.id);
     const actionsHtml = (cfg.showBtnApply || cfg.showBtnSave || cfg.showBtnDismiss || cfg.showBtnDirect)
       ? `<div class="simple-card-foot card-actions-v13" onclick="event.stopPropagation()">
-          ${cfg.showBtnApply ? `<button type="button" class="btn green${cfg.ultraMinimal ? " sm" : ""}" ${isSample ? "" : `onclick="openApply('${esc(j.id)}')"`}>⚡ ${esc(T("open_details"))}</button>` : ""}
-          ${cfg.showBtnSave ? `<button type="button" class="btn btn-bookmark sm${j.stage === "saved" ? " saved" : ""}" ${isSample ? "" : `onclick="quickPatchJob('${esc(j.id)}',{stage:'${j.stage === "saved" ? "new" : "saved"}'})"`}>${j.stage === "saved" ? "✓ נשמר" : "🔖 שמור"}</button>` : ""}
-          ${cfg.showBtnDismiss ? `<button type="button" class="btn btn-dismiss sm" title="אל תציג מודעה זו יותר" ${isSample ? "" : `onclick="dismissJobForever('${esc(j.id)}')"`}>🚫 אל תציג</button>` : ""}
+          ${cfg.showBtnApply ? `<button type="button" class="btn green sm" ${isSample ? "" : `onclick="openApply('${esc(j.id)}')"`}>${isEn() ? "Details" : "פרטים"}</button>` : ""}
+          ${cfg.showBtnSave ? `<button type="button" class="btn btn-bookmark sm${j.stage === "saved" ? " saved" : ""}" title="${j.stage === "saved" ? "בטל שמירה" : "שמור"}" ${isSample ? "" : `onclick="quickPatchJob('${esc(j.id)}',{stage:'${j.stage === "saved" ? "new" : "saved"}'})"`}>${j.stage === "saved" ? "✓" : "🔖"}</button>` : ""}
+          <button type="button" class="btn sec sm btn-share-mini" title="${isEn() ? "Copy share link" : "העתק קישור לשיתוף"}" aria-label="שתף משרה" ${isSample ? "" : `onclick="shareJob('${esc(j.id)}')"`}>🔗</button>
+          <a class="btn sec sm btn-share-mini" href="${esc(shareHref)}" target="_blank" rel="noopener noreferrer" title="${isEn() ? "Open in new tab" : "פתח עמוד משרה בלשונית נפרדת"}" aria-label="פתח בלשונית נפרדת">⧉</a>
+          ${cfg.showBtnDismiss ? `<button type="button" class="btn btn-dismiss sm" title="אל תציג מודעה זו יותר" aria-label="אל תציג" ${isSample ? "" : `onclick="dismissJobForever('${esc(j.id)}')"`}>🚫</button>` : ""}
           ${cfg.showBtnDirect ? `<a class="btn btn-cancel sm" href="${esc(/^https?:\/\//i.test(String(j.url || "")) ? j.url : "#")}" target="_blank" rel="noopener noreferrer" title="${esc(T("direct_apply"))}">↗</a>` : ""}
         </div>`
       : "";
@@ -1533,7 +1740,7 @@
     }).join("");
 
     return `
-      <article class="job-card simple-card${cfg.ultraMinimal ? " ultra-minimal" : ""} ${j.applied ? "applied" : ""}" data-job-idx="${idx}" ${isSample ? "" : `onclick="openApply('${esc(j.id)}')"`}>
+      <article class="job-card simple-card${isCompactTile ? " compact-tile" : ""}${cfg.ultraMinimal ? " ultra-minimal" : ""} ${j.applied ? "applied" : ""}" data-job-idx="${idx}" data-job-id="${esc(j.id)}" ${isSample ? "" : `onclick="openApply('${esc(j.id)}')"`}>
         ${coverFirst ? coverHtml : ""}
         <div class="simple-card-body">
           ${bodyInner}
@@ -1887,18 +2094,19 @@
     const srcBox = document.getElementById("mSourcesBox");
     if (srcBox) srcBox.innerHTML = buildModalSourcesHtml(j);
 
-    // 1. What the role actually includes ("תכל'ס")
+    // 1. What the role actually includes ("תכל'ס" — bilingual HE/EN!)
     const ovListEl = document.getElementById("mOverviewList");
     if (ovListEl) {
-      const ovBullets = splitBullets(j.role_overview);
-      const ovItems = ovBullets.length ? ovBullets : (j.summary_he ? [j.summary_he] : [T("modal_no_details")]);
+      const ovBullets = splitBullets(jobOverviewText(j));
+      const sumTxt = jobSummaryText(j);
+      const ovItems = ovBullets.length ? ovBullets : (sumTxt ? [sumTxt] : [T("modal_no_details")]);
       ovListEl.innerHTML = ovItems.map((item) => `<li><bdi dir="auto">${esc(item)}</bdi></li>`).join("");
     }
 
-    // 2. Mandatory requirements ("דרישות חובה")
+    // 2. Mandatory requirements ("דרישות חובה" — bilingual HE/EN!)
     const mustListEl = document.getElementById("mMustList");
     const mustFallbackEl = document.getElementById("mMustFallbackChips");
-    const mustBullets = splitBullets(j.requirements_must);
+    const mustBullets = splitBullets(jobMustText(j));
     const reqSkills = String(j.required_skills || "").split(/[,;|]+/).map((s) => s.trim()).filter(Boolean);
     if (mustListEl && mustFallbackEl) {
       if (mustBullets.length) {
@@ -1924,11 +2132,11 @@
       }
     }
 
-    // 3. Nice to have ("יתרון")
+    // 3. Nice to have ("יתרון" — bilingual HE/EN!)
     const niceSecEl = document.getElementById("mNiceSection");
     const niceListEl = document.getElementById("mNiceList");
     const niceFallbackEl = document.getElementById("mNiceFallbackChips");
-    const niceBullets = splitBullets(j.requirements_nice);
+    const niceBullets = splitBullets(jobNiceText(j));
     const niceSkills = String(j.nice_to_have_skills || "").split(/[,;|]+/).map((s) => s.trim()).filter(Boolean);
     if (niceSecEl && niceListEl && niceFallbackEl) {
       if (niceBullets.length || niceSkills.length) {
@@ -2118,6 +2326,43 @@
       closeModal("applyModal");
     };
 
+    // Wire Share & Open-in-New-Tab + Similar Jobs inside Modal
+    const mShareBtn = document.getElementById("mShareJobBtn");
+    if (mShareBtn) mShareBtn.onclick = () => window.shareJob(j.id);
+    const mTabLink = document.getElementById("mOpenTabLink");
+    if (mTabLink) mTabLink.href = getJobShareUrl(j.id);
+
+    const mSimSec = document.getElementById("mSimilarSection");
+    const mSimList = document.getElementById("mSimilarList");
+    if (mSimSec && mSimList && window.getSimilarJobs) {
+      const sims = window.getSimilarJobs(j, JOBS, 4);
+      if (sims.length) {
+        mSimSec.style.display = "block";
+        mSimList.innerHTML = sims.map((sj) => `
+          <div class="m-sim-card" onclick="openApply('${esc(sj.id)}')">
+            <div class="m-sim-title"><bdi dir="auto">${esc(sj.title)}</bdi></div>
+            <div class="m-sim-meta"><bdi dir="auto">${esc(sj.company)}</bdi> • ${esc(sj.location || "Israel")}</div>
+            <div class="m-sim-foot" onclick="event.stopPropagation()">
+              <button type="button" class="btn sec sm" onclick="openApply('${esc(sj.id)}')">צפה</button>
+              <div style="display:inline-flex;gap:4px">
+                <button type="button" class="btn sec sm btn-share-mini" title="שתף" onclick="shareJob('${esc(sj.id)}')">🔗</button>
+                <a class="btn sec sm btn-share-mini" href="${esc(getJobShareUrl(sj.id))}" target="_blank" rel="noopener noreferrer" title="פתח בלשונית נפרדת">⧉</a>
+              </div>
+            </div>
+          </div>`).join("");
+      } else {
+        mSimSec.style.display = "none";
+        mSimList.innerHTML = "";
+      }
+    }
+
+    // Update URL cleanly so copying address bar also shares this exact job
+    try {
+      if (!ACTIVE_DETAIL_JOB_ID) {
+        window.history.replaceState({ modalJobId: j.id }, "", `?job=${encodeURIComponent(j.id)}`);
+      }
+    } catch {}
+
     // By default BOTH circular drawers are collapsed so the popup opens straight to the job brief
     setModalDrawer(initialDrawer === "outreach" || initialDrawer === "intel" || initialDrawer === "notes" ? initialDrawer : "");
     const modal = document.getElementById("applyModal");
@@ -2125,9 +2370,168 @@
     document.getElementById("mGoApply")?.focus();
   };
 
+  // ===== Dedicated Standalone Shareable Job Page (?job=<id>) with Similar Jobs & Back-to-Origin =====
+  async function fetchSingleJobById(jobId) {
+    const localHit = JOBS.find((x) => x.id === jobId || x.canonical_key === jobId);
+    if (localHit) return localHit;
+    try {
+      const r = await fetch(`${DEFAULT_API_BASE}/api/jobs/public/${encodeURIComponent(jobId)}`);
+      if (r.ok) {
+        const d = await r.json();
+        if (d && d.job) {
+          if (!JOBS.some((x) => x.id === d.job.id)) JOBS.unshift(d.job);
+          return d.job;
+        }
+      }
+    } catch {}
+    return null;
+  }
+
+  function renderJobDetailSimilar(targetJob) {
+    const sec = document.getElementById("jdSimilarSection");
+    const grid = document.getElementById("jdSimilarGrid");
+    const sub = document.getElementById("jdSimilarSub");
+    if (!sec || !grid || !window.getSimilarJobs || !targetJob) return;
+    const sims = window.getSimilarJobs(targetJob, JOBS, 8);
+    if (!sims.length) {
+      sec.style.display = "none";
+      return;
+    }
+    sec.style.display = "block";
+    if (sub) sub.textContent = isEn() ? `${sims.length} similar openings` : `${sims.length} משרות דומות זמינות`;
+    const distOrigin = USER_COORDS || getUserCity();
+    const hideScore = CV_DISABLED || GUEST_MODE;
+    const scoredSims = sims.map((sj) => ({
+      ...sj,
+      _m: scoreJob(sj, CV_DISABLED ? null : USER?.ai_profile, CV_DISABLED ? [] : CVS),
+      _tax: window.classifyJobTaxonomy ? window.classifyJobTaxonomy(sj) : null
+    }));
+    grid.innerHTML = scoredSims.map((sj, i) => {
+      const cardHtml = buildJobCardHtml(sj, i, distOrigin, hideScore, false);
+      // Route clicks inside Similar Jobs grid to openJobDetailPage so "Back to Origin Job" works seamlessly!
+      return cardHtml.replace(new RegExp(`onclick="openApply\\('${sj.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}'\\)"`, "g"), `onclick="openJobDetailPage('${esc(sj.id)}')"`);
+    }).join("");
+  }
+
+  window.openJobDetailPage = async (jobId, opts = {}) => {
+    if (!jobId) return;
+    closeModal();
+    if (opts.isOrigin || !ORIGIN_DETAIL_JOB_ID) ORIGIN_DETAIL_JOB_ID = jobId;
+    ACTIVE_DETAIL_JOB_ID = jobId;
+
+    document.getElementById("view-jobs")?.classList.remove("active");
+    document.getElementById("view-profile")?.classList.remove("active");
+    document.getElementById("view-job-detail")?.classList.add("active");
+    document.getElementById("profileBtn")?.classList.remove("active");
+
+    if (!opts.skipPush) {
+      try { window.history.pushState({ detailJobId: jobId }, "", `?job=${encodeURIComponent(jobId)}`); } catch {}
+    }
+
+    const backOriginBtn = document.getElementById("jdBackOriginBtn");
+    if (backOriginBtn) {
+      const showBackOrig = Boolean(ORIGIN_DETAIL_JOB_ID && ORIGIN_DETAIL_JOB_ID !== jobId);
+      backOriginBtn.style.display = showBackOrig ? "inline-flex" : "none";
+      backOriginBtn.onclick = () => window.openJobDetailPage(ORIGIN_DETAIL_JOB_ID);
+    }
+
+    const mainCard = document.getElementById("jdMainCard");
+    if (mainCard) {
+      mainCard.innerHTML = `<div style="padding:28px;text-align:center;color:var(--muted)">⏳ טוען את פרטי המשרה...</div>`;
+    }
+
+    const j = await fetchSingleJobById(jobId);
+    if (!j) {
+      if (mainCard) {
+        mainCard.innerHTML = `<div style="padding:28px;text-align:center">
+          <h3 style="margin:0 0 8px">המשרה לא נמצאה או שכבר נסגרה</h3>
+          <p style="color:var(--muted);margin:0 0 14px">ייתכן שהמשרה הוסרה מהלוח הפעיל — אפשר לצפות במאות המשרות הפתוחות בעמוד הראשי.</p>
+          <button type="button" class="btn green" onclick="openJobsView(true)">🏠 עבור לכל המשרות הפתוחות</button>
+        </div>`;
+      }
+      return;
+    }
+
+    document.title = `${j.title} — ${j.company} | Job Radar`;
+    const shareUrl = getJobShareUrl(j.id);
+    const copyBtn = document.getElementById("jdCopyLinkBtn");
+    if (copyBtn) copyBtn.onclick = () => window.shareJob(j.id);
+    const waBtn = document.getElementById("jdWhatsAppBtn");
+    if (waBtn) waBtn.href = `https://wa.me/?text=${encodeURIComponent(`🎯 ${j.title} בחברת ${j.company} (${j.location || "ישראל"})\n${shareUrl}`)}`;
+
+    const m = scoreJob(j, CV_DISABLED ? null : USER?.ai_profile, CV_DISABLED ? [] : CVS);
+    const tx = window.classifyJobTaxonomy ? window.classifyJobTaxonomy(j) : null;
+    const brand = resolveCompanyBrand(j);
+    const dKm = computeDistanceKm(USER_COORDS || getUserCity(), j.location);
+    const specs = extractCriticalSpecs(j);
+    const ovBullets = splitBullets(jobOverviewText(j));
+    const sumTxt = jobSummaryText(j);
+    const ovItems = ovBullets.length ? ovBullets : (sumTxt ? [sumTxt] : [T("modal_no_details")]);
+    const mustBullets = splitBullets(jobMustText(j));
+    const niceBullets = splitBullets(jobNiceText(j));
+    const reqSkills = String(j.required_skills || "").split(/[,;|]+/).map((s) => s.trim()).filter(Boolean);
+    const niceSkills = String(j.nice_to_have_skills || "").split(/[,;|]+/).map((s) => s.trim()).filter(Boolean);
+    const addedLbl = formatShortDate(j.first_seen_at || j.published_date);
+    const safeUrl = /^https?:\/\//i.test(String(j.url || "")) ? j.url : "#";
+
+    if (mainCard) {
+      mainCard.innerHTML = `
+        <div class="jd-hero-row">
+          <div class="jd-brand-wrap">
+            <img class="jd-logo" src="${esc(brand.logo)}" alt="${esc(j.company)}" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" />
+            <div>
+              <h2 class="jd-title"><bdi dir="auto">${esc(j.title)}</bdi></h2>
+              <div class="jd-company-line"><bdi dir="auto">${esc(j.company)}</bdi> • ${esc(j.location || "ישראל")}${dKm !== null ? ` • 📍 ~${dKm} ק"מ` : ""}${j.work_mode ? ` • 🏠 ${esc(j.work_mode)}` : ""}</div>
+              <div class="tags" style="margin-top:8px">
+                ${tx ? `<span class="tax-breadcrumb-pill">${tx.parentEmoji} ${esc(isEn() ? tx.parentLabelEn : tx.parentLabelHe)} › ${esc(isEn() ? tx.subLabelEn : tx.subLabelHe)}</span>` : ""}
+                ${addedLbl ? `<span class="added-date-pill">🆕 ${isEn() ? "Added" : "נוסף"} ${esc(addedLbl)}</span>` : ""}
+                ${j.original_date_source ? `<span class="tag">${esc(j.original_date_source)}</span>` : ""}
+                ${specs.map((sp) => `<span class="tag ${sp.cls}"><bdi dir="auto">${esc(sp.txt)}</bdi></span>`).join("")}
+              </div>
+            </div>
+          </div>
+          ${!(CV_DISABLED || GUEST_MODE) ? `<span class="simple-score-pill ${m.score >= 80 ? "hi" : "mid"}" style="font-size:14px;padding:6px 12px">✨ ${m.score}% התאמה</span>` : ""}
+        </div>
+
+        ${buildModalSourcesHtml(j)}
+
+        <section class="brief-section">
+          <h4 class="brief-title">${esc(T("modal_overview_title"))}</h4>
+          <ul class="brief-list">${ovItems.map((it) => `<li><bdi dir="auto">${esc(it)}</bdi></li>`).join("")}</ul>
+        </section>
+
+        <section class="brief-section brief-must">
+          <h4 class="brief-title">${esc(T("modal_must_title"))}</h4>
+          ${mustBullets.length ? `<ul class="brief-list">${mustBullets.map((it) => `<li><bdi dir="auto">${esc(it)}</bdi></li>`).join("")}</ul>` : ""}
+          ${reqSkills.length ? `<div class="tags" style="margin-top:6px">${reqSkills.map((sk) => `<span class="tag kw"><bdi dir="ltr">${esc(sk)}</bdi></span>`).join("")}</div>` : ""}
+        </section>
+
+        ${(niceBullets.length || niceSkills.length) ? `
+        <section class="brief-section brief-nice">
+          <h4 class="brief-title">${esc(T("modal_nice_title"))}</h4>
+          ${niceBullets.length ? `<ul class="brief-list">${niceBullets.map((it) => `<li><bdi dir="auto">${esc(it)}</bdi></li>`).join("")}</ul>` : ""}
+          ${niceSkills.length ? `<div class="tags" style="margin-top:6px">${niceSkills.map((sk) => `<span class="tag nice-tag"><bdi dir="ltr">${esc(sk)}</bdi></span>`).join("")}</div>` : ""}
+        </section>` : ""}
+
+        <div class="jd-cta-strip">
+          <a class="btn green" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" onclick="trackOutboundApply(JOBS.find(x=>x.id==='${esc(j.id)}'), null)">🚀 פתח להגשה באתר המעסיק ↗</a>
+          <button type="button" class="btn btn-save" onclick="quickPatchJob('${esc(j.id)}',{stage:'applied',applied:true})">✅ סמן כ"הגשתי"</button>
+          <button type="button" class="btn btn-bookmark${j.stage === "saved" ? " saved" : ""}" onclick="quickPatchJob('${esc(j.id)}',{stage:'${j.stage === "saved" ? "new" : "saved"}'});openJobDetailPage('${esc(j.id)}',{skipPush:true})">${j.stage === "saved" ? "✓ נשמר" : "🔖 שמור לאחר כך"}</button>
+          <button type="button" class="btn sec" onclick="shareJob('${esc(j.id)}')">🔗 העתק קישור לשיתוף</button>
+          <button type="button" class="btn btn-dismiss" onclick="dismissJobForever('${esc(j.id)}');openJobsView(true)">🚫 אל תציג יותר</button>
+        </div>`;
+    }
+
+    renderJobDetailSimilar(j);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   window.closeModal = (id) => {
     if (id) document.getElementById(id)?.classList.remove("open");
     else document.querySelectorAll(".modal-bg.open").forEach((m) => m.classList.remove("open"));
+    if ((!id || id === "applyModal") && !ACTIVE_DETAIL_JOB_ID && window.location.search.includes("job=")) {
+      try { window.history.replaceState({}, "", window.location.pathname); } catch {}
+    }
     if (LAST_MODAL_TRIGGER && typeof LAST_MODAL_TRIGGER.focus === "function") {
       LAST_MODAL_TRIGGER.focus();
       LAST_MODAL_TRIGGER = null;
@@ -3462,7 +3866,10 @@
     const p = CARD_PRESETS[presetKey];
     if (!p) return;
     CARD_CONFIG = { ...p };
-    try { localStorage.setItem("jr_card_config_v14", JSON.stringify(CARD_CONFIG)); } catch {}
+    try { localStorage.setItem("jr_card_config_v143", JSON.stringify(CARD_CONFIG)); } catch {}
+    if (presetKey === "compact" || presetKey === "ultra") applyGridDensity("compact");
+    else if (presetKey === "full") applyGridDensity("spacious");
+    else applyGridDensity("balanced");
     syncDensityButtons();
     renderCustomizeTab();
     if (JOBS.length) renderJobs();
@@ -3488,7 +3895,7 @@
     if (key === "taxonomy") CARD_CONFIG.showAddedDate = Boolean(show);
     if (key === "actions") { CARD_CONFIG.showBtnSave = Boolean(show); CARD_CONFIG.showBtnDismiss = Boolean(show); }
     CARD_CONFIG.ultraMinimal = false;
-    try { localStorage.setItem("jr_card_config_v14", JSON.stringify(CARD_CONFIG)); } catch {}
+    try { localStorage.setItem("jr_card_config_v143", JSON.stringify(CARD_CONFIG)); } catch {}
     syncDensityButtons();
     renderCustomizeTab();
     if (JOBS.length) renderJobs();
@@ -3777,14 +4184,58 @@
     setTimeout(loadCompanyLogos, 700);
   }
 
-  // Wire v14.1 controls
+  // Wire v14.3 controls (Company Multi-Picker, Grid Density, Dedicated Job Page Back Nav & Deep-Link)
   document.getElementById("customizeSearchBtn")?.addEventListener("click", () => window.openProfileView("customize"));
   document.getElementById("savePresetQuickBtn")?.addEventListener("click", savePresetInteractive);
   document.getElementById("ccSavePresetBtn")?.addEventListener("click", savePresetInteractive);
+  document.getElementById("cardPresetCompactBtn")?.addEventListener("click", () => window.__jrApplyCardPreset("compact"));
   document.getElementById("cardPresetUltraBtn")?.addEventListener("click", () => window.__jrApplyCardPreset("ultra"));
   document.getElementById("cardPresetMinBtn")?.addEventListener("click", () => window.__jrApplyCardPreset("minimal"));
   document.getElementById("cardPresetBalBtn")?.addEventListener("click", () => window.__jrApplyCardPreset("balanced"));
   document.getElementById("cardPresetFullBtn")?.addEventListener("click", () => window.__jrApplyCardPreset("full"));
+  document.getElementById("gridDensitySelect")?.addEventListener("change", (e) => {
+    applyGridDensity(e.target.value);
+    if (JOBS.length) renderJobs();
+  });
+  document.getElementById("jdBackHomeBtn")?.addEventListener("click", () => {
+    document.title = "Job Radar — משרות הייטק פתוחות ומעקב הגשות";
+    window.openJobsView(true);
+  });
+
+  // Searchable Multi-Select Company Filter Popover
+  const compBtn = document.getElementById("companyTriggerBtn"), compPop = document.getElementById("companyPopover");
+  if (compBtn && compPop) {
+    compBtn.onclick = (e) => {
+      e.stopPropagation();
+      const open = compPop.style.display === "block";
+      compPop.style.display = open ? "none" : "block";
+      compBtn.setAttribute("aria-expanded", String(!open));
+      if (!open) {
+        renderCompanyPickerList(document.getElementById("companySearchInput")?.value || "");
+        setTimeout(() => document.getElementById("companySearchInput")?.focus(), 20);
+      }
+    };
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#companyPickerWrap")) { compPop.style.display = "none"; compBtn.setAttribute("aria-expanded", "false"); }
+    });
+  }
+  document.getElementById("companySearchInput")?.addEventListener("input", (e) => renderCompanyPickerList(e.target.value));
+  document.getElementById("companyClearBtn")?.addEventListener("click", () => {
+    SELECTED_COMPANIES.clear();
+    updateCompanyTriggerUI();
+    renderCompanyPickerList(document.getElementById("companySearchInput")?.value || "");
+    renderJobs();
+  });
+
+  // Popstate support for shared ?job=<id> links and browser Back/Forward
+  window.addEventListener("popstate", () => {
+    const jid = new URLSearchParams(window.location.search).get("job");
+    if (jid) window.openJobDetailPage(jid, { skipPush: true });
+    else {
+      document.title = "Job Radar — משרות הייטק פתוחות ומעקב הגשות";
+      window.openJobsView(false);
+    }
+  });
   document.getElementById("cardResetOrderBtn")?.addEventListener("click", () => {
     CARD_BLOCK_ORDER = [...DEFAULT_BLOCK_ORDER];
     try { localStorage.setItem("jr_card_order_v14", JSON.stringify(CARD_BLOCK_ORDER)); } catch {}
@@ -3858,13 +4309,19 @@
     );
   });
 
-  // Boot initial v14 state + apply default saved preset if set (defer hidden Customize tab until opened)
+  // Boot initial v14.3 state + apply compact multi-tile grid + deep-link ?job=<id> detection!
   window.setUiMode("unified", true);
+  applyGridDensity(GRID_DENSITY);
   syncMultiPillUI();
   updateLocTriggerUI();
+  updateCompanyTriggerUI();
   renderSearchPresetsUI();
   applyMood(CURRENT_MOOD, false);
-  if (DEFAULT_PRESET_ID) {
+  const initialSharedJobId = new URLSearchParams(window.location.search).get("job");
+  if (initialSharedJobId) {
+    window.openJobDetailPage(initialSharedJobId, { isOrigin: true, skipPush: true });
+  }
+  if (DEFAULT_PRESET_ID && !initialSharedJobId) {
     const dp = SEARCH_PRESETS.find((x) => x.id === DEFAULT_PRESET_ID);
     if (dp) setTimeout(() => applyPreset(dp), 250);
   }

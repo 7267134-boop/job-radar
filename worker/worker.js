@@ -91,9 +91,10 @@ function isOriginAllowed(request, env) {
   return true;
 }
 
-const WORKER_VERSION = "14.2.0-perf-dynamic";
+const WORKER_VERSION = "14.3.0-muse-shareable";
 const EDGE_CACHE_KEY_PUBLIC_JOBS = "https://cache.job-radar.internal/v1/jobs/public";
 const EDGE_CACHE_KEY_PUBLIC_JOBS_FAST = "https://cache.job-radar.internal/v1/jobs/public?limit=30";
+const EDGE_CACHE_KEY_PUBLIC_JOB_PREFIX = "https://cache.job-radar.internal/v1/jobs/item/";
 const EDGE_CACHE_KEY_PUBLIC_HEALTH = "https://cache.job-radar.internal/v1/health/public";
 const EDGE_CACHE_KEY_COMPANY_LOGOS = "https://cache.job-radar.internal/v1/company-logos";
 
@@ -655,7 +656,7 @@ function detectDisqualifyingSeniorityOrYoe(raw) {
 async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") {
   let inserted = 0, merged = 0, rejected = 0, unchanged = 0;
   const now = new Date().toISOString();
-  const EXISTING_COLS = "id, title, company, url, location, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, simhash, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, publish_status, updated_at";
+  const EXISTING_COLS = "id, title, company, url, location, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, simhash, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, publish_status, updated_at";
 
   for (const raw of jobsList) {
     const title = stripHtmlBasic(raw.title || "").trim();
@@ -663,8 +664,10 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
     const url = (raw.url || raw.job_url || "").trim();
     if (!title || !company || !url || !/^https?:\/\//i.test(url)) continue;
 
+    const isClosedRow = /נסגרה|הוסרה|\bclosed\b|\bexpired\b/i.test(String(raw.freshness || ""));
+
     // Hard <=2 YOE & anti-non-tech gate for ALL ingestion sources (Direct ATS, Sheet, Telegram, API)
-    if (detectDisqualifyingSeniorityOrYoe({ ...raw, title, company })) {
+    if (!isClosedRow && detectDisqualifyingSeniorityOrYoe({ ...raw, title, company })) {
       rejected++;
       continue;
     }
@@ -679,6 +682,11 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
     const roleOverview = cleanHebrewArtifact(raw.role_overview || "");
     const reqMust = cleanHebrewArtifact(raw.requirements_must || "");
     const reqNice = cleanHebrewArtifact(raw.requirements_nice || "");
+    const summaryEn = String(raw.summary_en || "").trim().slice(0, 320);
+    const roleOverviewEn = String(raw.role_overview_en || "").trim().slice(0, 1200);
+    const reqMustEn = String(raw.requirements_must_en || "").trim().slice(0, 1600);
+    const reqNiceEn = String(raw.requirements_nice_en || "").trim().slice(0, 800);
+    const origDateSrc = String(raw.original_date_source || "").trim().slice(0, 80);
     const agencyFlag = detectAgencyFlag({ company, title, summary_he: summaryHe, url });
     const simhash = computeSimpleSimhash(`${company} ${title} ${reqSkills}`);
     const normDate = normalizeIsoDate(raw.published_date);
@@ -714,6 +722,14 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
       }
     }
 
+    if (isClosedRow) {
+      if (existing && existing.publish_status !== "rejected") {
+        await env.DB.prepare("UPDATE jobs SET publish_status = 'rejected', freshness = 'נסגרה/הוסרה', updated_at = ? WHERE id = ?").bind(now, existing.id).run();
+      }
+      rejected++;
+      continue;
+    }
+
     if (existing) {
       // Tombstone guard: NEVER re-insert or resurrect a permanently rejected >=3 YOE / non-tech job!
       if (existing.publish_status === "rejected") {
@@ -739,7 +755,10 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
       const bestDirect = (bestTier <= 2 || existing.is_direct_ats || directAts) ? 1 : 0;
       const bestAgency = (bestTier === 5 || agencyFlag) ? 1 : 0;
       const prevNormDate = normalizeIsoDate(existing.published_date);
-      const bestDate = (normDate && (!prevNormDate || normDate > prevNormDate)) ? normDate : (prevNormDate || existing.published_date);
+      // Anti-Repost Contract (Doc 08 / Doc 12 Muse): ALWAYS preserve the EARLIER original published_date!
+      const bestDate = (prevNormDate && (!normDate || prevNormDate <= normDate))
+        ? prevNormDate
+        : (normDate || prevNormDate || existing.published_date);
       const bestFreshness = raw.freshness || existing.freshness;
       const bestReq = reqSkills || existing.required_skills || "";
       const bestNice = niceSkills || existing.nice_to_have_skills || "";
@@ -748,6 +767,11 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
       const bestOverview = pickBestStructuredText(roleOverview, existing.role_overview);
       const bestMust = pickBestStructuredText(reqMust, existing.requirements_must);
       const bestNiceReq = pickBestStructuredText(reqNice, existing.requirements_nice);
+      const bestSummaryEn = summaryEn || existing.summary_en || "";
+      const bestOverviewEn = roleOverviewEn || existing.role_overview_en || "";
+      const bestMustEn = reqMustEn || existing.requirements_must_en || "";
+      const bestNiceEn = reqNiceEn || existing.requirements_nice_en || "";
+      const bestOrigDateSrc = origDateSrc || existing.original_date_source || "";
       const nextStatus = isCompleteHebrewJob({ summary_he: bestSummary, role_overview: bestOverview, requirements_must: bestMust })
         ? "published"
         : (existing.publish_status === "published" ? "published" : "pending_enrich");
@@ -790,6 +814,11 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
         String(existing.role_overview || "") === String(bestOverview || "") &&
         String(existing.requirements_must || "") === String(bestMust || "") &&
         String(existing.requirements_nice || "") === String(bestNiceReq || "") &&
+        String(existing.summary_en || "") === String(bestSummaryEn || "") &&
+        String(existing.role_overview_en || "") === String(bestOverviewEn || "") &&
+        String(existing.requirements_must_en || "") === String(bestMustEn || "") &&
+        String(existing.requirements_nice_en || "") === String(bestNiceEn || "") &&
+        String(existing.original_date_source || "") === String(bestOrigDateSrc || "") &&
         String(existing.publish_status || "") === String(nextStatus || "");
 
       if (isUnchanged) {
@@ -798,8 +827,8 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
       }
 
       await env.DB.prepare(
-        "UPDATE jobs SET title = ?, company = ?, url = ?, location = ?, sources_json = ?, source_urls_json = ?, primary_source = ?, access_tier = ?, published_date = ?, freshness = ?, repost_count = ?, simhash = ?, is_direct_ats = ?, agency_flag = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, publish_status = ?, updated_at = ? WHERE id = ?"
-      ).bind(title, company, bestUrl, bestLocation, nextSourcesJson, nextSourceUrlsJson, bestPrimarySource, bestTier, bestDate, bestFreshness, repostCount, simhash, bestDirect, bestAgency, bestReq, bestNice, bestMinYrs, bestSummary, bestOverview, bestMust, bestNiceReq, nextStatus, now, existing.id).run();
+        "UPDATE jobs SET title = ?, company = ?, url = ?, location = ?, sources_json = ?, source_urls_json = ?, primary_source = ?, access_tier = ?, published_date = ?, freshness = ?, repost_count = ?, simhash = ?, is_direct_ats = ?, agency_flag = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, summary_en = ?, role_overview_en = ?, requirements_must_en = ?, requirements_nice_en = ?, original_date_source = ?, publish_status = ?, updated_at = ? WHERE id = ?"
+      ).bind(title, company, bestUrl, bestLocation, nextSourcesJson, nextSourceUrlsJson, bestPrimarySource, bestTier, bestDate, bestFreshness, repostCount, simhash, bestDirect, bestAgency, bestReq, bestNice, bestMinYrs, bestSummary, bestOverview, bestMust, bestNiceReq, bestSummaryEn, bestOverviewEn, bestMustEn, bestNiceEn, bestOrigDateSrc, nextStatus, now, existing.id).run();
       merged++;
     } else {
       const id = crypto.randomUUID();
@@ -812,8 +841,8 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
         ? new Date(Date.parse(discRaw.replace(" ", "T"))).toISOString()
         : now;
       await env.DB.prepare(
-        `INSERT INTO jobs (id, canonical_key, canonical_url, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, simhash, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, sources_json, source_urls_json, primary_source, access_tier, priority, publish_status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO jobs (id, canonical_key, canonical_url, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, simhash, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, sources_json, source_urls_json, primary_source, access_tier, priority, publish_status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).bind(
         id, cKey, cUrl, title, company, url,
         raw.location || "Israel", raw.work_mode || "Hybrid", levelVal,
@@ -821,6 +850,7 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan") 
         raw.freshness || "עדכני: 3-7 ימים", normDate || now.slice(0, 10),
         firstSeenIso, simhash, directAts, agencyFlag,
         reqSkills, niceSkills, minYears, summaryHe, roleOverview, reqMust, reqNice,
+        summaryEn, roleOverviewEn, reqMustEn, reqNiceEn, origDateSrc,
         JSON.stringify([srcName]), JSON.stringify(sourceUrls), srcName, incomingRank.tier,
         raw.priority || "בינונית", initStatus, now, now
       ).run();
@@ -2843,6 +2873,69 @@ export default {
         });
       }
 
+      // Single Shareable Job Endpoint (O(1) PK/UNIQUE lookup, 1 rows_read, Edge-cached 180s!)
+      if (path.startsWith("/api/jobs/public/") && request.method === "GET") {
+        const rawKey = decodeURIComponent(path.slice("/api/jobs/public/".length)).trim().slice(0, 120);
+        if (!rawKey) return json({ error: "Missing job id" }, 400, request, env);
+        const itemCacheKey = EDGE_CACHE_KEY_PUBLIC_JOB_PREFIX + encodeURIComponent(rawKey);
+        return withCorsSafeEdgeCache(request, env, ctx, itemCacheKey, 180, async () => {
+          const PUB_COLS = "id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at";
+          let j = await env.DB.prepare(`SELECT ${PUB_COLS} FROM jobs WHERE id = ? AND publish_status = 'published' LIMIT 1`).bind(rawKey).first();
+          if (!j) {
+            j = await env.DB.prepare(`SELECT ${PUB_COLS} FROM jobs WHERE canonical_key = ? AND publish_status = 'published' LIMIT 1`).bind(rawKey.toLowerCase()).first();
+          }
+          if (!j) return { __rawResponse: json({ error: "Job not found" }, 404, request, env) };
+          const sources = safeJsonParse(j.sources_json, []);
+          const sourceUrls = safeJsonParse(j.source_urls_json, {});
+          const primarySource = j.primary_source || (Array.isArray(sources) && sources[0]) || inferPublisherName(j.url);
+          if (j.url && !Object.keys(sourceUrls).length) sourceUrls[primarySource] = j.url;
+          const pubRank = rankPublisherUrl(j.url, primarySource, j.company, j.summary_he);
+          return {
+            job: {
+              id: j.id,
+              canonical_key: j.canonical_key,
+              title: j.title,
+              company: j.company,
+              url: j.url,
+              location: j.location,
+              work_mode: j.work_mode,
+              level: j.level,
+              scope: j.scope,
+              domain: j.domain,
+              freshness: j.freshness,
+              published_date: j.published_date,
+              first_seen_at: j.first_seen_at,
+              repost_count: j.repost_count,
+              is_direct_ats: j.is_direct_ats,
+              agency_flag: j.agency_flag,
+              required_skills: j.required_skills,
+              nice_to_have_skills: j.nice_to_have_skills,
+              min_years_exp: j.min_years_exp,
+              summary_he: cleanHebrewArtifact(j.summary_he),
+              role_overview: cleanHebrewArtifact(j.role_overview),
+              requirements_must: cleanHebrewArtifact(j.requirements_must),
+              requirements_nice: cleanHebrewArtifact(j.requirements_nice),
+              summary_en: j.summary_en || "",
+              role_overview_en: j.role_overview_en || "",
+              requirements_must_en: j.requirements_must_en || "",
+              requirements_nice_en: j.requirements_nice_en || "",
+              original_date_source: j.original_date_source || "",
+              sources: Array.isArray(sources) ? sources : [],
+              source_urls: sourceUrls,
+              primary_source: primarySource,
+              access_tier: j.access_tier || pubRank.tier,
+              no_login_direct: pubRank.no_login,
+              priority: j.priority,
+              updated_at: j.updated_at,
+              stage: "new",
+              applied: false,
+              starred: false,
+              hidden: false,
+            }
+          };
+        });
+      }
+
       // Public Read-Only Guest Jobs Endpoint (CORS-Safe Edge Cache 180s, lean JSON, optional ?limit=30&offset=0 fast boot!)
       if (path === "/api/jobs/public" && request.method === "GET") {
         const reqLimitRaw = url.searchParams.get("limit");
@@ -2859,7 +2952,7 @@ export default {
           const dbLimit = isFastFirstPage ? 50 : Math.min(500, limitVal + offsetVal + 30);
           const [jobsRes, cntRow] = await Promise.all([
             env.DB.prepare(
-              "SELECT id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15 ORDER BY updated_at DESC LIMIT ?"
+              "SELECT id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15 ORDER BY updated_at DESC LIMIT ?"
             ).bind(dbLimit).all(),
             isFastFirstPage
               ? env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first()
@@ -2897,6 +2990,11 @@ export default {
                 role_overview: cleanHebrewArtifact(j.role_overview),
                 requirements_must: cleanHebrewArtifact(j.requirements_must),
                 requirements_nice: cleanHebrewArtifact(j.requirements_nice),
+                summary_en: j.summary_en || "",
+                role_overview_en: j.role_overview_en || "",
+                requirements_must_en: j.requirements_must_en || "",
+                requirements_nice_en: j.requirements_nice_en || "",
+                original_date_source: j.original_date_source || "",
                 sources: Array.isArray(sources) ? sources : [],
                 source_urls: sourceUrls,
                 primary_source: primarySource,
@@ -2932,7 +3030,7 @@ export default {
         if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
         const [jobsRes, stRes, rulesRes] = await Promise.all([
           env.DB.prepare(
-            "SELECT id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15 ORDER BY updated_at DESC LIMIT 1500"
+            "SELECT id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15 ORDER BY updated_at DESC LIMIT 1500"
           ).all(),
           env.DB.prepare("SELECT * FROM user_job_state WHERE user_id = ?").bind(auth.uid).all(),
           env.DB.prepare("SELECT * FROM user_hide_rules WHERE user_id = ? ORDER BY created_at DESC").bind(auth.uid).all(),
@@ -2973,6 +3071,11 @@ export default {
             role_overview: cleanHebrewArtifact(j.role_overview),
             requirements_must: cleanHebrewArtifact(j.requirements_must),
             requirements_nice: cleanHebrewArtifact(j.requirements_nice),
+            summary_en: j.summary_en || "",
+            role_overview_en: j.role_overview_en || "",
+            requirements_must_en: j.requirements_must_en || "",
+            requirements_nice_en: j.requirements_nice_en || "",
+            original_date_source: j.original_date_source || "",
             sources: Array.isArray(sources) ? sources : [],
             source_urls: sourceUrls,
             primary_source: primarySource,
