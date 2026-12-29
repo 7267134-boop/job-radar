@@ -11,7 +11,7 @@
   function announceReady() {
     postToPage({
       type: "JOB_RADAR_EXT_READY",
-      version: "10.8.0",
+      version: "12.0.0",
       caps: ["autofill", "autofill_toggle", "universal_fallback", "qa_bank_60", "bilingual_names", "cv_attach", "cv_drive_direct", "cv_indexeddb_vault", "alerts_digest", "since_last_ack", "saved_watchlist", "inline_job_details", "quick_copy_answers", "batch", "observer", "crm_sync", "clipper", "mood_sync", "preset_sync", "antibot_v10"]
     });
   }
@@ -110,8 +110,8 @@
         const hideCount = resp?.hide_count ?? (payload.hide_rules ? payload.hide_rules.length : 0);
         const syncedAt = resp?.synced_at ?? Date.now();
         // Emit canonical JOB_RADAR_SYNC_OK plus legacy JOB_RADAR_EXT_ACK
-        postToPage({ type: "JOB_RADAR_SYNC_OK", version: "10.8.0", qa_count: qaCount, hide_count: hideCount, synced_at: syncedAt });
-        postToPage({ type: "JOB_RADAR_EXT_ACK", version: "10.8.0", qa_count: qaCount, hide_count: hideCount });
+        postToPage({ type: "JOB_RADAR_SYNC_OK", version: "12.0.0", qa_count: qaCount, hide_count: hideCount, synced_at: syncedAt });
+        postToPage({ type: "JOB_RADAR_EXT_ACK", version: "12.0.0", qa_count: qaCount, hide_count: hideCount });
       });
       return;
     }

@@ -28,6 +28,9 @@
     minJobsPerNotif: 1,        // Min accumulated new jobs before desktop alert fires
     maxJobsPerDigest: 10,      // Max jobs summarized per reminder
     alertMinScore: 70,
+    highMatchThreshold: 80,
+    alertHighMatchOnly: false,
+    alertTypes: [],
     alertMaxAgeHours: 48,
     alertMaxDistanceKm: 45,
     alertDirectOnly: false,
@@ -43,6 +46,8 @@
     uiMood: "calm",
     bgMode: "company_mix",
     uiTheme: "light",
+    jobSortBy: "score_desc",   // "score_desc" | "newest" | "oldest" | "company_quality" | "smart_combo" | "distance" | "company_az"
+    cardViewMode: "grid",      // "grid" | "list" | "compact"
     showHelpDots: true,
     quietHoursEnabled: true,
     quietStart: "22:00",
@@ -583,11 +588,11 @@
     {
       id: "availability_shifts",
       category: "availability",
-      labelHe: "זמינות למשמרות / ערב / סופ״ש",
+      labelHe: "זמינות למשמרות / ערב / סופ״ש ושבת",
       controlTypes: ["radio", "select", "checkbox", "combobox"],
-      keywordsHe: ["משמרות", "עבודה בלילה", "סופ\"ש", "משמרות 24/7"],
-      keywordsEn: ["shifts", "night shift", "weekend", "24/7", "flexible hours", "on-call"],
-      regex: ["(shift|evening|night|weekend|24/7|on.?call).{0,15}(work|available|willing)?", "משמרות|עבודה ב(ערב|לילה|סופ.?ש)"],
+      keywordsHe: ["משמרות", "עבודה בלילה", "סופ\"ש", "סופי שבוע", "שבת", "חגים", "משמרות 24/7"],
+      keywordsEn: ["shifts", "shift-based", "night shift", "weekend", "weekends", "shabbat", "holidays", "24/7", "flexible hours", "on-call"],
+      regex: ["(shift|evening|night|weekend|shabbat|holiday|24/7|on.?call).{0,18}(work|available|willing|day2day)?", "משמרות|עבודה ב(ערב|לילה|סופ.?ש|שבת|חגים)"],
       answer: { text: "Yes, flexible", textHe: "כן, גמיש", selectAliases: ["Yes", "כן", "Flexible", "גמיש"], boolean: true },
       autoFillAllowed: false,
       priority: 78,
@@ -624,9 +629,9 @@
       category: "location",
       labelHe: "עיר / מיקום מגורים (City)",
       controlTypes: ["text", "combobox", "select"],
-      keywordsHe: ["עיר מגורים", "מקום מגורים", "יישוב", "מיקום"],
+      keywordsHe: ["עיר", "עיר בארץ", "עיר מגורים", "מקום מגורים", "יישוב", "מיקום"],
       keywordsEn: ["current location", "city", "where are you located", "residence"],
-      regex: ["(current.{0,8}location|\\bcity\\b|where do you live|residence)", "עיר מגורים|מקום מגורים|יישוב"],
+      regex: ["(current.{0,8}location|\\bcity\\b|where do you live|residence)", "^עיר\\b|עיר (בארץ|מגורים)|מקום מגורים|יישוב"],
       answer: { text: "{{profile.city||Lod, Israel}}", textHe: "{{profile.city||לוד, ישראל}}", selectAliases: ["Lod", "Lod, Israel", "לוד", "Center", "מרכז", "Tel Aviv District", "Israel"] },
       autoFillAllowed: true,
       priority: 84,
@@ -677,10 +682,10 @@
       id: "english_level",
       category: "academic",
       labelHe: "רמת אנגלית (English Proficiency)",
-      controlTypes: ["select", "radio", "combobox", "text"],
+      controlTypes: ["select", "radio", "combobox", "checkbox", "text"],
       keywordsHe: ["רמת אנגלית", "אנגלית ברמה"],
-      keywordsEn: ["english proficiency", "english level", "fluent in english"],
-      regex: ["english.{0,15}(level|proficien|fluen)", "רמת אנגלית|אנגלית ברמה"],
+      keywordsEn: ["english proficiency", "english level", "fluent in english", "native or high-level of english", "high-level of english", "high level of english"],
+      regex: ["english.{0,15}(level|proficien|fluen)|(native|high[- ]?level|fluent).{0,12}(of )?english", "רמת אנגלית|אנגלית ברמה"],
       answer: { text: "High / Fluent", textHe: "גבוהה מאוד", selectAliases: ["Fluent", "High", "Advanced", "Professional", "גבוהה", "גבוהה מאוד", "Yes", "כן"], boolean: true },
       autoFillAllowed: true,
       priority: 80,
@@ -705,8 +710,8 @@
       labelHe: "פרופיל LinkedIn",
       controlTypes: ["text", "url"],
       keywordsHe: ["לינקדאין", "פרופיל לינקדאין"],
-      keywordsEn: ["linkedin", "linkedin profile", "linkedin url"],
-      regex: ["linkedin", "לינקדאין"],
+      keywordsEn: ["linkedin", "linkedin profile", "linkedin url", "professional site url"],
+      regex: ["linkedin|professional.{0,8}site.{0,8}url", "לינקדאין"],
       answer: { text: "{{profile.linkedin||}}" },
       autoFillAllowed: true,
       priority: 97,
@@ -739,13 +744,41 @@
       source: "default"
     },
     {
+      id: "role_title_applied",
+      category: "links",
+      labelHe: "שם המשרה המבוקשת (לטפסי משרה כלליים)",
+      controlTypes: ["textarea", "text"],
+      keywordsHe: ["משרה", "שם המשרה", "תפקיד מבוקש"],
+      keywordsEn: ["position applying for", "role applying for", "job title applying"],
+      regex: ["^משרה(\\s|$)|(שם ה?משרה|תפקיד מבוקש)", "(position|role|job title).{0,12}applying"],
+      negativeRegex: ["האם|למה|מדוע|ספר|ניסיון|תיאור|הערה|הודעה|שכר|זמינות|מילואים|why|describe|salary"],
+      answer: { text: "{title}", textHe: "{title}" },
+      autoFillAllowed: true,
+      priority: 88,
+      source: "default"
+    },
+    {
+      id: "headline_short",
+      category: "links",
+      labelHe: "כותרת מקצועית קצרה (Headline)",
+      controlTypes: ["text"],
+      keywordsHe: ["כותרת מקצועית"],
+      keywordsEn: ["headline", "professional headline"],
+      regex: ["^headline$|professional headline", "כותרת מקצועית"],
+      answer: { text: "{{profile.degree||B.Sc. Computer Science Student}}", textHe: "{{profile.degree||סטודנט למדעי המחשב}}" },
+      autoFillAllowed: false,
+      priority: 74,
+      source: "default"
+    },
+    {
       id: "cover_letter_dynamic",
       category: "links",
-      labelHe: "מכתב מקדים / הערות נוספות",
+      labelHe: "מכתב מקדים / תקציר / הערה אישית",
       controlTypes: ["textarea"],
-      keywordsHe: ["מכתב מקדים", "הערות נוספות", "ספר על עצמך", "מידע נוסף"],
-      keywordsEn: ["cover letter", "why do you want", "tell us about yourself", "additional information", "anything else", "why are you interested"],
-      regex: ["(cover letter|why do you want|why are you interested|tell us about yourself|additional info|anything else)", "מכתב מקדים|הערות נוספות|ספר על עצמך|מידע נוסף"],
+      keywordsHe: ["מכתב מקדים", "הערה אישית", "הערות נוספות", "ספר על עצמך", "מידע נוסף", "תקציר"],
+      keywordsEn: ["cover letter", "personal note", "summary", "why do you want", "tell us about yourself", "additional information", "anything else", "why are you interested"],
+      regex: ["(cover letter|personal note|\\bsummary\\b|why do you want|why are you interested|what appeals to you|joining the .{0,25}team|tell us about yourself|additional info|anything else|\\bcomment\\b)", "מכתב מקדים|הערה אישית|הערות נוספות|ספר על עצמך|מידע נוסף"],
+      negativeRegex: ["blog|forum|review|feedback|bug|issue|ticket|תגובה לכתבה|משוב"],
       answer: { text: "{{profile.intro_template||Hi {company} team, I'm a B.Sc. Computer Science student at The Open University of Israel applying for the {title} role. I'd be glad to share relevant production projects and discuss how I can contribute.}}" },
       autoFillAllowed: false,
       priority: 72,
@@ -770,15 +803,15 @@
       id: "privacy_consent",
       category: "legal",
       labelHe: "אישור מדיניות פרטיות, תנאי שימוש ועיבוד נתונים (ללא דיוור)",
-      controlTypes: ["checkbox", "radio"],
-      keywordsHe: ["מדיניות הפרטיות", "מדיניות פרטיות", "תנאי השימוש", "תנאי שימוש", "שמירת נתונים", "שמירת פרטי", "מאשר שמירת", "קראתי ואני מאשר", "אני מאשר", "הסכמה לעיבוד", "מאגר המועמדים"],
-      keywordsEn: ["privacy policy", "privacy notice", "candidate privacy", "applicant privacy", "terms of service", "terms and conditions", "gdpr", "consent to process", "data processing", "retain my data", "i acknowledge", "i agree to the", "i have read and agree", "i confirm that"],
+      controlTypes: ["checkbox", "radio", "combobox", "select"],
+      keywordsHe: ["מדיניות הפרטיות", "מדיניות פרטיות", "תנאי השימוש", "תנאי שימוש", "שמירת נתונים", "שמירת פרטי", "מאשר שמירת", "קראתי ואני מאשר", "אני מאשר", "הסכמה לעיבוד", "מאגר המועמדים", "שמירת קורות החיים"],
+      keywordsEn: ["privacy policy", "privacy notice", "recruitment privacy", "candidate privacy", "applicant privacy", "terms of service", "terms and conditions", "gdpr", "consent to process", "data processing", "retain my data", "i acknowledge", "i agree to the", "i have read and agree", "i confirm that"],
       regex: [
         "(privacy.{0,12}(policy|notice|statement)|terms.{0,12}(use|service|conditions)|gdpr|data.{0,10}process|consent.{0,22}(process|store|retain|collect)|i (acknowledge|confirm|agree|have read).{0,30}(privacy|terms|policy|accurate|true|data))",
-        "מדיניות ה?פרטיות|תנאי ה?שימוש|קראתי.{0,12}(ומאשר|ואני מאשר)|מאשר.{0,20}(שמירת|עיבוד|תנאי|פרטיות|מאגר|נכונות)|הסכמה.{0,12}(לשמירת|לעיבוד)"
+        "מדיניות ה?פרטיות|תנאי ה?שימוש|קראתי.{0,12}(ומאשר|ואני מאשר)|מאשר.{0,20}(שמירת|עיבוד|תנאי|פרטיות|מאגר|נכונות)|הסכמה.{0,12}(לשמירת|לעיבוד)|שמירת קורות החיים.{0,12}מאגר"
       ],
-      negativeRegex: ["newsletter|marketing|promotional|future offers|commercial|דיוור|שיווקי|ניוזלטר|פרסומי|background.{0,8}check|בדיקת רקע|non.?compete|אי.?תחרות"],
-      answer: { text: "Yes", textHe: "כן", selectAliases: ["Yes", "כן", "I agree", "Agree", "Accept", "מאשר", "אני מאשר"], boolean: true },
+      negativeRegex: ["newsletter|marketing|promotional|future offers|future.{0,12}(job|opportunit)|contact me about future|talent community|text message|sms|consent\\[marketing\\]|commercial|job posting notification|career opportunit|fbclc_emailenabled|fbclc_campaignemailenabled|דיוור|שיווקי|הצעות שיווקיות|חומר פרסומי|ניוזלטר|פרסומי|background.{0,8}check|בדיקת רקע|non.?compete|אי.?תחרות"],
+      answer: { text: "Yes", textHe: "כן", selectAliases: ["Yes", "כן", "I agree", "Agree", "Accept", "I confirm", "מאשר", "אני מאשר"], boolean: true },
       autoFillAllowed: true,
       priority: 92,
       source: "default"
@@ -786,14 +819,27 @@
     {
       id: "marketing_opt_in",
       category: "legal",
-      labelHe: "סירוב לדיוור שיווקי",
-      controlTypes: ["checkbox"],
-      keywordsHe: ["דיוור", "שיווקי", "ניוזלטר"],
-      keywordsEn: ["newsletter", "marketing", "promotional", "future offers"],
-      regex: ["(newsletter|marketing|promotional|future offers)", "דיוור|שיווקי|ניוזלטר"],
-      answer: { boolean: false },
+      labelHe: "סירוב לדיוור שיווקי / הצעות עתידיות",
+      controlTypes: ["checkbox", "radio"],
+      keywordsHe: ["דיוור", "שיווקי", "ניוזלטר", "הצעות שיווקיות", "עדכונים שיווקיים", "חומר פרסומי"],
+      keywordsEn: ["newsletter", "marketing", "promotional", "future offers", "future job opportunities", "mailing consent", "talent community", "receive new job posting notifications", "hear more about career opportunities"],
+      regex: ["(newsletter|marketing|promotional|future offers|future.{0,12}(job|opportunit)|contact me about future|talent community|text message consent|mailing.?consent|consent\\[marketing\\]|job posting notification|hear more about career|fbclc_emailenabled|fbclc_campaignemailenabled)", "דיוור|שיווקי|ניוזלטר|הצעות שיווקיות|חומר פרסומי"],
+      answer: { text: "No", textHe: "לא", selectAliases: ["No", "לא"], boolean: false },
       autoFillAllowed: true,
-      priority: 93,
+      priority: 94,
+      source: "default"
+    },
+    {
+      id: "ai_integrity_pledge",
+      category: "legal",
+      labelHe: "הצהרת כתיבה עצמית / אי-שימוש ב-AI (ידני בלבד)",
+      controlTypes: ["combobox", "select", "radio", "checkbox"],
+      keywordsHe: ["במילים שלך", "ללא בינה מלאכותית", "מקוריות"],
+      keywordsEn: ["use only my own words", "plagiarism", "use of ai", "ai generated content"],
+      regex: ["own words|plagiarism|use of ai|ai[- ]?generated", "ללא בינה מלאכותית|במילים שלך"],
+      answer: { text: "", textHe: "" },
+      autoFillAllowed: false,
+      priority: 95,
       source: "default"
     },
     {
@@ -1066,8 +1112,178 @@
     return Array.from(result.values()).slice(0, 140);
   }
 
+  // Exact 7-category -> 25-sub-category hierarchy synced with Job Radar web app (scoring_engine.js)
+  const JOB_TAXONOMY = [
+    {
+      id: "dev", emoji: "💻", labelHe: "פיתוח תוכנה",
+      subs: [
+        { id: "fullstack", labelHe: "Fullstack", kw: ["fullstack", "full-stack", "full stack", "פולסטאק", "פיתוח ווב", "web developer"] },
+        { id: "backend", labelHe: "Backend / צד שרת", kw: ["backend", "back-end", "server side", "node.js", "nestjs", "fastapi", "django", "spring boot", "c#", ".net", "golang", "microservices", "בקאנד", "צד שרת"] },
+        { id: "frontend", labelHe: "Frontend / React", kw: ["frontend", "front-end", "react", "angular", "vue", "next.js", "tailwind", "ui developer", "פרונטאנד", "צד לקוח"] },
+        { id: "embedded", labelHe: "Embedded / C / C++", kw: ["embedded", "firmware", "rtos", "bare metal", "low level", "low-level", "linux kernel", "device driver", "c++", "stm32", "esp32", "אמבדד", "תכנות מערכות"] },
+        { id: "mobile", labelHe: "מובייל", kw: ["android", "ios", "swift", "kotlin", "flutter", "react native", "mobile developer", "מובייל", "אנדרואיד"] },
+        { id: "general_swe", labelHe: "סטודנט / ג׳וניור תוכנה", kw: ["software engineer", "software developer", "swe", "computer science", "סטודנט תוכנה", "מדעי המחשב", "מפתח תוכנה", "מהנדס תוכנה"] }
+      ]
+    },
+    {
+      id: "cyber", emoji: "🛡️", labelHe: "סייבר ואבטחת מידע",
+      subs: [
+        { id: "soc", labelHe: "SOC / Blue Team", kw: ["soc", "blue team", "siem", "soar", "edr", "xdr", "mdr", "splunk", "sentinel", "qradar", "chronicle", "cortex", "incident response", "alert triage", "אנליסט סייבר", "מרכז בקרה", "הגנת סייבר"] },
+        { id: "pentest", labelHe: "Pentest / AppSec", kw: ["pentest", "penetration test", "pentester", "red team", "offensive", "appsec", "application security", "owasp", "burp", "bug bounty", "devsecops", "בדיקות חדירה", "סייבר התקפי"] },
+        { id: "research", labelHe: "מחקר אבטחה ומלוור", kw: ["security research", "security researcher", "malware", "reverse engineering", "ghidra", "ida pro", "exploit", "vulnerability research", "binary analysis", "חוקר אבטחה", "ניתוח נוזקות"] },
+        { id: "grc", labelHe: "GRC / IAM / ציות", kw: ["grc", "iam", "identity", "access management", "okta", "entra", "cyberark", "iso 27001", "soc 2", "gdpr", "compliance", "dlp", "ניהול זהויות", "רגולציה", "ציות"] },
+        { id: "cloud_sec", labelHe: "אבטחת ענן", kw: ["cloud security", "cloudsec", "cnapp", "cspm", "devsecops", "wiz", "upwind", "orca", "aqua", "kubernetes security", "aws security", "אבטחת ענן"] },
+        { id: "threat_intel", labelHe: "Threat Intel / רשתות", kw: ["threat intel", "threat intelligence", "threat hunting", "dfir", "forensics", "osint", "mitre att&ck", "firewall", "check point", "fortinet", "palo alto", "waf", "מודיעין איומים", "אבטחת רשתות"] }
+      ]
+    },
+    {
+      id: "qa", emoji: "🧪", labelHe: "QA ואוטומציה",
+      subs: [
+        { id: "qa_auto", labelHe: "QA אוטומציה / SDET", kw: ["qa automation", "automation engineer", "sdet", "playwright", "selenium", "cypress", "appium", "pytest", "בדיקות אוטומטיות", "מהנדס אוטומציה"], domains: ["qa automation & sdet"] },
+        { id: "qa_manual", labelHe: "QA ידני / V&V", kw: ["manual qa", "manual testing", "manual tester", "quality assurance", "v&v", "verification & validation", "verification and validation", "test plan", "stp", "std", "jira", "בודק תוכנה", "בדיקות ידניות", "בדיקות תוכנה"], domains: ["qa manual"] },
+        { id: "rpa", labelHe: "RPA ואוטומציה עסקית", kw: ["rpa", "uipath", "power automate", "n8n", "zapier", "scripting", "workflow automation", "אוטומציה ארגונית"], domains: ["automation & scripting / rpa"] }
+      ]
+    },
+    {
+      id: "it", emoji: "☁️", labelHe: "DevOps, ענן ו-IT",
+      subs: [
+        { id: "devops", labelHe: "DevOps / SRE / Cloud", kw: ["devops", "sre", "site reliability", "kubernetes", "k8s", "terraform", "docker", "aws", "azure", "gcp", "ci/cd", "תשתיות ענן", "דבאופס"], domains: ["devops & cloud"] },
+        { id: "helpdesk", labelHe: "Helpdesk / תמיכה", kw: ["helpdesk", "help desk", "it support", "service desk", "desktop support", "tier 1", "tier 2", "technical support", "customer support engineer", "linux support", "it representative", "active directory", "m365", "תמיכה טכנית", "הלפדסק", "טכנאי מחשבים"], domains: ["it & helpdesk / noc"] },
+        { id: "noc", labelHe: "NOC / OCC / ניטור 24/7", kw: ["noc", "occ", "monitoring", "monitoring analyst", "grafana", "kibana", "datadog", "24/7", "מוקד ניטור", "שליטה ובקרה", "בקר רשת", "טכנאי noc"], domains: [] },
+        { id: "sysadmin", labelHe: "SysAdmin / רשתות / IP", kw: ["sysadmin", "system administrator", "system engineer", "network engineer", "vmware", "linux admin", "windows server", "cisco", "ccna", "טכנאי ip", "טכנאית ip", "טכנאי", "סיסטם", "מנהל רשתות"], domains: ["system admin & networking"] }
+      ]
+    },
+    {
+      id: "data", emoji: "📊", labelHe: "דאטה, BI ו-AI",
+      subs: [
+        { id: "data_bi", labelHe: "Data Analyst / BI", kw: ["data analyst", "operations analyst", "bi developer", "business intelligence", "power bi", "tableau", "looker", "sql", "analytics", "מעבדאטה", "python & data", "דאטה אנליסט", "אנליסט נתונים"], domains: ["data & bi"] },
+        { id: "data_eng", labelHe: "Data Engineer / ETL", kw: ["data engineer", "etl", "airflow", "dbt", "spark", "snowflake", "bigquery", "data pipeline", "מהנדס נתונים"], domains: [] },
+        { id: "algo_ai", labelHe: "AI / ML / אלגוריתמים", kw: ["machine learning", "deep learning", "ai engineer", "ml engineer", "llm", "genai", "nlp", "computer vision", "pytorch", "algorithm", "rag", "בינה מלאכותית", "אלגוריתמים"], domains: ["algorithms & ai/ml"] }
+      ]
+    },
+    {
+      id: "hardware", emoji: "⚙️", labelHe: "חומרה ושבבים",
+      subs: [
+        { id: "vlsi_fpga", labelHe: "VLSI / FPGA / ASIC", kw: ["vlsi", "fpga", "asic", "verilog", "systemverilog", "uvm", "rtl", "silicon", "chip design", "שבבים"] },
+        { id: "hw_val", labelHe: "אימות ובדיקות חומרה", kw: ["verification engineer", "validation", "board bringup", "oscilloscope", "lab engineer", "hw test", "אימות חומרה"] },
+        { id: "hw_elec", labelHe: "חומרה / רובוטיקה", kw: ["hardware engineer", "pcb", "electrical engineer", "robotics", "dsp", "מהנדס חומרה", "אלקטרוניקה", "רובוטיקה"] }
+      ]
+    },
+    {
+      id: "product", emoji: "🧭", labelHe: "מוצר ומערכות מידע",
+      subs: [
+        { id: "is_erp", labelHe: "SAP / Salesforce / ERP", kw: ["salesforce", "sap", "priority", "erp", "crm", "implementer", "servicenow", "מערכות מידע", "מיישם"] },
+        { id: "product", labelHe: "מוצר / APM / PMO", kw: ["product manager", "apm", "pmo", "project manager", "tech ops", "ניהול מוצר"] },
+        { id: "solutions", labelHe: "Solutions / Pre-Sale", kw: ["solutions engineer", "pre-sale", "presale", "sales engineer", "implementation", "הטמעה", "פריסייל"] },
+        { id: "defense", labelHe: "ביטחון ומגזר ציבורי", kw: ["defense", "rafael", "elbit", "iai", "government", "security clearance", "רפאל", "אלביט", "תעשייה אווירית", "ביטחון"] }
+      ]
+    }
+  ];
+
+  // Unified Web-Parity Taxonomy Classifier (eliminates 27/72 category mismatches between web, popup & background!)
+  const DOMAIN_TO_PARENT = {
+    "fullstack": "dev", "backend": "dev", "frontend": "dev",
+    "embedded / c / c++ / low-level": "dev", "mobile (android/ios)": "dev", "software student / general swe": "dev",
+    "cyber soc / blue team": "cyber", "pentest & appsec": "cyber", "security research / malware": "cyber", "grc & iam": "cyber",
+    "qa automation & sdet": "qa", "qa manual": "qa", "automation & scripting / rpa": "qa",
+    "devops & cloud": "it", "it & helpdesk / noc": "it", "system admin & networking": "it",
+    "data & bi": "data", "algorithms & ai/ml": "data",
+    "product / tech ops": "product", "defense / gov tech": "product"
+  };
+
+  function containsTokenSafe(hay, tok) {
+    if (!hay || !tok) return false;
+    const h = String(hay).toLowerCase();
+    const t = String(tok).toLowerCase();
+    if (/^[a-z0-9]+$/.test(t) && t.length <= 3) {
+      return new RegExp(`(?:^|[^a-z0-9])${t}(?:$|[^a-z0-9])`).test(h);
+    }
+    return h.includes(t);
+  }
+
+  function classifyJobTaxonomy(job) {
+    if (!job || typeof job !== "object") return { parentId: "dev", subId: "general_swe" };
+    const domLow = String(job.domain || "").trim().toLowerCase();
+    const titleLow = String(job.title || "").toLowerCase();
+    const bodyLow = `${job.required_skills || ""} ${job.summary_he || ""} ${job.requirements_must || ""}`.toLowerCase();
+
+    // 1. Exact API domain match gets strong base weight (matches web app scoring_engine.js!)
+    const mappedParent = DOMAIN_TO_PARENT[domLow] || "";
+    let best = null;
+    let bestScore = 0;
+
+    for (const parent of JOB_TAXONOMY) {
+      for (const sub of parent.subs) {
+        let sc = 0;
+        if (Array.isArray(sub.domains) && domLow && sub.domains.includes(domLow)) sc += 30;
+        else if (mappedParent && parent.id === mappedParent) sc += 12;
+
+        let titleHits = 0;
+        for (const k of sub.kw || []) {
+          if (containsTokenSafe(titleLow, k)) { sc += 14; titleHits++; }
+          else if (containsTokenSafe(domLow, k)) { sc += 9; }
+          else if (containsTokenSafe(bodyLow, k)) { sc += 2; }
+        }
+        // Hardware title boost when API grouped silicon/RTL/PCB under Embedded
+        if (parent.id === "hardware" && titleHits > 0 && /rtl|vlsi|fpga|asic|silicon|hardware|pcb|board bringup/.test(titleLow)) {
+          sc += 18;
+        }
+        if (sc > bestScore) {
+          bestScore = sc;
+          best = { parentId: parent.id, subId: sub.id };
+        }
+      }
+    }
+
+    if (best && bestScore >= 6) return best;
+    if (mappedParent) return { parentId: mappedParent, subId: "" };
+    if (job.parent_domain && JOB_TAXONOMY.some((g) => g.id === job.parent_domain)) {
+      return { parentId: job.parent_domain, subId: "" };
+    }
+    return { parentId: "dev", subId: "general_swe" };
+  }
+
+  const AGENCY_COMPANY_RE = /חברה חסויה|חברת השמה|מיקור חוץ|השמה|placement agency|outsourcing|staffing|confidential|gotfriends|sqlink|nisha|ethosia|manpower|experis|cps\s*jobs|dialog|seev|tcmcareer|matrix\s*global\s*outsourcing/i;
+  const TOP_TIER_COMPANIES_RE = /\b(google|microsoft|amazon|aws|apple|meta|nvidia|intel|check\s*point|palo\s*alto|cyberark|wiz|sentinelone|crowdstrike|armis|cato\s*networks|claroty|monday\.com|wix|appsflyer|gong|rapyd|papaya|melio|mobileye|rafael|elbit|iai|israel\s*aerospace|sap|oracle|cisco|ibm|salesforce|dell|hpe|intuit|paypal|ebay|fiverr|jfrog|taboola|similarweb|redis|snyk|island|cyera|upwind|orca\s*security|aqua\s*security|transmit|biocatch|imperva|radware|nice|amdocs|kornit|applied\s*materials|kla|broadcom|qualcomm|marvell|cadence|synopsys|texas\s*instruments|ge\s*healthcare|solaredge|playtika|lightricks|lemonade|global-?e|earnix|drivenets|starkware|canonical|veeva|cloudflare|datadog|snowflake)\b|רפאל|אלביט|תעשייה אווירית|צ׳ק פוינט|צ'ק פוינט|אינטל|אנבידיה|גוגל|מיקרוסופט|אמזון|אפל|מובילאיי|נייס|סייברארק/i;
+
+  function computeCompanyQualityExt(job) {
+    if (!job || typeof job !== "object") return { score: 60, tier: "standard", label: "מאומת" };
+    let score = 70;
+    const comp = String(job.company || "");
+    const hay = `${comp} ${job.summary_he || ""} ${job.primary_source || ""}`;
+    const isDirect = Boolean(job.is_direct_ats) || Number(job.access_tier) === 1;
+    const isAgency = Boolean(job.agency_flag) || AGENCY_COMPANY_RE.test(hay);
+    const isTopTier = !isAgency && TOP_TIER_COMPANIES_RE.test(comp);
+
+    if (isDirect) score += 14;
+    if (isTopTier) score += 14;
+    if (isAgency) score -= 28;
+
+    const ts = Date.parse(job.first_seen_at || job.published_date || job.discoveredAt || "");
+    if (!Number.isNaN(ts)) {
+      const daysOld = Math.max(0, (Date.now() - ts) / 86400000);
+      if (daysOld <= 3) score += 5;
+      else if (daysOld <= 7) score += 2;
+      else if (daysOld >= 21) score -= 14;
+    }
+    const reposts = Number(job.repost_count || 1);
+    if (reposts >= 3) score -= 12;
+
+    if (job.requirements_must && (job.role_overview || job.required_skills)) score += 4;
+    score = Math.max(10, Math.min(100, Math.round(score)));
+
+    if (isAgency) return { score, tier: "agency", label: "🏷️ השמה" };
+    if (isTopTier && score >= 88) return { score, tier: "top", label: "🏆 חברה מובילה" };
+    if (isDirect && score >= 80) return { score, tier: "direct", label: "🏢 ATS ישיר" };
+    if (score < 55) return { score, tier: "low", label: "⚠️ ותיק/בדיקה" };
+    return { score, tier: "good", label: "✅ איכות טובה" };
+  }
+
   globalThis.JR_SHARED_V10 = {
-    VERSION: "10.8.1",
+    VERSION: "12.1.0",
+    JOB_TAXONOMY,
+    classifyJobTaxonomy,
+    computeCompanyQualityExt,
     DEFAULT_API_BASE,
     DEFAULT_WEB_BASE,
     MODE3_ALLOWED_ATS,

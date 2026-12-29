@@ -9,24 +9,60 @@
   const IS_TOP = window.self === window.top;
   const ats = ENGINE.detectAts(window.location.hostname);
 
-  // Guard non-form subframes
-  if (!IS_TOP) {
+  // For known ATS iframes (Comeet, Greenhouse, Ashby), NEVER exit early just because the SPA form hasn't rendered yet!
+  const IS_ATS_SUBFRAME = !IS_TOP && ["comeet", "greenhouse", "ashby"].includes(ats.id);
+  if (!IS_TOP && !IS_ATS_SUBFRAME) {
     const fieldCount = document.querySelectorAll("form, input, textarea, select").length;
     if (fieldCount < 2 && !document.querySelector("[data-comeet-embed], #application_form, #grnhse_app")) {
       return;
     }
   }
 
-  // Register frame with background coordinator
-  try {
-    chrome.runtime.sendMessage({
-      type: "JR_FRAME_READY",
-      isTop: IS_TOP,
-      ats: ats.id,
-      url: window.location.href,
-      fieldCount: document.querySelectorAll("input, textarea, select").length
-    });
-  } catch {}
+  let suppressedByTopHud = false;
+  let sharedTopJobCtx = null;
+
+  function resolveJobCtx(st, overrideCtx) {
+    const local = ENGINE.extractClippedJob();
+    const base = overrideCtx || st?.active_context || sharedTopJobCtx || null;
+    if (!base) return local;
+    return {
+      ...local,
+      ...base,
+      company: base.company || local.company || "",
+      title: base.title || local.title || ""
+    };
+  }
+
+  // Register frame with background coordinator (and suppress duplicate HUD inside embedded iframes!)
+  function registerFrameAlive() {
+    try {
+      const topCtx = IS_TOP ? ENGINE.extractClippedJob() : null;
+      chrome.runtime.sendMessage({
+        type: "JR_FRAME_READY",
+        isTop: IS_TOP,
+        ats: ats.id,
+        url: window.location.href,
+        jobCtx: topCtx,
+        fieldCount: document.querySelectorAll("input, textarea, select").length
+      }, (resp) => {
+        if (chrome.runtime.lastError || !resp) return;
+        if (!IS_TOP) {
+          if (resp.topJobCtx) sharedTopJobCtx = resp.topJobCtx;
+          if (resp.hasTopHud) {
+            suppressedByTopHud = true;
+            const h = document.getElementById("jr-v10-host");
+            if (h) h.style.display = "none";
+          }
+        }
+      });
+    } catch {}
+  }
+  registerFrameAlive();
+  if (!IS_TOP) {
+    setTimeout(registerFrameAlive, 1200);
+    setTimeout(registerFrameAlive, 3500);
+    window.addEventListener("focus", registerFrameAlive);
+  }
 
   let stateCache = {
     profile: null,
@@ -75,50 +111,78 @@
         sendResponse({ ok: false, disabled: true, filled: 0, review: 0, honeypotsSkipped: 0 });
         return;
       }
-        const captcha = ENGINE.detectCaptchaWall();
-        if (captcha.detected) {
-          sendResponse({ ok: false, captcha: captcha.provider, filled: 0, review: 0, honeypotsSkipped: 0 });
-          return;
-        }
-        const jobCtx = st.active_context || ENGINE.extractClippedJob();
-        const rep = await ENGINE.runSmartFill({
-          profile: st.profile,
-          qaBank: st.qa_bank,
-          settings: st.settings,
-          jobCtx,
-          cvRecord: st.cv_record,
-          fastMode: Boolean(msg.fastMode)
-        });
-        reviewElements = rep.reviewElements || [];
-        reviewCursor = 0;
-
-        let subFilled = 0, subReview = 0, subHoney = 0, subCv = false;
-        if (IS_TOP && !msg.fromSubframeBroadcast) {
-          await new Promise((res) => {
-            chrome.runtime.sendMessage({ type: "JR_BROADCAST_SUBFRAME_FILL" }, (r) => {
-              if (r) {
-                subFilled = r.filled || 0;
-                subReview = r.review || 0;
-                subHoney = r.honeypotsSkipped || 0;
-                subCv = Boolean(r.cvAttached);
-              }
-              res();
-            });
-          });
-        }
-        sendResponse({
-          ok: true,
-          filled: rep.filled + subFilled,
-          review: rep.review + subReview,
-          honeypotsSkipped: rep.honeypotsSkipped + subHoney,
-          cvAttached: rep.cvAttached || subCv
-        });
+      const captcha = ENGINE.detectCaptchaWall();
+      if (captcha.blocking) {
+        sendResponse({ ok: false, captcha: captcha.provider, blocking: true, filled: 0, review: 0, honeypotsSkipped: 0 });
+        return;
+      }
+      const jobCtx = resolveJobCtx(st, msg.topJobCtx);
+      const rep = await ENGINE.runSmartFill({
+        profile: st.profile,
+        qaBank: st.qa_bank,
+        settings: st.settings,
+        jobCtx,
+        cvRecord: st.cv_record,
+        fastMode: Boolean(msg.fastMode)
       });
-      return true;
+      reviewElements = rep.reviewElements || [];
+      reviewCursor = 0;
+
+      let subFilled = 0, subReview = 0, subHoney = 0, subCv = false, framesContacted = 0, subInvisibleCaptcha = "";
+      if (IS_TOP && !msg.fromSubframeBroadcast) {
+        await new Promise((res) => {
+          chrome.runtime.sendMessage({ type: "JR_BROADCAST_SUBFRAME_FILL", jobCtx }, (r) => {
+            if (r) {
+              subFilled = r.filled || 0;
+              subReview = r.review || 0;
+              subHoney = r.honeypotsSkipped || 0;
+              subCv = Boolean(r.cvAttached);
+              framesContacted = r.framesContacted || 0;
+              subInvisibleCaptcha = r.captchaInvisible || "";
+            }
+            res();
+          });
+        });
+      }
+      const totFilled = rep.filled + subFilled;
+      const totReview = rep.review + subReview;
+      const pageState = totFilled === 0 && totReview === 0 && IS_TOP && typeof ENGINE.detectPageState === "function"
+        ? ENGINE.detectPageState().state
+        : "form";
+      sendResponse({
+        ok: true,
+        filled: totFilled,
+        review: totReview,
+        honeypotsSkipped: rep.honeypotsSkipped + subHoney,
+        cvAttached: rep.cvAttached || subCv,
+        captchaInvisible: (captcha.detected && !captcha.blocking ? captcha.provider : "") || subInvisibleCaptcha,
+        pageState,
+        framesContacted
+      });
+    });
+    return true;
+  }
+    if (msg.type === "JR_TOP_HUD_PRESENT") {
+      if (!IS_TOP) {
+        suppressedByTopHud = true;
+        if (msg.jobCtx) sharedTopJobCtx = msg.jobCtx;
+        const h = document.getElementById("jr-v10-host");
+        if (h) h.style.display = "none";
+      }
+      sendResponse({ ok: true });
+      return;
     }
     if (msg.type === "JR_SCRAPE_FOR_CLIP") {
       sendResponse({ ok: true, job: ENGINE.extractClippedJob() });
       return;
+    }
+    if (msg.type === "JR_TOGGLE_COPY_CHIPS") {
+      loadExtensionState().then((st) => {
+        const wantShow = typeof msg.show === "boolean" ? msg.show : !chipsActive;
+        const count = wantShow ? renderCopyChipsOverlay(st) : (clearCopyChipsOverlay(), 0);
+        sendResponse({ ok: true, active: wantShow, count });
+      });
+      return true;
     }
     if (msg.type === "JR_OPEN_HUD") {
       loadExtensionState().then((st) => {
@@ -144,14 +208,17 @@
   const host = document.createElement("div");
   host.id = "jr-v10-host";
   host.setAttribute("data-jr-hud", "1");
-  host.style.cssText = "position:fixed;bottom:20px;left:20px;z-index:2147483647;pointer-events:none;";
+  host.style.cssText = "position:fixed;bottom:14px;left:14px;z-index:2147483647;pointer-events:none;";
+  if (suppressedByTopHud) host.style.display = "none";
   const shadow = host.attachShadow({ mode: "closed" });
 
   const style = document.createElement("style");
   style.textContent = `
     *{box-sizing:border-box}
     .wrap{pointer-events:auto;font-family:"Heebo","Rubik",system-ui,-apple-system,sans-serif;direction:rtl;color:#102027}
-    .pill{display:none;align-items:center;gap:8px;height:44px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,0.96);backdrop-filter:blur(16px);border:1.5px solid rgba(13,148,136,0.34);box-shadow:0 14px 32px -10px rgba(15,45,42,0.24);cursor:pointer;font-size:12px;font-weight:700}
+    .pill{display:none;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border-radius:12px;background:rgba(255,255,255,0.96);backdrop-filter:blur(14px);border:1.5px solid rgba(13,148,136,0.42);box-shadow:0 8px 20px -6px rgba(15,45,42,0.28);cursor:pointer;transition:transform .14s,box-shadow .14s}
+    .pill:hover{transform:translateY(-2px) scale(1.04);box-shadow:0 12px 24px -6px rgba(13,148,136,0.38)}
+    .pill .mascot{width:30px;height:30px;border-radius:9px;box-shadow:none}
     .drawer{width:316px;max-height:78vh;overflow-y:auto;background:rgba(255,255,255,0.96);backdrop-filter:blur(18px);border:1.5px solid rgba(13,148,136,0.3);border-radius:22px;padding:13px 14px;box-shadow:0 18px 42px -12px rgba(15,45,42,0.25)}
     .hdr{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:9px;cursor:grab;user-select:none}
     .brand{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:13px;color:var(--jr-accent,#0f766e)}
@@ -187,16 +254,17 @@
   const wrap = document.createElement("div");
   wrap.className = "wrap";
 
-  // Collapsed Pill
-  const pill = document.createElement("div");
+  // Collapsed Mini Square Icon ONLY (never obstructs buttons or text!)
+  const pill = document.createElement("button");
+  pill.type = "button";
   pill.className = "pill";
+  pill.title = `Job Radar • ${ats.label} — לחץ לפתיחה`;
+  pill.setAttribute("aria-label", `פתח Job Radar (${ats.label})`);
   const pillMascot = document.createElement("img");
   pillMascot.className = "mascot";
   pillMascot.src = chrome.runtime.getURL("icons/icon48.png");
-  pillMascot.alt = "";
-  const pillText = document.createElement("span");
-  pillText.textContent = `Job Radar • ${ats.label} ▾`;
-  pill.append(pillMascot, pillText);
+  pillMascot.alt = "Job Radar";
+  pill.append(pillMascot);
 
   // Expanded Drawer
   const drawer = document.createElement("div");
@@ -211,7 +279,7 @@
   hdrMascot.src = chrome.runtime.getURL("icons/icon48.png");
   hdrMascot.alt = "";
   const brandTxt = document.createElement("span");
-  brandTxt.textContent = "Job Radar v10.8";
+  brandTxt.textContent = "Job Radar v12.0";
   brand.append(hdrMascot, brandTxt);
   const chips = document.createElement("div");
   chips.className = "chips";
@@ -299,8 +367,12 @@
   const toggleQaBtn = document.createElement("button");
   toggleQaBtn.type = "button";
   toggleQaBtn.className = "subbtn";
-  toggleQaBtn.textContent = "💬 העתק תשובות מהירות";
-  qaQuickRow.append(toggleQaBtn);
+  toggleQaBtn.textContent = "💬 העתק תשובות";
+  const toggleChipsBtn = document.createElement("button");
+  toggleChipsBtn.type = "button";
+  toggleChipsBtn.className = "subbtn";
+  toggleChipsBtn.textContent = "📋 לשוניות ליד שדות";
+  qaQuickRow.append(toggleQaBtn, toggleChipsBtn);
 
   const qaDrawer = document.createElement("div");
   qaDrawer.style.cssText = "display:none;margin-top:8px;max-height:190px;overflow-y:auto;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:7px;";
@@ -389,6 +461,154 @@
     });
   });
 
+  // Separate Closed Shadow DOM Overlay for Assisted Copy-Paste Tabs (NEVER mutates host <form>!)
+  let chipsActive = false;
+  let chipsHost = null;
+  let chipsItems = [];
+  let chipsRaf = 0;
+
+  function clearCopyChipsOverlay() {
+    chipsActive = false;
+    chipsItems = [];
+    if (chipsRaf) { cancelAnimationFrame(chipsRaf); chipsRaf = 0; }
+    if (chipsHost) { chipsHost.remove(); chipsHost = null; }
+    toggleChipsBtn.textContent = "📋 לשוניות ליד שדות";
+    window.removeEventListener("scroll", scheduleChipReposition, true);
+    window.removeEventListener("resize", scheduleChipReposition);
+  }
+
+  function repositionChips() {
+    chipsRaf = 0;
+    if (!chipsActive || !chipsHost) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const isRtl = (document.documentElement?.dir || "").toLowerCase() === "rtl";
+    for (const entry of chipsItems) {
+      try {
+        const r = entry.el.getBoundingClientRect();
+        if (r.width < 12 || r.height < 12 || r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw) {
+          entry.chip.style.display = "none";
+          continue;
+        }
+        entry.chip.style.display = "inline-flex";
+        const chipW = entry.chip.offsetWidth || 28;
+        const chipH = entry.chip.offsetHeight || 22;
+        // Dock cleanly OUTSIDE the input margin when room exists; otherwise tuck into the far label corner — NEVER covering typed text!
+        let left;
+        let top = Math.max(4, Math.min(vh - chipH - 4, r.top + (Math.min(r.height, 42) - chipH) / 2));
+        if (!isRtl && r.right + 6 + chipW <= vw - 6) {
+          left = r.right + 6;
+        } else if (isRtl && r.left - 6 - chipW >= 6) {
+          left = r.left - 6 - chipW;
+        } else if (r.left - 6 - chipW >= 6) {
+          left = r.left - 6 - chipW;
+        } else {
+          // Compact corner dock right above the far edge of the input
+          top = Math.max(4, r.top - chipH - 2);
+          left = isRtl ? Math.max(4, r.left) : Math.min(vw - chipW - 4, Math.max(4, r.right - chipW));
+        }
+        entry.chip.style.top = `${Math.round(top)}px`;
+        entry.chip.style.left = `${Math.round(left)}px`;
+      } catch {
+        entry.chip.style.display = "none";
+      }
+    }
+  }
+
+  function scheduleChipReposition() {
+    if (!chipsRaf && chipsActive) chipsRaf = requestAnimationFrame(repositionChips);
+  }
+
+  function renderCopyChipsOverlay(st) {
+    clearCopyChipsOverlay();
+    if (typeof ENGINE.scanCopySuggestions !== "function") return 0;
+    const jobCtx = resolveJobCtx(st);
+    const scan = ENGINE.scanCopySuggestions({ profile: st.profile, qaBank: st.qa_bank, jobCtx });
+    if (!scan.items.length) return 0;
+
+    chipsHost = document.createElement("div");
+    chipsHost.id = "jr-v10-chips-host";
+    chipsHost.setAttribute("data-jr-hud", "1");
+    chipsHost.style.cssText = "position:fixed;inset:0;z-index:2147483646;pointer-events:none;";
+    const cs = chipsHost.attachShadow({ mode: "closed" });
+    const cStyle = document.createElement("style");
+    cStyle.textContent = `
+      .jr-cp-chip{position:fixed;display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 6px;border-radius:7px;border:1.5px solid rgba(13,148,136,0.65);background:rgba(240,253,250,0.95);color:#0f766e;font-family:"Heebo","Rubik",system-ui,sans-serif;font-size:10px;font-weight:800;box-shadow:0 2px 8px rgba(13,148,136,0.18);cursor:pointer;pointer-events:auto;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;transition:transform .1s,background .1s,max-width .15s}
+      .jr-cp-chip:hover{transform:scale(1.04);background:#ccfbf1;max-width:170px}
+      .jr-cp-chip.amber{border-color:rgba(217,119,6,0.7);background:rgba(255,251,235,0.95);color:#b45309;box-shadow:0 2px 8px rgba(217,119,6,0.16)}
+      .jr-cp-chip.ok{border-color:#059669;background:#10b981;color:#fff;max-width:120px}
+    `;
+    cs.append(cStyle);
+
+    chipsItems = scan.items.map((item) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "jr-cp-chip" + (item.isReview || item.isChat ? " amber" : "");
+      const icon = item.isChat ? "💬" : "📋";
+      const lbl = `${icon} ${item.label}`.slice(0, 14);
+      btn.textContent = lbl;
+      btn.title = `העתק "${item.label}": ${item.value.slice(0, 120)}`;
+      btn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        navigator.clipboard?.writeText(String(item.value)).then(() => {
+          btn.textContent = "✅ הועתק!";
+          btn.classList.add("ok");
+          status.textContent = `📋 הועתק "${item.label}" — לחץ Ctrl+V בשדה!`;
+          try { item.el.focus(); } catch {}
+          setTimeout(() => {
+            btn.textContent = lbl;
+            btn.classList.remove("ok");
+          }, 1600);
+        }).catch(() => {
+          status.textContent = "⚠️ הדפדפן חסם העתקה — פתח '💬 העתק תשובות'.";
+        });
+      });
+      cs.append(btn);
+      return { el: item.el, chip: btn };
+    });
+
+    document.documentElement.appendChild(chipsHost);
+    chipsActive = true;
+    toggleChipsBtn.textContent = `✕ הסתר לשוניות (${chipsItems.length})`;
+    repositionChips();
+    window.addEventListener("scroll", scheduleChipReposition, true);
+    window.addEventListener("resize", scheduleChipReposition);
+    return chipsItems.length;
+  }
+
+  toggleChipsBtn.addEventListener("click", async () => {
+    await loadExtensionState();
+    if (chipsActive) {
+      clearCopyChipsOverlay();
+      if (IS_TOP) chrome.runtime.sendMessage({ type: "JR_BROADCAST_COPY_CHIPS", show: false }, () => { void chrome.runtime.lastError; });
+      status.textContent = "לשוניות ההעתקה הוסתרו.";
+      return;
+    }
+    const localCount = renderCopyChipsOverlay(stateCache);
+    let subCount = 0;
+    if (IS_TOP) {
+      await new Promise((res) => {
+        chrome.runtime.sendMessage({ type: "JR_BROADCAST_COPY_CHIPS", show: true }, (r) => {
+          subCount = r?.count || 0;
+          res();
+        });
+      });
+    }
+    const total = localCount + subCount;
+    if (total > 0) {
+      status.textContent = `📋 הוצגו ${total} לשוניות העתקה ליד השדות! לחץ ו-Ctrl+V.`;
+    } else {
+      const cap = ENGINE.detectCaptchaWall();
+      if (cap.blocking) {
+        status.textContent = "🛡️ החסימה מסתירה כרגע את הטופס — עבור אותה ופתח שוב את הלשוניות.";
+      } else {
+        status.textContent = "ℹ️ לא זוהו שדות גלויים בדף — פתח '💬 העתק תשובות' להעתקה מהירה.";
+      }
+      toggleQaBtn.click();
+    }
+  });
+
   toggleQaBtn.addEventListener("click", async () => {
     if (qaDrawer.style.display === "block") {
       qaDrawer.style.display = "none";
@@ -398,7 +618,19 @@
     qaDrawer.replaceChildren();
     const p = stateCache.profile || {};
     const jobCtx = stateCache.active_context || ENGINE.extractClippedJob();
+    const scanned = typeof ENGINE.scanCopySuggestions === "function"
+      ? ENGINE.scanCopySuggestions({ profile: p, qaBank: stateCache.qa_bank, jobCtx }).items
+      : [];
+    const seenVals = new Set();
+    const detectedItems = [];
+    for (const it of scanned) {
+      const key = `${it.label}::${it.value.slice(0, 40)}`;
+      if (seenVals.has(key)) continue;
+      seenVals.add(key);
+      detectedItems.push([`${it.isChat ? "💬" : "🎯"} ${it.label}`, it.value]);
+    }
     const quickItems = [
+      ...detectedItems,
       ["שם מלא (EN)", p.full_name_en || p.full_name],
       ["שם מלא (HE)", p.full_name_he || p.full_name],
       ["אימייל", p.email],
@@ -473,6 +705,10 @@
   };
 
   function refreshHudUI() {
+    if (suppressedByTopHud && !IS_TOP) {
+      host.style.display = "none";
+      return;
+    }
     const st = stateCache;
     const cfg = st.settings || {};
     const curHost = window.location.hostname.toLowerCase();
@@ -497,38 +733,42 @@
       dialBadge.textContent = "⏸️ השלמה כבויה";
       dialBadge.className = "chip amber";
       fillBtn.textContent = "⏸️ השלמה כבויה (הפעל בתוסף)";
-      pillText.textContent = `Job Radar • מושהה ▾`;
+      pill.title = "Job Radar • השלמה כבויה — לחץ לפתיחה";
       if (!userManuallyExpanded) { drawer.style.display = "none"; pill.style.display = "inline-flex"; }
     } else if (dial === "observer") {
       dialBadge.textContent = "מצב 0 • תצפית";
       dialBadge.className = "chip green";
       fillBtn.textContent = "👁️ מצב תצפית (לחץ למילוי ידני)";
-      pillText.textContent = `Job Radar • ${ats.label} ▾`;
+      pill.title = `Job Radar • ${ats.label} (מצב תצפית)`;
       if (!userManuallyExpanded) { drawer.style.display = "none"; pill.style.display = "inline-flex"; }
     } else if (dial === "safe_auto" && cfg.mode3Enabled && SHARED.MODE3_ALLOWED_ATS.includes(ats.id)) {
       dialBadge.textContent = "מצב 3 • Auto בטוח";
       dialBadge.className = "chip red";
       fillBtn.textContent = "⚡ מלא טופס (Auto בטוח)";
-      pillText.textContent = `Job Radar • ${ats.label} ▾`;
+      pill.title = `Job Radar • ${ats.label} (Auto בטוח)`;
       if (!cfg.hudStartCollapsed && !userManuallyExpanded) { pill.style.display = "none"; drawer.style.display = "block"; }
     } else if (dial === "batch" || st.batch_meta) {
       dialBadge.textContent = "מצב 2 • Batch";
       dialBadge.className = "chip amber";
       fillBtn.textContent = "⚡ מלא טופס (Batch)";
-      pillText.textContent = `Job Radar • Batch ▾`;
+      pill.title = "Job Radar • סבב הגשות פעיל";
       if (st.batch_meta?.active || !cfg.hudStartCollapsed) { pill.style.display = "none"; drawer.style.display = "block"; }
     } else {
       dialBadge.textContent = "מצב 1 • Copilot";
       dialBadge.className = "chip";
       fillBtn.textContent = "⚡ מלא טופס (Copilot)";
-      pillText.textContent = `Job Radar • ${ats.label} ▾`;
+      pill.title = `Job Radar • ${ats.label} — לחץ לפתיחה`;
       if (!cfg.hudStartCollapsed && !userManuallyExpanded) { pill.style.display = "none"; drawer.style.display = "block"; }
     }
 
     const captcha = ENGINE.detectCaptchaWall();
-    if (captcha.detected) {
+    if (captcha.blocking) {
       captchaBanner.style.display = "block";
-      captchaBanner.textContent = `🛑 זוהה ${captcha.provider} — אוטומציה הופסקה. השלם ידנית והמשך.`;
+      captchaBanner.textContent = `🛑 זוהה ${captcha.provider} — מילוי אוטומטי הופסק. לחץ "📋 לשוניות ליד שדות" כדי להעתיק ולהדביק ידנית.`;
+      cancelMode3Countdown();
+    } else if (captcha.detected) {
+      captchaBanner.style.display = "block";
+      captchaBanner.textContent = `ℹ️ זוהה ${captcha.provider} ברקע — מילוי Copilot פעיל, מצב 3 (שליחה אוטומטית) מושהה.`;
       cancelMode3Countdown();
     } else {
       captchaBanner.style.display = "none";
@@ -578,14 +818,17 @@
       return;
     }
     const captcha = ENGINE.detectCaptchaWall();
-    if (captcha.detected) {
-      status.textContent = `🛑 זוהה ${captcha.provider} — עצירה לבדיקה ידנית.`;
+    if (captcha.blocking) {
+      const chipCount = renderCopyChipsOverlay(stateCache);
+      status.textContent = chipCount > 0
+        ? `🛑 זוהה ${captcha.provider} פעיל — עצרנו מילוי אוטומטי והצגנו ${chipCount} לשוניות העתקה ליד השדות (לחץ ו-Ctrl+V).`
+        : `🛑 זוהה ${captcha.provider} שמסתיר את הטופס — עבור אותו ידנית ואז נסה שוב.`;
       return;
     }
 
     fillBtn.disabled = true;
     fillBtn.textContent = "⏳ ממלא טופס בקצב אנושי...";
-    const jobCtx = stateCache.active_context || ENGINE.extractClippedJob();
+    const jobCtx = resolveJobCtx(stateCache);
 
     const rep = await ENGINE.runSmartFill({
       profile: stateCache.profile,
@@ -598,19 +841,23 @@
     reviewElements = rep.reviewElements || [];
     reviewCursor = 0;
 
-    // Also trigger embedded iframes if top frame
+    // Also trigger embedded iframes if top frame (passing real top jobCtx so company is NEVER 'comeet.co'!)
     let subFilled = 0;
     let subReview = 0;
     let subHoney = 0;
     let subCv = false;
+    let subInvisibleCaptcha = "";
+    let subBlockingCaptcha = "";
     if (IS_TOP) {
       await new Promise((res) => {
-        chrome.runtime.sendMessage({ type: "JR_BROADCAST_SUBFRAME_FILL" }, (r) => {
+        chrome.runtime.sendMessage({ type: "JR_BROADCAST_SUBFRAME_FILL", jobCtx }, (r) => {
           if (r) {
             subFilled = r.filled || 0;
             subReview = r.review || 0;
             subHoney = r.honeypotsSkipped || 0;
             subCv = Boolean(r.cvAttached);
+            subInvisibleCaptcha = r.captchaInvisible || "";
+            subBlockingCaptcha = r.captchaBlocking || "";
           }
           res();
         });
@@ -629,9 +876,29 @@
 
     fillBtn.disabled = false;
     fillBtn.textContent = "⚡ מלא טופס (Copilot)";
-    status.textContent = totFilled > 0
-      ? `✅ מולאו ${totFilled} שדות${totReview > 0 ? ` (${totReview} מסומנים בצהוב לבדיקה)` : ""}!`
-      : "ℹ️ לא נמצאו שדות ריקים למילוי בעמוד זה.";
+    if (subBlockingCaptcha && totFilled === 0 && totReview === 0) {
+      chrome.runtime.sendMessage({ type: "JR_BROADCAST_COPY_CHIPS", show: true }, () => { void chrome.runtime.lastError; });
+      status.textContent = `🛑 זוהה ${subBlockingCaptcha} בטופס המוטמע — פתחנו לשוניות העתקה ליד השדות (לחץ ו-Ctrl+V).`;
+    } else if (totFilled > 0 || totReview > 0 || cvAttached) {
+      status.textContent = `✅ מולאו ${totFilled} שדות${totReview > 0 ? ` (${totReview} בצהוב לבדיקה)` : ""}${cvAttached ? " • קו״ח צורף!" : ""}${subInvisibleCaptcha ? ` • ℹ️ ${subInvisibleCaptcha} ברקע` : ""}!`;
+    } else if (IS_TOP && typeof ENGINE.detectPageState === "function") {
+      const ps = ENGINE.detectPageState();
+      if (ps.state === "needs_open_apply") {
+        status.textContent = "ℹ️ עדיין לא פתחת את טופס ההגשה — לחץ \"Apply / הגשה\" ואז מלא שוב.";
+      } else if (ps.state === "closed") {
+        status.textContent = "⚠️ המשרה נסגרה / פגה ואינה מקבלת יותר הגשות.";
+      } else if (ps.state === "cookie_blocked") {
+        status.textContent = "🍪 טופס ההגשה מוסתר עד אישור עוגיות באתר — אשר עוגיות ונסה שוב.";
+      } else if (ps.state === "mailto") {
+        status.textContent = "📧 משרה להגשה במייל בלבד — פתח '💬 העתק תשובות' להעתקת פתיח ופרטים!";
+      } else if (ps.state === "listing") {
+        status.textContent = "🔎 זה דף רשימת משרות / הפניה — בחר משרה ופתח את הטופס להשלמה.";
+      } else {
+        status.textContent = "ℹ️ לא נמצאו שדות ריקים למילוי בעמוד זה (נסה גם דרך הכפתור בראש התוסף).";
+      }
+    } else {
+      status.textContent = "ℹ️ לא נמצאו שדות ריקים למילוי בעמוד זה.";
+    }
 
     // Mode 3 Safe Auto-Submit Gate (Strictly Direct ATS + Explicitly Enabled + 0 Yellow + 0 CAPTCHA + 100% Required + SW Token)
     const s = stateCache.settings || {};
@@ -640,6 +907,8 @@
       s.mode3Enabled === true &&
       SHARED.MODE3_ALLOWED_ATS.includes(ats.id) &&
       !stateCache.duplicate_warning &&
+      !subInvisibleCaptcha &&
+      !subBlockingCaptcha &&
       (!s.requireZeroYellowForAuto || totReview === 0)
     ) {
       const cap2 = ENGINE.detectCaptchaWall();

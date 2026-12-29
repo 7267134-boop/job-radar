@@ -3,10 +3,31 @@
   if (typeof globalThis.JR_ENGINE_V10 !== "undefined") return;
   const SHARED = globalThis.JR_SHARED_V10;
 
-  const HONEYPOT_NAME_RE = /(honey|honeypot|hp_|_hp\b|bot_?trap|spam_?check|website_url|fax_number|confirm_email_hidden|leave_blank|do_not_fill|middle_name_hp)/i;
+  const HONEYPOT_NAME_RE = /(honey|honeypot|hp_|_hp\b|bot_?trap|spam_?check|fax_number|confirm_email_hidden|leave_blank|do_not_fill|middle_name_hp)/i;
   const SENSITIVE_FIELD_RE = /(password|passwd|passcode|otp|pin|credit.?card|card.?number|cvv|cvc|ssn|tz|teudat|תעודת זהות|סיסמה)/i;
-  const NON_APP_FIELD_RE = /(\bsearch\b|searchbox|site.?search|job.?search|keyword.?search|חיפוש|סנן|סינון|newsletter|subscribe|הרשמה לניוזלטר|דיוור|promo.?code|coupon)/i;
+  const NON_APP_FIELD_RE = /(\bsearch\b|searchbox|site.?search|job.?search|keyword.?search|job.?alert|alert.?email|notify.?me|get.?job.?alerts|התראות משרות|חיפוש|סנן|סינון|newsletter|subscribe|הרשמה לניוזלטר|דיוור|promo.?code|coupon)/i;
   const PLACEHOLDER_RE = /^(?:select|choose|please select|--|—|בחר|בחרי|בחר\/י|נא לבחור|\.\.\.)\s*$/i;
+
+  // Recursively query inside open Shadow DOMs as well as normal DOM (handles modern Comeet / Workday / Web Components)
+  function queryAllDeep(selector, root = document) {
+    const out = [];
+    const seen = new Set();
+    const walk = (node) => {
+      if (!node || typeof node.querySelectorAll !== "function") return;
+      try {
+        for (const el of node.querySelectorAll(selector)) {
+          if (!seen.has(el)) { seen.add(el); out.push(el); }
+        }
+      } catch {}
+      try {
+        for (const el of node.querySelectorAll("*")) {
+          if (el.shadowRoot) walk(el.shadowRoot);
+        }
+      } catch {}
+    };
+    walk(root);
+    return out;
+  }
 
   function escapeRegExp(s) {
     return String(s || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -16,8 +37,11 @@
     if (!el) return true;
     const t = (el.type || "").toLowerCase();
     if (t === "search" || el.getAttribute("role") === "searchbox") return true;
+    // Skip hidden duplicate widget fields (e.g. Workable aria-hidden="true" city/postcode/country) & FAQ accordion toggles (Jobify360)!
+    if (t !== "file" && (el.getAttribute("aria-hidden") === "true" || el.closest('[aria-hidden="true"]'))) return true;
+    if (t === "checkbox" && (el.classList?.contains("toggle-accordion") || el.closest('.accordion-item, [data-accordion]'))) return true;
     if (el.closest('header, nav, footer, [role="search"], [role="navigation"], [data-jr-hud="1"]')) return true;
-    const hint = `${el.name || ""} ${el.id || ""} ${el.placeholder || ""} ${el.getAttribute("aria-label") || ""}`;
+    const hint = `${el.name || ""} ${el.id || ""} ${el.placeholder || ""} ${el.getAttribute("aria-label") || ""} ${getAssociatedLabel(el)}`;
     if (t !== "checkbox" && NON_APP_FIELD_RE.test(hint)) return true;
     return false;
   }
@@ -136,23 +160,104 @@
     return SENSITIVE_FIELD_RE.test(hint);
   }
 
-  // Layer 3: CAPTCHA / Bot-Wall Detector (Immediate Abort)
+  // Layer 3: CAPTCHA / Bot-Wall Detector
+  // Distinguishes BLOCKING bot-walls / visible challenge widgets from INVISIBLE background badges (like Comeet's hidden reCAPTCHA v3).
+  // Copilot/Batch STILL fill forms when only an invisible badge is present; Mode 3 auto-submit stays BLOCKED on ANY detected CAPTCHA!
   function detectCaptchaWall() {
+    const title = (document.title || "").toLowerCase();
+    if (title.includes("just a moment") || title.includes("verify you are human") || title.includes("access denied") || title.includes("רק רגע") || title.includes("אימות אבטחה")) {
+      return { detected: true, blocking: true, provider: "Bot Interstitial" };
+    }
+    if (document.querySelector('#challenge-form, #cf-challenge-running')) {
+      return { detected: true, blocking: true, provider: "Cloudflare Turnstile" };
+    }
+
+    const isChallengeVisible = (node) => {
+      if (!node || node.nodeType !== 1) return false;
+      try {
+        const cs = window.getComputedStyle(node);
+        if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity || "1") < 0.1) return false;
+        const r = node.getBoundingClientRect();
+        return r.width >= 120 && r.height >= 80;
+      } catch {
+        return false;
+      }
+    };
+
+    const isRecaptchaV2CheckboxVisible = (node) => {
+      if (!node || node.nodeType !== 1) return false;
+      const src = String(node.getAttribute("src") || "").toLowerCase();
+      if (src.includes("size=invisible") || src.includes("badge=")) return false;
+      try {
+        const cs = window.getComputedStyle(node);
+        if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity || "1") < 0.1) return false;
+        const r = node.getBoundingClientRect();
+        return (r.width >= 200 && r.height >= 68) || (src.includes("size=normal") && r.width >= 120 && r.height >= 50);
+      } catch {
+        return false;
+      }
+    };
+
     const checks = [
-      { name: "reCAPTCHA", sel: 'iframe[src*="recaptcha/api2/anchor"], iframe[src*="recaptcha/api2/bframe"], iframe[src*="recaptcha.net"], .g-recaptcha[data-sitekey]' },
-      { name: "hCaptcha", sel: 'iframe[src*="hcaptcha.com"], .h-captcha[data-sitekey], textarea[name="h-captcha-response"]' },
-      { name: "Cloudflare Turnstile", sel: 'iframe[src*="challenges.cloudflare.com"], .cf-turnstile, input[name="cf-turnstile-response"], #challenge-form, #cf-challenge-running' },
-      { name: "Arkose / FunCaptcha", sel: 'iframe[src*="arkoselabs.com"], iframe[src*="funcaptcha.com"], #arkose, #funcaptcha, input[name="fc-token"]' }
+      { name: "reCAPTCHA", sel: 'iframe[src*="recaptcha/api2/bframe"], iframe[src*="recaptcha/enterprise/bframe"]', anchorSel: 'iframe[src*="recaptcha/api2/anchor"], iframe[src*="recaptcha/enterprise/anchor"]', badgeSel: '.g-recaptcha[data-sitekey], .grecaptcha-badge, recaptcha[site-key], iframe[src*="recaptcha/api2/anchor"], iframe[src*="recaptcha.net"]' },
+      { name: "hCaptcha", sel: 'iframe[src*="hcaptcha.com"]', badgeSel: '.h-captcha[data-sitekey], textarea[name="h-captcha-response"]' },
+      { name: "Cloudflare Turnstile", sel: 'iframe[src*="challenges.cloudflare.com"]', badgeSel: '.cf-turnstile, input[name="cf-turnstile-response"]' },
+      { name: "Arkose / FunCaptcha", sel: 'iframe[src*="arkoselabs.com"], iframe[src*="funcaptcha.com"]', badgeSel: '#arkose, #funcaptcha, input[name="fc-token"]' },
+      { name: "PerimeterX / Bot Check", sel: '#px-captcha iframe, div[id*="px-captcha"]', badgeSel: '#px-captcha' }
     ];
     for (const c of checks) {
-      const node = document.querySelector(c.sel);
-      if (node) return { detected: true, provider: c.name };
+      const challengeNodes = Array.from(document.querySelectorAll(c.sel));
+      if (challengeNodes.some(isChallengeVisible)) {
+        return { detected: true, blocking: true, provider: c.name };
+      }
+      if (c.anchorSel) {
+        const anchorNodes = Array.from(document.querySelectorAll(c.anchorSel));
+        if (anchorNodes.some(isRecaptchaV2CheckboxVisible)) {
+          return { detected: true, blocking: true, provider: `${c.name} v2` };
+        }
+      }
+      if (document.querySelector(c.badgeSel) || challengeNodes.length > 0) {
+        return { detected: true, blocking: false, provider: c.name };
+      }
     }
-    const title = (document.title || "").toLowerCase();
-    if (title.includes("just a moment") || title.includes("verify you are human") || title.includes("access denied")) {
-      return { detected: true, provider: "Bot Interstitial" };
+    return { detected: false, blocking: false, provider: null };
+  }
+
+  // Detect whether current page has a form, needs clicking "Apply for this job", or is a multi-job listing/redirect page
+  function detectPageState() {
+    const visibleInputs = queryAllDeep("input, textarea, select").filter((el) => {
+      const t = (el.type || "text").toLowerCase();
+      if (["hidden", "submit", "button", "reset", "image", "search"].includes(t)) return false;
+      if (isHoneypot(el) || isNonApplicationField(el)) return false;
+      return true;
+    });
+    if (visibleInputs.length >= 2) return { state: "form", fieldCount: visibleInputs.length, applyBtn: null };
+
+    const applyBtn = Array.from(document.querySelectorAll('a, button, [role="tab"]')).find((b) => {
+      if (!isElementVisuallyVisible(b)) return false;
+      const txt = normalizeText(b.innerText || b.textContent || b.getAttribute("aria-label") || "");
+      return /^(apply|apply now|apply to position|apply for this job|apply for this position|apply for this role|apply for job|submit resume|start application|application|הגשה|הגש מועמדות|הגשת מועמדות|להגשת מועמדות|הגשה למשרה|הגשת קורות חיים|קובץ קורות חיים|שלח קורות חיים|שליחת קורות חיים|שלחו קורות חיים|שלחו קו)/i.test(txt);
+    });
+    if (applyBtn) return { state: "needs_open_apply", fieldCount: visibleInputs.length, applyBtn };
+
+    const bodyTxt = (document.body?.innerText || "").slice(0, 3000);
+    if (/(this job has expired|no longer accepting applications|position has been filled|job is closed|המשרה לא פעילה|משרה זו אינה זמינה|המשרה נסגרה|המשרה הוקפאה)/i.test(bodyTxt)) {
+      return { state: "closed", fieldCount: visibleInputs.length, applyBtn: null };
     }
-    return { detected: false, provider: null };
+    if (document.querySelector("#CybotCookiebotDialog, #position-apply-wrapper:empty, [data-comeet-embed]:empty")) {
+      return { state: "cookie_blocked", fieldCount: visibleInputs.length, applyBtn: null };
+    }
+
+    const jobLinks = document.querySelectorAll('a[href*="/jobs/"], a[href*="/careers/"], a[href*="/position"]').length;
+    if (jobLinks >= 4) return { state: "listing", fieldCount: visibleInputs.length, applyBtn: null };
+
+    const hasMailtoApply = Array.from(document.querySelectorAll('a[href^="mailto:"]')).some((a) => {
+      const h = `${a.getAttribute("href") || ""} ${a.innerText || a.textContent || ""}`;
+      return /(jobs@|careers@|hr@|rec@|cv@|talent@|apply|email|מייל|קורות חיים|שלחו קו)/i.test(h);
+    });
+    if (hasMailtoApply) return { state: "mailto", fieldCount: visibleInputs.length, applyBtn: null };
+
+    return { state: "empty", fieldCount: visibleInputs.length, applyBtn: null };
   }
 
   // Label & Group Question Extraction
@@ -189,8 +294,15 @@
     }
     if (!parts.length && el.parentElement) {
       const par = el.parentElement;
-      const ownTxt = (par.innerText || par.textContent || "").trim();
-      if (ownTxt.length >= 2 && ownTxt.length < 220) parts.push(ownTxt);
+      const lblInGroup = el.closest(".form-group, .input-group, .field, .question, .marketo-form__field")?.querySelector("label");
+      if (lblInGroup && !lblInGroup.contains(el)) {
+        const lt = (lblInGroup.innerText || lblInGroup.textContent || "").trim();
+        if (lt.length >= 2 && lt.length < 180) parts.push(lt);
+      }
+      if (!parts.length) {
+        const ownTxt = (par.innerText || par.textContent || "").trim();
+        if (ownTxt.length >= 2 && ownTxt.length < 220) parts.push(ownTxt);
+      }
     }
     return parts.join(" ").replace(/\s+/g, " ").trim();
   }
@@ -470,60 +582,338 @@
   }
 
   // Main Universal Smart Fill
-  async function runSmartFill({ profile, qaBank, settings, jobCtx, cvRecord, fastMode = false }) {
+  // Detect overall page/form language ("he" vs "en") so Israeli Hebrew sites & international English sites get exact right names/phones/answers
+  function detectPageLanguage() {
+    const htmlLang = String(document.documentElement?.lang || "").toLowerCase();
+    const dir = String(document.documentElement?.dir || document.body?.dir || "").toLowerCase();
+    const formScope = document.querySelector("form") || document.body;
+    const labelText = Array.from((formScope || document).querySelectorAll("label, h1, h2, legend, [placeholder]"))
+      .slice(0, 35)
+      .map((n) => `${n.innerText || n.textContent || ""} ${n.getAttribute?.("placeholder") || ""}`)
+      .join(" ");
+    const hebCount = (labelText.match(/[\u0590-\u05FF]/g) || []).length;
+    const latCount = (labelText.match(/[a-zA-Z]/g) || []).length;
+    if (hebCount >= 6 && hebCount * 2 >= latCount) return "he";
+    if (latCount >= 12 && hebCount < 4) return "en";
+    if (htmlLang.startsWith("he") || htmlLang.startsWith("iw") || dir === "rtl") return "he";
+    if (/\.(co|org|gov|ac)\.il$/i.test(window.location.hostname || "")) return "he";
+    return "en";
+  }
+
+  // Smart Israeli / International Phone Formatter (handles intl-tel-input on Comeet & Greenhouse, separate country code selects, Israeli 05X, and +972)
+  function parseIsraeliPhone(rawPhone) {
+    const raw = String(rawPhone || "").trim();
+    if (!raw) return null;
+    const digits = raw.replace(/\D/g, "");
+    let local9 = "";
+    if (digits.startsWith("972") && digits.length >= 11 && digits.length <= 13) {
+      local9 = digits.slice(3).replace(/^0+/, "");
+    } else if (digits.startsWith("0") && (digits.length === 9 || digits.length === 10)) {
+      local9 = digits.slice(1);
+    } else if (/^[5723489]\d{7,8}$/.test(digits)) {
+      local9 = digits;
+    } else {
+      return null; // Non-Israeli number — keep as-is
+    }
+    if (local9.length < 8 || local9.length > 9) return null;
+    const isMobile = local9.length === 9 && local9.startsWith("5");
+    const dashedNoZero = isMobile ? `${local9.slice(0, 2)}-${local9.slice(2, 5)}-${local9.slice(5)}` : `${local9.slice(0, 1)}-${local9.slice(1, 4)}-${local9.slice(4)}`;
+    const dashedWithZero = isMobile ? `0${local9.slice(0, 2)}-${local9.slice(2)}` : `0${local9.slice(0, 1)}-${local9.slice(1)}`;
+    return {
+      raw,
+      localNoZero: local9,
+      localWithZero: "0" + local9,
+      dashedNoZero,
+      dashedWithZero,
+      intlCompact: "+972" + local9,
+      intlDashed: "+972-" + dashedNoZero
+    };
+  }
+
+  function findSiblingCountryCodeControl(el) {
+    const scope = el.closest("form, fieldset, .field, .form-group, section") || document;
+    const selects = Array.from(scope.querySelectorAll("select"));
+    return selects.find((s) => {
+      if (s === el) return false;
+      const h = `${s.name || ""} ${s.id || ""} ${s.getAttribute("aria-label") || ""} ${getAssociatedLabel(s)}`;
+      return /(country.?code|dial.?code|phone.?code|calling.?code|קידומת)/i.test(h);
+    }) || null;
+  }
+
+  function formatPhoneForField(rawPhone, el, pageLang, applyCountrySelect = false) {
+    const parsed = parseIsraeliPhone(rawPhone);
+    if (!parsed) return String(rawPhone || "").trim();
+    const elType = String(el?.type || "").toLowerCase();
+    const maxLen = Number(el?.maxLength || el?.getAttribute?.("maxlength") || 0);
+    const ph = String(el?.placeholder || "").trim();
+    const pattern = String(el?.getAttribute?.("pattern") || "");
+    const digitsOnly = elType === "number" || (maxLen > 0 && maxLen <= 10) || (pattern && !pattern.includes("-") && /^\^?\[?0-9\\d\]/.test(pattern));
+    const allowDash = !digitsOnly;
+
+    // 0. HTML5 <input type="number"> (e.g. JFrog) strictly rejects '+' and '-' — return digits ONLY!
+    if (elType === "number") {
+      const fieldLabel = `${getAssociatedLabel(el) || ""} ${ph}`;
+      const isIl = /[\u0590-\u05FF]/.test(fieldLabel) || /\.il$/i.test(window.location.hostname || "");
+      return isIl ? parsed.localWithZero : `972${parsed.localNoZero}`;
+    }
+
+    // 0B. Hard maxlength="10" (e.g. IBI CF7) — 050-1234567 is 11 chars and truncates last digit!
+    if (maxLen > 0 && maxLen <= 10) {
+      return parsed.localWithZero;
+    }
+
+    // 0C. autocomplete="tel-national" (e.g. Oracle Recruiting Cloud / Emerson) expects national number without +972 or leading 0!
+    if (String(el?.getAttribute?.("autocomplete") || "").toLowerCase() === "tel-national") {
+      return allowDash ? parsed.dashedNoZero : parsed.localNoZero;
+    }
+
+    // 1. Inside intl-tel-input widget (.iti / .intl-tel-input — Comeet, Greenhouse, Ashby, Workable, Skechers)
+    const itiWrap = el?.closest?.(".iti, .intl-tel-input");
+    if (itiWrap) {
+      const selDial = itiWrap.querySelector(".iti__selected-dial-code, .selected-dial-code, .iti__selected-country, .iti__selected-flag");
+      const dialTxt = `${selDial?.innerText || selDial?.textContent || ""} ${selDial?.getAttribute?.("title") || ""} ${selDial?.getAttribute?.("aria-label") || ""}`;
+      const isIsraelSelected = /\+972|israel|ישראל/i.test(dialTxt) || Boolean(itiWrap.querySelector(".iti__il"));
+      if (isIsraelSelected) {
+        return allowDash ? parsed.dashedNoZero : parsed.localNoZero;
+      }
+      // If another country flag is selected (e.g. default +1 US on Greenhouse), typing +972 auto-switches flag to Israel!
+      return parsed.intlCompact;
+    }
+
+    // 2. Separate Country Code <select> in same form
+    const ccSelect = el ? findSiblingCountryCodeControl(el) : null;
+    if (ccSelect) {
+      if (applyCountrySelect) {
+        setNativeSelect(ccSelect, ["+972", "972", "Israel (+972)", "Israel", "IL", "ישראל"]);
+      }
+      if (/^0\d/.test(ph)) return allowDash ? parsed.dashedWithZero : parsed.localWithZero;
+      return allowDash ? parsed.dashedNoZero : parsed.localNoZero;
+    }
+
+    // 3. Explicit placeholder format cues
+    if (/^\+/.test(ph)) return allowDash ? parsed.intlDashed : parsed.intlCompact;
+    if (/^5\d[-\s]?\d{3}/.test(ph)) return allowDash ? parsed.dashedNoZero : parsed.localNoZero;
+    if (/^05\d/.test(ph)) return allowDash ? parsed.dashedWithZero : parsed.localWithZero;
+
+    // 4. Israeli Hebrew field / .il host -> local 05X format; International English field -> +972 format
+    const fieldLabel = `${getAssociatedLabel(el) || ""} ${el?.placeholder || ""}`;
+    const hasHebField = /[\u0590-\u05FF]/.test(fieldLabel);
+    const hasEnField = /[a-zA-Z]{3,}/.test(fieldLabel);
+    const isIsraeliSite = hasHebField || /\.il$/i.test(window.location.hostname || "") || (!hasEnField && pageLang === "he");
+    if (isIsraeliSite) {
+      return allowDash ? parsed.dashedWithZero : parsed.localWithZero;
+    }
+    if (/^\+972/.test(parsed.raw) && allowDash) return parsed.raw;
+    return allowDash ? parsed.intlDashed : parsed.intlCompact;
+  }
+
+  const HE_TO_EN_CITY_MAP = {
+    "לוד": "Lod", "רמלה": "Ramla", "שוהם": "Shoham", "באר יעקב": "Beer Yaakov",
+    "ראשון לציון": "Rishon LeZion", "ראשל\"צ": "Rishon LeZion", "רחובות": "Rehovot",
+    "נס ציונה": "Ness Ziona", "יבנה": "Yavne", "מודיעין": "Modiin", "אור יהודה": "Or Yehuda",
+    "יהוד": "Yehud", "קריית אונו": "Kiryat Ono", "חולון": "Holon", "בת ים": "Bat Yam",
+    "תל אביב": "Tel Aviv", "רמת גן": "Ramat Gan", "גבעתיים": "Givatayim", "בני ברק": "Bnei Brak",
+    "פתח תקווה": "Petah Tikva", "ראש העין": "Rosh HaAyin", "הרצליה": "Herzliya",
+    "רמת השרון": "Ramat HaSharon", "הוד השרון": "Hod HaSharon", "רעננה": "Raanana",
+    "כפר סבא": "Kfar Saba", "נתניה": "Netanya", "חדרה": "Hadera", "ירושלים": "Jerusalem",
+    "בית שמש": "Beit Shemesh", "חיפה": "Haifa", "יקנעם": "Yokneam", "אשדוד": "Ashdod",
+    "אשקלון": "Ashkelon", "קריית גת": "Kiryat Gat", "באר שבע": "Beer Sheva", "אילת": "Eilat"
+  };
+
+  function hasHebChars(s) {
+    return /[\u0590-\u05FF]/.test(String(s || ""));
+  }
+
+  function cityToEnglish(city) {
+    const raw = String(city || "").trim();
+    if (!raw || !hasHebChars(raw)) return raw;
+    for (const [he, en] of Object.entries(HE_TO_EN_CITY_MAP)) {
+      if (raw.includes(he)) return en;
+    }
+    return ""; // Never leak Hebrew city to English international form
+  }
+
+  function buildProfileContext(profile, pageLang = detectPageLanguage()) {
     const p = profile || {};
-    const bank = Array.isArray(qaBank) && qaBank.length ? qaBank : (SHARED ? SHARED.DEFAULT_QA_BANK : []);
     const baseParts = String(p.full_name || "").trim().split(/\s+/);
-    const hasHebBase = /[\u0590-\u05FF]/.test(p.full_name || "");
-    const firstNameEn = String(p.first_name_en || (!hasHebBase ? baseParts[0] : "") || "").trim();
-    const lastNameEn = String(p.last_name_en || (!hasHebBase ? baseParts.slice(1).join(" ") : "") || "").trim();
-    const fullNameEn = String(p.full_name_en || `${firstNameEn} ${lastNameEn}`.trim() || (!hasHebBase ? p.full_name : "") || "").trim();
-    const firstNameHe = String(p.first_name_he || (hasHebBase ? baseParts[0] : "") || "").trim();
-    const lastNameHe = String(p.last_name_he || (hasHebBase ? baseParts.slice(1).join(" ") : "") || "").trim();
+    const hasHebBase = hasHebChars(p.full_name || "");
+    // STRICT language separation: NEVER copy Hebrew into *_en fields!
+    const rawFirstEn = String(p.first_name_en || (!hasHebBase ? baseParts[0] : "") || "").trim();
+    const rawLastEn = String(p.last_name_en || (!hasHebBase ? baseParts.slice(1).join(" ") : "") || "").trim();
+    const firstNameEn = hasHebChars(rawFirstEn) ? "" : rawFirstEn;
+    const lastNameEn = hasHebChars(rawLastEn) ? "" : rawLastEn;
+    const rawFullEn = String(p.full_name_en || `${firstNameEn} ${lastNameEn}`.trim() || (!hasHebBase ? p.full_name : "") || "").trim();
+    const fullNameEn = hasHebChars(rawFullEn) ? `${firstNameEn} ${lastNameEn}`.trim() : rawFullEn;
+
+    const rawFirstHe = String(p.first_name_he || (hasHebBase ? baseParts[0] : "") || "").trim();
+    const rawLastHe = String(p.last_name_he || (hasHebBase ? baseParts.slice(1).join(" ") : "") || "").trim();
+    const firstNameHe = rawFirstHe;
+    const lastNameHe = rawLastHe;
     const fullNameHe = String(p.full_name_he || `${firstNameHe} ${lastNameHe}`.trim() || (hasHebBase ? p.full_name : "") || "").trim();
 
-    // Normalized enriched profile object for template interpolation
     const ep = {
       ...p,
-      first_name_en: firstNameEn || firstNameHe,
-      last_name_en: lastNameEn || lastNameHe,
-      full_name_en: fullNameEn || fullNameHe,
-      first_name_he: firstNameHe || firstNameEn,
-      last_name_he: lastNameHe || lastNameEn,
-      full_name_he: fullNameHe || fullNameEn
+      first_name_en: firstNameEn,
+      last_name_en: lastNameEn,
+      full_name_en: fullNameEn,
+      first_name_he: firstNameHe,
+      last_name_he: lastNameHe,
+      full_name_he: fullNameHe,
+      city_en: cityToEnglish(p.city || "")
     };
 
     const pickNameVal = (hint, kind) => {
       const asksHeb = /hebrew|בעברית|עברית/i.test(hint);
       const asksEn = /english|latin|באנגלית|אנגלית|לועזית/i.test(hint);
-      const isHebLabel = /[\u0590-\u05FF]/.test(hint);
-      const wantHeb = asksHeb || (!asksEn && isHebLabel);
-      if (kind === "first") return wantHeb ? (firstNameHe || firstNameEn) : (firstNameEn || firstNameHe);
-      if (kind === "last") return wantHeb ? (lastNameHe || lastNameEn) : (lastNameEn || lastNameHe);
-      return wantHeb ? (fullNameHe || fullNameEn) : (fullNameEn || fullNameHe);
+      const isHebLabel = hasHebChars(hint);
+      const hasClearEnLabel = /\b(first|last|full|given|family|sur|preferred)\s*name\b/i.test(hint);
+      const wantHeb = asksHeb || (!asksEn && (isHebLabel || (!hasClearEnLabel && pageLang === "he")));
+      if (wantHeb) {
+        if (kind === "first") return firstNameHe;
+        if (kind === "last") return lastNameHe;
+        return fullNameHe;
+      }
+      // English site / English field: STRICTLY English ONLY (empty -> caller marks YELLOW review!)
+      if (kind === "first") return firstNameEn;
+      if (kind === "last") return lastNameEn;
+      return fullNameEn;
     };
 
     const directRules = [
-      { re: /first.?name|given.?name|fname|שם פרטי/i, notRe: /company|חברה|ממליץ|reference|referral/i, valFn: (h) => pickNameVal(h, "first") },
-      { re: /last.?name|family.?name|surname|lname|שם משפחה/i, notRe: /company|חברה|ממליץ|reference|referral/i, valFn: (h) => pickNameVal(h, "last") },
-      { re: /full.?name|your name|^name$|שם מלא|שם ושם משפחה/i, notRe: /company|חברה|ממליץ|reference|referral|project|file|school|university|user.?name/i, valFn: (h) => pickNameVal(h, "full") },
-      { re: /e-?mail|דוא"ל|דוא״ל|מייל/i, val: ep.email },
-      { re: /phone|mobile|cell|\btel\b|טלפון|נייד/i, val: ep.phone },
-      { re: /linkedin|לינקדאין/i, val: ep.linkedin },
-      { re: /github|גיטהאב/i, val: ep.github },
-      { re: /portfolio|personal.{0,6}site|website|אתר אישי|פורטפוליו/i, notRe: /company|חברה/i, val: ep.portfolio },
-      { re: /postal.?code|\bzip\b|postcode|מיקוד/i, val: ep.postal_code },
-      { re: /street.{0,6}address|address.{0,6}line.{0,3}1|home.?address|כתובת מגורים/i, notRe: /email|ip|web|url/i, val: ep.address }
+      { label: "שם פרטי", isName: true, re: /first.?name|given.?name|fname|שם פרטי/i, notRe: /company|חברה|ממליץ|reference|referral|עיר|city|address|location|משרה|job|title/i, valFn: (h) => pickNameVal(h, "first") },
+      { label: "שם משפחה", isName: true, re: /last.?name|family.?name|surname|lname|שם משפחה/i, notRe: /company|חברה|ממליץ|reference|referral|עיר|city|address|location|משרה|job|title/i, valFn: (h) => pickNameVal(h, "last") },
+      { label: "שם מלא", isName: true, re: /full.?name|your.?name|^name$|_systemfield_name|שם מלא|שם ושם משפחה/i, notRe: /company|חברה|ממליץ|reference|referral|project|file|school|university|user.?name|עיר|city|address|location|משרה|job|title/i, valFn: (h) => pickNameVal(h, "full") },
+      { label: "אימייל", re: /e-?mail|fbclc_username|fbclc_emailconf|דוא"ל|דוא״ל|מייל/i, val: ep.email },
+      { label: "טלפון", re: /phone|mobile|cell|\btel\b|טלפון|נייד/i, valFn: (_h, el, applyCc) => formatPhoneForField(ep.phone, el, pageLang, applyCc) },
+      { label: "LinkedIn", re: /linkedin|לינקדאין/i, val: ep.linkedin },
+      { label: "GitHub", re: /github|גיטהאב/i, val: ep.github },
+      { label: "אתר / פורטפוליו", re: /portfolio|personal.{0,8}(web)?site|website|homepage|קישור לאתר|אתר אישי|פורטפוליו/i, notRe: /company|חברה/i, val: ep.portfolio || ep.github || ep.linkedin, isFallback: !ep.portfolio && Boolean(ep.github || ep.linkedin) },
+      { label: "מיקוד", re: /postal.?code|\bzip\b|postcode|מיקוד/i, val: ep.postal_code },
+      { label: "כתובת", re: /street.{0,6}address|address.{0,6}line.{0,3}1|home.?address|כתובת מגורים/i, notRe: /email|ip|web|url/i, val: ep.address }
     ];
+    return { ep, directRules, pageLang };
+  }
 
-    const report = { filled: 0, review: 0, honeypotsSkipped: 0, cvAttached: false, reviewElements: [] };
+  // Strictly READ-ONLY scanner for Assisted Copy-Paste Chips (safe on CAPTCHA / chatbot / strict forms — zero DOM mutation!)
+  const CHAT_INPUT_RE = /(chat|message|reply|ask|type.?your.?answer|write.?a.?message|conversation|הודעה|תשובה|כתוב כאן|שוחח|צ'אט|צ׳אט)/i;
+  function scanCopySuggestions({ profile, qaBank, jobCtx }) {
+    const bank = Array.isArray(qaBank) && qaBank.length ? qaBank : (SHARED ? SHARED.DEFAULT_QA_BANK : []);
+    const pageLang = detectPageLanguage();
+    const { ep, directRules } = buildProfileContext(profile, pageLang);
+    const items = [];
+    const controls = queryAllDeep("input, textarea, select").filter((el) => {
+      const t = (el.type || "text").toLowerCase();
+      return !["hidden", "file", "submit", "button", "reset", "image", "checkbox", "radio", "search", "password"].includes(t);
+    });
 
-    // 1. Attach CV PDF if cached (skip if a file is already attached!)
-    const fileInputs = Array.from(document.querySelectorAll('input[type="file"]')).filter((f) => !f.disabled && (!f.files || f.files.length === 0));
+    for (const el of controls) {
+      if (isHoneypot(el) || isSensitiveField(el) || isNonApplicationField(el)) continue;
+      if (!isElementVisuallyVisible(el)) continue;
+
+      const elType = (el.type || "").toLowerCase();
+      const rawLabel = getAssociatedLabel(el) || getGroupQuestionText(el) || el.placeholder || el.getAttribute("aria-label") || el.name || "";
+      const hint = `${el.name || ""} ${el.id || ""} ${el.placeholder || ""} ${el.getAttribute("autocomplete") || ""} ${rawLabel}`;
+      let val = "";
+      let label = rawLabel.trim().slice(0, 60);
+      let isReview = false;
+      let isChat = false;
+      let ruleId = "";
+
+      if (elType === "email" && ep.email) {
+        val = ep.email; label = label || "אימייל"; ruleId = "email";
+      } else if (elType === "tel" && ep.phone) {
+        val = formatPhoneForField(ep.phone, el, pageLang, false); label = label || "טלפון"; ruleId = "phone";
+      } else {
+        for (const r of directRules) {
+          if (r.notRe && r.notRe.test(hint)) continue;
+          if (r.re.test(hint)) {
+            const candidate = r.valFn ? r.valFn(hint, el, false) : r.val;
+            if (candidate) {
+              val = String(candidate).trim();
+              label = r.label || label;
+              isReview = Boolean(r.isFallback);
+              ruleId = r.label;
+              break;
+            }
+          }
+        }
+      }
+
+      if (!val) {
+        const qNorm = extractQuestionText(el);
+        const cType = el.tagName === "TEXTAREA" ? "textarea" : (el.tagName === "SELECT" ? "select" : (el.type || "text").toLowerCase());
+        let best = { entry: null, score: 0 };
+        for (const entry of bank) {
+          const s = scoreQAEntry(qNorm, cType, entry);
+          if (s > best.score || (s === best.score && best.entry && (entry.priority || 0) > (best.entry.priority || 0))) {
+            best = { entry, score: s };
+          }
+        }
+        if (best.entry && best.score >= 0.45) {
+          const isHebrewField = /[\u0590-\u05FF]/.test(qNorm) || pageLang === "he";
+          const rawAns = isHebrewField && best.entry.answer?.textHe ? best.entry.answer.textHe : best.entry.answer?.text;
+          const interp = interpolateTemplate(rawAns, ep, jobCtx);
+          if (interp) {
+            val = interp;
+            label = best.entry.labelHe || label;
+            isReview = best.entry.autoFillAllowed === false || best.score < 0.75;
+            ruleId = best.entry.id;
+          }
+        }
+      }
+
+      // Detect conversational / chatbot apply boxes so the user always gets a 1-click intro copy tab!
+      if (!val && CHAT_INPUT_RE.test(hint)) {
+        const intro = interpolateTemplate(ep.intro_template || "Hi {company} team, I'm applying for the {title} role.", ep, jobCtx);
+        if (intro) {
+          val = intro;
+          label = "פתיח לצ׳אטבוט / הודעה";
+          isChat = true;
+          isReview = true;
+          ruleId = "chat_intro";
+        }
+      }
+
+      if (val) {
+        items.push({
+          el,
+          label: label || "שדה",
+          value: val,
+          isReview,
+          isChat,
+          ruleId
+        });
+      }
+    }
+
+    const cap = detectCaptchaWall();
+    return {
+      items,
+      hasBlockingCaptcha: Boolean(cap.blocking),
+      captchaProvider: cap.provider || null,
+      pageLang,
+      pageState: detectPageState().state
+    };
+  }
+
+  async function runSmartFill({ profile, qaBank, settings, jobCtx, cvRecord, fastMode = false }) {
+    const bank = Array.isArray(qaBank) && qaBank.length ? qaBank : (SHARED ? SHARED.DEFAULT_QA_BANK : []);
+    const pageLang = detectPageLanguage();
+    const { ep, directRules } = buildProfileContext(profile, pageLang);
+
+    const report = { filled: 0, review: 0, honeypotsSkipped: 0, cvAttached: false, reviewElements: [], pageLang };
+
+    // 1. Attach CV PDF if cached (skip Cover Letter, Portfolio, and Video/Image-only inputs like Recruitee's .mp4!)
+    const fileInputs = queryAllDeep('input[type="file"]').filter((f) => !f.disabled && (!f.files || f.files.length === 0));
     if (cvRecord && cvRecord.base64 && fileInputs.length) {
       for (const fi of fileInputs) {
-        const hint = normalizeText(`${fi.name || ""} ${fi.id || ""} ${getAssociatedLabel(fi)} ${fi.accept || ""}`);
-        if (!hint || /resume|cv|קורות|pdf|document|file/i.test(hint)) {
+        const acceptRaw = String(fi.accept || fi.getAttribute?.("accept") || "").toLowerCase();
+        if (acceptRaw && /(video\/|\.mp4|\.mov|\.avi|\.mkv|audio\/)/.test(acceptRaw) && !/(pdf|doc|word|rtf)/.test(acceptRaw)) continue;
+        const parentBox = fi.closest('.file-upload, .field, [class*="upload"], [class*="attach"], [class*="dropzone"], [class*="resume"], [class*="cv"], label, section') || fi.parentElement;
+        const containerTxt = String(parentBox?.innerText || parentBox?.textContent || "").slice(0, 140);
+        const hint = normalizeText(`${fi.name || ""} ${fi.id || ""} ${getAssociatedLabel(fi)} ${fi.accept || ""} ${containerTxt}`);
+        if (/cover.?letter|מכתב מקדים|portfolio|פורטפוליו|תיק עבודות|video|וידאו/i.test(hint)) continue;
+        if (!hint || /resume|cv|קורות|pdf|document|file|attach|העלאת/i.test(hint)) {
           if (attachCvFile(fi, cvRecord)) {
             report.cvAttached = true;
             break;
@@ -532,9 +922,10 @@
       }
     }
 
-    // 2. Text / Email / Tel / URL / Number / Textarea (Zero duplicates, zero search/nav/newsletter pollution!)
-    const textControls = Array.from(document.querySelectorAll("input, textarea")).filter((el) => {
+    // 2. Text / Email / Tel / URL / Number / Textarea (Zero duplicates, pierces open Shadow DOM!)
+    const textControls = queryAllDeep("input, textarea").filter((el) => {
       const t = (el.type || "text").toLowerCase();
+      if (el.hasAttribute && el.hasAttribute("data-file-input")) return false; // Skip AppsFlyer file-display mirror input!
       return !["hidden", "file", "submit", "button", "reset", "image", "checkbox", "radio", "search"].includes(t);
     });
 
@@ -542,19 +933,58 @@
       if (isHoneypot(el)) { report.honeypotsSkipped++; continue; }
       if (isSensitiveField(el) || isNonApplicationField(el)) continue;
       if (el.getAttribute("data-jr-status") === "filled") continue;
-      if (el.value && el.value.trim().length > 0) continue;
+      const curVal = String(el.value || "").trim();
+      const elType = (el.type || "").toLowerCase();
+      // Allow replacing bare default dial codes like Recruitee's "+44" or "+1"!
+      const isBareDialCode = (elType === "tel" || /phone|mobile|tel/i.test(`${el.name || ""} ${el.id || ""}`)) && /^\+\d{1,4}$/.test(curVal);
+      if (curVal.length > 0 && !isBareDialCode) continue;
 
-      const hint = `${el.name || ""} ${el.id || ""} ${el.placeholder || ""} ${getAssociatedLabel(el)}`;
+      const hint = `${el.name || ""} ${el.id || ""} ${el.placeholder || ""} ${el.getAttribute("autocomplete") || ""} ${getAssociatedLabel(el)}`;
+      // Skip duplicate "Home phone" when a "Mobile phone" field exists in the same form (e.g. Intuit Avature!)
+      if ((elType === "tel" || /phone/i.test(hint)) && /home\s*phone/i.test(hint)) {
+        const scope = el.closest("form") || document;
+        const hasMobile = queryAllDeep('input[type="tel"], input', scope).some((o) => o !== el && /mobile\s*phone|cell\s*phone/i.test(`${o.name || ""} ${o.id || ""} ${getAssociatedLabel(o)}`));
+        if (hasMobile) continue;
+      }
       let matchedDirect = false;
-      for (const r of directRules) {
-        if (r.notRe && r.notRe.test(hint)) continue;
-        if (r.re.test(hint)) {
-          const val = r.valFn ? r.valFn(hint) : r.val;
-          if (val && await setNativeValueHuman(el, val, fastMode)) {
-            markFieldVisual(el, "filled");
-            report.filled++;
-            matchedDirect = true;
-            break;
+
+      // Strong input-type fallbacks for unlabeled Email / Tel inputs (Comeet, Greenhouse, Elbit, CF7, Recruitee, Skechers data-type="phone")
+      const isPhoneInput = elType === "tel" || String(el.getAttribute?.("data-type") || "").toLowerCase() === "phone";
+      if (elType === "email" && ep.email) {
+        if (await setNativeValueHuman(el, ep.email, fastMode)) {
+          markFieldVisual(el, "filled"); report.filled++; matchedDirect = true;
+        }
+      } else if (isPhoneInput && ep.phone) {
+        const formattedPhone = formatPhoneForField(ep.phone, el, pageLang, true);
+        if (formattedPhone && await setNativeValueHuman(el, formattedPhone, fastMode)) {
+          markFieldVisual(el, "filled"); report.filled++; matchedDirect = true;
+        }
+      }
+
+      if (!matchedDirect) {
+        for (const r of directRules) {
+          if (r.notRe && r.notRe.test(hint)) continue;
+          if (r.re.test(hint)) {
+            const val = r.valFn ? r.valFn(hint, el, true) : r.val;
+            if (val && await setNativeValueHuman(el, val, fastMode)) {
+              if (r.isFallback) {
+                markFieldVisual(el, "review");
+                report.review++;
+                report.reviewElements.push(el);
+              } else {
+                markFieldVisual(el, "filled");
+                report.filled++;
+              }
+              matchedDirect = true;
+              break;
+            } else if (r.isName && !val) {
+              // Strictly missing matching-language name (e.g. English name blank on English site): NEVER write Hebrew! Flag yellow!
+              markFieldVisual(el, "review");
+              report.review++;
+              report.reviewElements.push(el);
+              matchedDirect = true;
+              break;
+            }
           }
         }
       }
@@ -574,9 +1004,15 @@
         }
       }
       if (best.entry && best.score >= 0.45) {
-        const isHebrewPage = /[\u0590-\u05FF]/.test(qNorm);
-        const rawAns = isHebrewPage && best.entry.answer?.textHe ? best.entry.answer.textHe : best.entry.answer?.text;
-        const val = interpolateTemplate(rawAns, ep, jobCtx);
+        const fieldHasHeb = hasHebChars(qNorm);
+        const fieldHasEn = /[a-zA-Z]{3,}/.test(qNorm);
+        const isHebrewField = fieldHasHeb || (!fieldHasEn && pageLang === "he");
+        const rawAns = isHebrewField && best.entry.answer?.textHe ? best.entry.answer.textHe : best.entry.answer?.text;
+        let val = interpolateTemplate(rawAns, ep, jobCtx);
+        // Final safety guard: never write Hebrew into an English-only name/city field!
+        if (!isHebrewField && ["first_name_en", "last_name_en", "preferred_name", "location_city"].includes(best.entry.id) && hasHebChars(val)) {
+          val = best.entry.id === "location_city" ? cityToEnglish(val) : "";
+        }
         if (val && best.score >= 0.75 && best.entry.autoFillAllowed !== false) {
           if (await setNativeValueHuman(el, val, fastMode)) {
             markFieldVisual(el, "filled");
@@ -593,7 +1029,7 @@
     }
 
     // 3. Native <select> (skip already-chosen non-placeholder selects -> zero duplicates!)
-    const selects = Array.from(document.querySelectorAll("select"));
+    const selects = queryAllDeep("select");
     for (const sel of selects) {
       if (isHoneypot(sel) || isNonApplicationField(sel)) { report.honeypotsSkipped++; continue; }
       if (sel.getAttribute("data-jr-status") === "filled") continue;
@@ -619,7 +1055,7 @@
     }
 
     // 4. Native Radio & Checkbox groups (supports custom-styled hidden inputs, zero duplicates, strict word-boundary matching!)
-    const checkables = Array.from(document.querySelectorAll('input[type="radio"], input[type="checkbox"]'));
+    const checkables = queryAllDeep('input[type="radio"], input[type="checkbox"]');
     const handledRadioNames = new Set();
     for (const chk of checkables) {
       if (isHoneypot(chk)) { report.honeypotsSkipped++; continue; }
@@ -681,8 +1117,8 @@
       }
     }
 
-    // 4B. Modern ARIA Checkboxes / Switches & ARIA Radio Button Groups (Ashby, Comeet, Workday, Google Forms, React UI)
-    const ariaChecks = Array.from(document.querySelectorAll('[role="checkbox"], [role="switch"]')).filter((el) => el.tagName !== "INPUT");
+    // 4B. Modern ARIA Checkboxes / Switches & ARIA Radio Button Groups (Ashby, Comeet, Workday, Google Forms, React UI, open Shadow DOM)
+    const ariaChecks = queryAllDeep('[role="checkbox"], [role="switch"]').filter((el) => el.tagName !== "INPUT");
     for (const ac of ariaChecks) {
       if (isHoneypot(ac) || isNonApplicationField(ac)) continue;
       if (ac.getAttribute("data-jr-status") === "filled") continue;
@@ -710,7 +1146,7 @@
       }
     }
 
-    const ariaRadioGroups = Array.from(document.querySelectorAll('[role="radiogroup"]'));
+    const ariaRadioGroups = queryAllDeep('[role="radiogroup"]');
     for (const rg of ariaRadioGroups) {
       if (isNonApplicationField(rg)) continue;
       const radios = Array.from(rg.querySelectorAll('[role="radio"]')).filter((r) => r.tagName !== "INPUT" && !isHoneypot(r));
@@ -736,8 +1172,8 @@
       }
     }
 
-    // 5. Custom Comboboxes (Greenhouse React-Select / Workday / Ashby / Comeet)
-    const combos = Array.from(document.querySelectorAll('[role="combobox"], button[aria-haspopup="listbox"][data-automation-id]'));
+    // 5. Custom Comboboxes (Greenhouse React-Select / Workday / Ashby / Comeet / open Shadow DOM)
+    const combos = queryAllDeep('[role="combobox"], button[aria-haspopup="listbox"][data-automation-id]');
     for (const cb of combos) {
       if (isHoneypot(cb) || isNonApplicationField(cb)) continue;
       if (cb.getAttribute("data-jr-status") === "filled") continue;
@@ -809,7 +1245,25 @@
     };
   }
 
-  // 1-Click Job Clipper Extractor (JSON-LD -> Site Selectors -> Fallback)
+  // 1-Click Job Clipper Extractor (JSON-LD -> Site Selectors -> URL/Referrer -> Never returns ATS hostname like comeet.co!)
+  const GENERIC_ATS_HOST_RE = /(comeet\.(com|co)|greenhouse\.io|lever\.co|ashbyhq\.com|myworkday(jobs|site)\.com|smartrecruiters\.com|workable\.com|rippling\.com|bamboohr\.com|icims\.com|recruitee\.com|drushim\.co\.il|alljobs\.co\.il|goozali\.com|jobmaster\.co\.il|linkedin\.com)$/i;
+  function extractCompanyFromUrl(rawUrl) {
+    try {
+      const u = new URL(rawUrl);
+      const host = u.hostname.toLowerCase();
+      // Comeet: /jobs/<company>/... | Greenhouse/Lever/Ashby: /<company>/...
+      const mComeet = host.includes("comeet.com") && u.pathname.match(/^\/jobs\/([^/]+)/i);
+      if (mComeet && !/^[0-9a-f]{2}\.[0-9a-f]{3}$/i.test(mComeet[1])) {
+        return decodeURIComponent(mComeet[1]).replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+      }
+      const mBoard = /(greenhouse\.io|lever\.co|ashbyhq\.com)$/i.test(host) && u.pathname.match(/^\/([^/]+)/);
+      if (mBoard && !/^(jobs|embed|careers)$/i.test(mBoard[1])) {
+        return decodeURIComponent(mBoard[1]).replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+      }
+    } catch {}
+    return "";
+  }
+
   function extractClippedJob() {
     let title = "";
     let company = "";
@@ -841,7 +1295,18 @@
     };
 
     title = title || q(["h1.app-title", "h1.position-name", ".posting-headline h2", '[data-automation-id="jobPostingHeader"]', ".job-title", "h1"]) || document.title;
-    company = company || q([".company-name", "[data-company-name]", 'meta[property="og:site_name"]']) || document.querySelector('meta[property="og:site_name"]')?.getAttribute("content") || window.location.hostname.replace(/^www\./, "");
+    const rawComp = q([".company-name", "[data-company-name]", 'meta[property="og:site_name"]']) || document.querySelector('meta[property="og:site_name"]')?.getAttribute("content") || "";
+    company = company || (!GENERIC_ATS_HOST_RE.test(rawComp.trim()) && !/^comeet$/i.test(rawComp.trim()) ? rawComp.trim() : "");
+    if (!company) company = extractCompanyFromUrl(window.location.href) || extractCompanyFromUrl(document.referrer || "");
+    if (!company) {
+      const bodySnippet = (document.body?.innerText || "").slice(0, 2500);
+      const mPriv = bodySnippet.match(/Privacy policy:\s*([^\n|•]{2,45})/i) || bodySnippet.match(/Do you work at\s+([^\n?]{2,45})\?/i);
+      if (mPriv && !GENERIC_ATS_HOST_RE.test(mPriv[1].trim())) company = mPriv[1].trim();
+    }
+    if (!company) {
+      const hostClean = window.location.hostname.replace(/^www\./, "");
+      if (!GENERIC_ATS_HOST_RE.test(hostClean)) company = hostClean;
+    }
     location = location || q([".location", ".position-location", ".job-location", '[data-automation-id="locations"]']) || "Israel";
     description = description || q(["#content", ".position-description", ".job-description", '[data-automation-id="jobPostingDescription"]', "main", "article"]).slice(0, 12000);
 
@@ -877,6 +1342,10 @@
     isHoneypot,
     isSensitiveField,
     detectCaptchaWall,
+    detectPageState,
+    detectPageLanguage,
+    formatPhoneForField,
+    scanCopySuggestions,
     getAssociatedLabel,
     getGroupQuestionText,
     extractQuestionText,

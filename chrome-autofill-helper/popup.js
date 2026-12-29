@@ -157,14 +157,18 @@ function initPopup() {
   document.getElementById("helpPopClose").addEventListener("click", closeHelpPop);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeHelpPop(); });
 
+  const TAXONOMY = Array.isArray(S.JOB_TAXONOMY) ? S.JOB_TAXONOMY : [];
   const DOMAIN_CHIPS = [
-    ["", "✨ הכל"], ["cyber", "🛡️ סייבר"], ["dev", "💻 פיתוח"],
-    ["qa", "🧪 QA"], ["it", "☁️ IT וענן"], ["data", "📊 דאטה/AI"], ["product", "🚀 מוצר"]
+    ["", "✨ הכל"],
+    ...TAXONOMY.map((g) => [g.id, `${g.emoji} ${g.labelHe.split(" ")[0]}`])
   ];
   const PREF_DOMAINS = DOMAIN_CHIPS.filter(([id]) => id !== "");
-  const PREF_LEVELS = [["student", "🎓 סטודנט"], ["intern", "🌱 מתמחה"], ["no_exp", "✨ ללא ניסיון"], ["junior", "🚀 ג׳וניור"]];
+  const PREF_LEVELS = [
+    ["student", "🎓 סטודנט"], ["intern", "🌱 מתמחה / Intern"],
+    ["no_exp", "🚀 ללא ניסיון (0)"], ["junior", "⚡ ג׳וניור (1–3 שנים)"]
+  ];
   const PREF_WORK_MODES = [["remote", "🏠 מרחוק"], ["hybrid", "🔀 היברידי"], ["onsite", "🏢 משרד"]];
-  const QUICK_CHIPS = [["student", "🎓 סטודנט"], ["remote", "🏠 מרחוק"], ["direct", "🏢 Direct ATS"]];
+  const ALERT_TYPE_OPTIONS = [["high_match", "🔥 בהתאמה גבוהה"], ["direct", "🏢 Direct ATS"], ["student", "🎓 סטודנט / מתמחה"], ["remote", "🏠 מרחוק"]];
   const QA_CATS = [
     ["", "הכל"], ["identity", "👤 שמות"], ["location", "📍 מיקום ומעבר"],
     ["legal", "⚖️ ויזות וחוקי"], ["academic", "🎓 לימודים"], ["history", "💼 עבר בחברה"],
@@ -172,8 +176,12 @@ function initPopup() {
   ];
 
   let allAlerts = [];
+  let savedPresets = [];
   let companyLogosMap = {};
   let selectedDomain = "";
+  let selectedSubcats = new Set();
+  let kpiFilterMode = "all"; // "all" | "high" | "slot0" | "slot1"
+  let draftAlertTypes = new Set();
   let activeQuickFilters = new Set();
   let currentDetailJob = null;
   let currentSettings = { ...S.DEFAULT_SETTINGS };
@@ -208,14 +216,10 @@ function initPopup() {
     return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
   }
   function inferParentDom(item) {
-    if (item.parent_domain) return item.parent_domain;
-    const txt = `${item.domain || ""} ${item.title || ""} ${item.required_skills || ""}`.toLowerCase();
-    if (/cyber|soc|pentest|appsec|malware|grc|iam|security|siem|סייבר|אבטחת מידע/.test(txt)) return "cyber";
-    if (/qa|sdet|automation|selenium|playwright|rpa|בדיקות|אוטומציה/.test(txt)) return "qa";
-    if (/data|bi |analyst|algorithm|machine learning|ai\b|ml\b|etl|דאטה|בינה/.test(txt)) return "data";
-    if (/helpdesk|help desk|noc|sysadmin|devops|cloud|network|salesforce|sap|crm|erp|תמיכה|רשתות|סיסטם/.test(txt)) return "it";
-    if (/product|pmo|solutions|pre-sale|defense|ביטחון|מוצר|הטמעה/.test(txt)) return "product";
-    return "dev";
+    if (S && typeof S.classifyJobTaxonomy === "function") {
+      return S.classifyJobTaxonomy(item).parentId;
+    }
+    return item.parent_domain || "dev";
   }
   function enrichedProfile(p) {
     const baseParts = String(p.full_name || "").trim().split(/\s+/);
@@ -226,10 +230,11 @@ function initPopup() {
     const lHe = p.last_name_he || (hasHeb ? baseParts.slice(1).join(" ") : "") || "";
     return {
       ...p,
-      first_name_en: fEn, last_name_en: lEn,
-      full_name_en: p.full_name_en || `${fEn} ${lEn}`.trim() || fHe,
+      first_name_en: /[\u0590-\u05FF]/.test(fEn) ? "" : fEn,
+      last_name_en: /[\u0590-\u05FF]/.test(lEn) ? "" : lEn,
+      full_name_en: /[\u0590-\u05FF]/.test(p.full_name_en || "") ? `${/[\u0590-\u05FF]/.test(fEn) ? "" : fEn} ${/[\u0590-\u05FF]/.test(lEn) ? "" : lEn}`.trim() : (p.full_name_en || `${fEn} ${lEn}`.trim()),
       first_name_he: fHe, last_name_he: lHe,
-      full_name_he: p.full_name_he || `${fHe} ${lHe}`.trim() || fEn
+      full_name_he: p.full_name_he || `${fHe} ${lHe}`.trim()
     };
   }
 
@@ -262,23 +267,142 @@ function initPopup() {
     chrome.runtime.sendMessage({ type: "JR_UPDATE_SETTINGS", settings: { onboardingDone: true } }, () => { overlayEl.hidden = true; switchTab("prefs"); loadAll(); });
   });
 
+  function itemMatchesSubcat(item, subObj) {
+    if (!subObj || !Array.isArray(subObj.kw)) return false;
+    const hay = `${item.title || ""} ${item.domain || ""} ${item.required_skills || ""} ${item.summary_he || ""} ${item.requirements_must || ""}`.toLowerCase();
+    return subObj.kw.some((k) => hay.includes(k.toLowerCase()));
+  }
+
+  function renderSubCategoryBar() {
+    const bar = document.getElementById("subCategoryBar");
+    if (!bar) return;
+    const parent = TAXONOMY.find((g) => g.id === selectedDomain);
+    if (!parent || !Array.isArray(parent.subs) || !parent.subs.length) {
+      bar.style.display = "none";
+      delete bar.dataset.dom;
+      bar.replaceChildren();
+      return;
+    }
+    bar.dataset.dom = parent.id;
+    const pool = allAlerts.filter((item) => inferParentDom(item) === parent.id);
+    const head = document.createElement("div");
+    head.className = "subcat-drill-head";
+    const title = document.createElement("span");
+    title.textContent = `${parent.emoji} תתי-קטגוריות ב${parent.labelHe} (${pool.length}):`;
+    head.append(title);
+    if (selectedSubcats.size) {
+      const clr = document.createElement("button");
+      clr.type = "button"; clr.className = "cm-btn cm-btn-sec cm-btn-sm";
+      clr.textContent = `↺ הכל (${pool.length})`;
+      clr.addEventListener("click", () => { selectedSubcats.clear(); renderSubCategoryBar(); renderFilteredAlerts(); });
+      head.append(clr);
+    }
+    const wrap = document.createElement("div");
+    wrap.className = "subcat-pills-wrap";
+    parent.subs.forEach((sub) => {
+      const cnt = pool.filter((item) => itemMatchesSubcat(item, sub)).length;
+      const b = document.createElement("button");
+      b.type = "button";
+      const act = selectedSubcats.has(sub.id);
+      b.className = "subcat-pill" + (act ? " active" : "");
+      b.textContent = sub.labelHe;
+      const cSpan = document.createElement("span");
+      cSpan.className = "subcat-cnt"; cSpan.textContent = `(${cnt})`;
+      b.append(document.createTextNode(" "), cSpan);
+      b.addEventListener("click", () => {
+        if (selectedSubcats.has(sub.id)) selectedSubcats.delete(sub.id);
+        else selectedSubcats.add(sub.id);
+        renderSubCategoryBar(); renderFilteredAlerts();
+      });
+      wrap.append(b);
+    });
+    bar.replaceChildren(head, wrap);
+    bar.style.display = "block";
+  }
+
   function renderFilterChips() {
     const domBox = document.getElementById("alertDomainChips"); domBox.replaceChildren();
     DOMAIN_CHIPS.forEach(([id, lbl]) => {
       const b = document.createElement("button"); b.type = "button";
-      b.className = "cm-chip" + (selectedDomain === id ? " active" : ""); b.textContent = lbl;
-      b.addEventListener("click", () => { selectedDomain = id; renderFilterChips(); renderFilteredAlerts(); });
+      b.className = "cm-chip" + (selectedDomain === id ? " active" : "");
+      if (id) b.dataset.dom = id;
+      b.textContent = lbl;
+      b.addEventListener("click", () => {
+        selectedDomain = id;
+        selectedSubcats.clear();
+        renderFilterChips();
+        renderSubCategoryBar();
+        renderFilteredAlerts();
+      });
       domBox.append(b);
     });
-    const qBox = document.getElementById("alertQuickChips"); qBox.replaceChildren();
-    QUICK_CHIPS.forEach(([id, lbl]) => {
-      const b = document.createElement("button"); b.type = "button";
-      b.className = "cm-chip" + (activeQuickFilters.has(id) ? " active" : ""); b.textContent = lbl;
+    const qBox = document.getElementById("alertQuickChips");
+    if (qBox) qBox.replaceChildren();
+    renderSubCategoryBar();
+  }
+
+  function renderAlertTypeChips() {
+    const box = document.getElementById("cfgAlertTypeChips");
+    if (!box) return;
+    box.replaceChildren();
+    const allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.className = "cm-chip" + (draftAlertTypes.size === 0 ? " active" : "");
+    allBtn.textContent = "✨ הכל";
+    allBtn.addEventListener("click", () => { draftAlertTypes.clear(); renderAlertTypeChips(); });
+    box.append(allBtn);
+    ALERT_TYPE_OPTIONS.forEach(([id, lbl]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "cm-chip" + (draftAlertTypes.has(id) ? " active" : "");
+      b.textContent = lbl;
       b.addEventListener("click", () => {
-        if (activeQuickFilters.has(id)) activeQuickFilters.delete(id); else activeQuickFilters.add(id);
-        renderFilterChips(); renderFilteredAlerts();
+        if (draftAlertTypes.has(id)) draftAlertTypes.delete(id);
+        else draftAlertTypes.add(id);
+        renderAlertTypeChips();
       });
-      qBox.append(b);
+      box.append(b);
+    });
+  }
+
+  function matchesSavedPreset(item, preset) {
+    if (!preset) return true;
+    const hay = `${item.title || ""} ${item.company || ""} ${item.location || ""} ${item.domain || ""} ${item.required_skills || ""} ${item.summary_he || ""}`.toLowerCase();
+    if (preset.category && inferParentDom(item) !== preset.category) return false;
+    if (preset.query && !hay.includes(String(preset.query).toLowerCase())) return false;
+    if (preset.minScore && (Number(item.score) || 0) < Number(preset.minScore)) return false;
+    if (preset.radiusKm && Number(preset.radiusKm) > 0) {
+      const isRem = /remote|מרחוק|מהבית/i.test(`${item.work_mode || ""} ${item.location || ""}`);
+      if (!isRem && item.distKm != null && item.distKm > Number(preset.radiusKm)) return false;
+    }
+    return true;
+  }
+
+  function renderKpiQuad() {
+    const hiThresh = Number(currentSettings.highMatchThreshold || 80);
+    const allCnt = allAlerts.length;
+    const hiCnt = allAlerts.filter((it) => (Number(it.score) || 0) >= hiThresh).length;
+    const setText = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = String(v); };
+    setText("kpiAllCount", allCnt);
+    setText("kpiHighCount", hiCnt);
+    const hiSel = document.getElementById("kpiHighPctSel");
+    if (hiSel) hiSel.value = String(hiThresh);
+    document.getElementById("kpiAllCard")?.classList.toggle("active", kpiFilterMode === "all");
+    document.getElementById("kpiHighCard")?.classList.toggle("active", kpiFilterMode === "high");
+
+    [0, 1].forEach((idx) => {
+      const p = savedPresets[idx];
+      const card = document.getElementById(`kpiSlot${idx}Card`);
+      card?.classList.toggle("active", kpiFilterMode === `slot${idx}`);
+      if (p) {
+        setText(`kpiSlot${idx}Title`, `⭐ ${p.name || p.label || `חיפוש שמור ${idx + 1}`}`);
+        setText(`kpiSlot${idx}Count`, allAlerts.filter((it) => matchesSavedPreset(it, p)).length);
+        setText(`kpiSlot${idx}Sub`, [p.category, p.query, p.radiusKm ? `${p.radiusKm} ק"מ` : ""].filter(Boolean).join(" • ") || "מסונכרן מהאתר");
+      } else {
+        setText(`kpiSlot${idx}Title`, `⭐ חיפוש שמור ${idx + 1}`);
+        setText(`kpiSlot${idx}Count`, "—");
+        setText(`kpiSlot${idx}Sub`, "שמור באתר להגדרות");
+      }
     });
   }
 
@@ -360,7 +484,7 @@ function initPopup() {
 
     const driveCount = syncedCvs.filter((c) => c.drive_file_id).length;
     const cachedById = new Map(vaultMeta.map((m) => [String(m.id), m]));
-    document.getElementById("syncDriveCountVal").textContent = `${driveCount} קבצים`;
+    document.getElementById("syncDriveCountVal").textContent = `${driveCount} / 30 קבצים`;
     document.getElementById("syncVaultCountVal").textContent = `${vaultMeta.length + legacyCache.length} מוכנים`;
 
     if (!syncedCvs.length) {
@@ -368,7 +492,7 @@ function initPopup() {
       em.textContent = "לא נמצאו קבצים מהחשבון. לחץ 'משוך משתמש וקו״ח' או פתח את אתר Job Radar.";
       driveBox.append(em);
     } else {
-      syncedCvs.slice(0, 12).forEach((cv) => {
+      syncedCvs.slice(0, 30).forEach((cv) => {
         const isCached = cachedById.has(String(cv.id));
         const row = document.createElement("div"); row.className = "item row"; row.style.justifyContent = "space-between";
         const left = document.createElement("div"); left.style.flex = "1"; left.style.minWidth = "0";
@@ -539,6 +663,8 @@ function initPopup() {
     currentDetailJob = item;
     document.getElementById("alertsListView").style.display = "none";
     document.getElementById("jobDetailPane").classList.add("active");
+    const mainCard = document.getElementById("detailMainCard");
+    if (mainCard) mainCard.dataset.dom = inferParentDom(item);
     document.getElementById("detailScorePill").textContent = `✨ ${item.score || 80}%`;
     document.getElementById("detailTitle").textContent = item.title || "משרה";
     const detTileWrap = document.getElementById("detailCoTileWrap");
@@ -645,20 +771,132 @@ function initPopup() {
     return tile;
   }
 
+  function matchesLevelFilter(item, lvl) {
+    if (!lvl) return true;
+    const raw = `${item.level || ""} ${item.title || ""}`.toLowerCase();
+    const minY = Number(item.min_years_exp ?? -1);
+    if (lvl === "student") return /student|סטודנט/.test(raw);
+    if (lvl === "intern") return /intern|מתמח|התמחות/.test(raw);
+    if (lvl === "entry") return minY === 0 || /no exp|entry|ללא ניסיון|ללא נסיון|0\s*[-–]\s*1/.test(raw);
+    if (lvl === "junior01") return (minY >= 0 && minY <= 1) || /junior|ג'וניור|גוניור|0\s*[-–]\s*1|1\s*year/.test(raw);
+    if (lvl === "junior12") return (minY >= 1 && minY <= 3) || /junior|ג'וניור|גוניור|1\s*[-–]\s*2|2\s*[-–]\s*3/.test(raw);
+    return true;
+  }
+
+  const DOMAIN_META_MAP = Object.fromEntries(
+    TAXONOMY.map((g) => [g.id, { emoji: g.emoji, label: g.labelHe.split(" ")[0], full: g.labelHe }])
+  );
+
+  function jobTimestampMs(item) {
+    const raw = item?.first_seen_at || item?.published_date || item?.updated_at || item?.discoveredAt || "";
+    const ts = Date.parse(raw);
+    return Number.isNaN(ts) ? 0 : ts;
+  }
+
+  function fmtRelativeDay(item) {
+    const ts = jobTimestampMs(item);
+    if (!ts) return "";
+    const diffH = Math.max(0, (Date.now() - ts) / 3600000);
+    if (diffH < 6) return "🆕 ממש עכשיו";
+    if (diffH < 24) return "🆕 היום";
+    if (diffH < 48) return "🕒 אתמול";
+    return `📅 ${fmtShortDay(item.first_seen_at || item.published_date || item.discoveredAt)}`;
+  }
+
+  function companyQuality(item) {
+    if (S && typeof S.computeCompanyQualityExt === "function") {
+      return S.computeCompanyQualityExt(item);
+    }
+    return { score: item.is_direct_ats ? 84 : 70, tier: item.is_direct_ats ? "direct" : "good", label: item.is_direct_ats ? "🏢 ATS ישיר" : "✅ מאומת" };
+  }
+
+  function sortAlertsList(list, sortBy) {
+    const arr = [...list];
+    const mode = sortBy || "score_desc";
+    if (mode === "newest") {
+      arr.sort((a, b) => (jobTimestampMs(b) - jobTimestampMs(a)) || ((Number(b.score) || 0) - (Number(a.score) || 0)));
+    } else if (mode === "oldest") {
+      arr.sort((a, b) => {
+        const ta = jobTimestampMs(a) || Number.MAX_SAFE_INTEGER;
+        const tb = jobTimestampMs(b) || Number.MAX_SAFE_INTEGER;
+        return (ta - tb) || ((Number(b.score) || 0) - (Number(a.score) || 0));
+      });
+    } else if (mode === "company_quality") {
+      arr.sort((a, b) => (companyQuality(b).score - companyQuality(a).score) || ((Number(b.score) || 0) - (Number(a.score) || 0)));
+    } else if (mode === "smart_combo") {
+      const combo = (it) => {
+        const sc = Number(it.score) || 75;
+        const q = companyQuality(it).score;
+        const ts = jobTimestampMs(it);
+        const days = ts ? Math.max(0, (Date.now() - ts) / 86400000) : 14;
+        const fresh = Math.max(0, 100 - days * 7);
+        return sc * 0.5 + q * 0.3 + fresh * 0.2;
+      };
+      arr.sort((a, b) => combo(b) - combo(a));
+    } else if (mode === "distance") {
+      const distVal = (it) => {
+        const isRem = /remote|מרחוק|מהבית/i.test(`${it.work_mode || ""} ${it.location || ""}`);
+        if (isRem) return -1;
+        return it.distKm != null ? Number(it.distKm) : 9999;
+      };
+      arr.sort((a, b) => (distVal(a) - distVal(b)) || ((Number(b.score) || 0) - (Number(a.score) || 0)));
+    } else if (mode === "company_az") {
+      arr.sort((a, b) => String(a.company || "תתת").localeCompare(String(b.company || "תתת"), "he", { sensitivity: "base" }));
+    } else {
+      // score_desc (default)
+      arr.sort((a, b) => ((Number(b.score) || 0) - (Number(a.score) || 0)) || (jobTimestampMs(b) - jobTimestampMs(a)));
+    }
+    return arr;
+  }
+
+  function applyViewModeUI(mode) {
+    const m = mode === "list" || mode === "compact" ? mode : "grid";
+    const box = document.getElementById("alertsList");
+    if (box) {
+      box.classList.toggle("view-list", m === "list");
+      box.classList.toggle("view-compact", m === "compact");
+    }
+    document.querySelectorAll("#viewModeBtns .jr-view-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.view === m);
+    });
+  }
+
   function renderFilteredAlerts() {
     const box = document.getElementById("alertsList"); box.replaceChildren();
+    applyViewModeUI(currentSettings.cardViewMode || "grid");
     const q = (document.getElementById("alertSearchInput")?.value || "").trim().toLowerCase();
-    const maxKm = Number(document.getElementById("quickRadiusSel")?.value || 0);
-    const filtered = allAlerts.filter((item) => {
+    const hiThresh = Number(currentSettings.highMatchThreshold || 80);
+    const sortBy = document.getElementById("filterSortSel")?.value || currentSettings.jobSortBy || "score_desc";
+    const lvlFilter = document.getElementById("filterLevelSel")?.value || "";
+    const workFilter = document.getElementById("filterWorkSel")?.value || "";
+    const srcFilter = document.getElementById("filterSourceSel")?.value || "";
+    const activeParent = TAXONOMY.find((g) => g.id === selectedDomain);
+    const activeSubObjs = activeParent && selectedSubcats.size
+      ? activeParent.subs.filter((s) => selectedSubcats.has(s.id))
+      : [];
+    const filteredRaw = allAlerts.filter((item) => {
+      if (kpiFilterMode === "high" && (Number(item.score) || 0) < hiThresh) return false;
+      if (kpiFilterMode === "slot0" && savedPresets[0] && !matchesSavedPreset(item, savedPresets[0])) return false;
+      if (kpiFilterMode === "slot1" && savedPresets[1] && !matchesSavedPreset(item, savedPresets[1])) return false;
       if (selectedDomain && inferParentDom(item) !== selectedDomain) return false;
+      if (activeSubObjs.length && !activeSubObjs.some((sub) => itemMatchesSubcat(item, sub))) return false;
       if (q && !`${item.title || ""} ${item.company || ""} ${item.location || ""} ${item.domain || ""} ${item.required_skills || ""} ${item.summary_he || ""} ${item.requirements_must || ""}`.toLowerCase().includes(q)) return false;
-      if (maxKm > 0) { const isRem = /remote|מרחוק|מהבית/i.test(`${item.work_mode || ""} ${item.location || ""}`); if (!isRem && item.distKm != null && item.distKm > maxKm) return false; }
-      if (activeQuickFilters.has("student") && !/student|סטודנט|intern|מתמחה/i.test(`${item.level || ""} ${item.title || ""}`)) return false;
-      if (activeQuickFilters.has("remote") && !/remote|מרחוק|מהבית/i.test(`${item.work_mode || ""} ${item.location || ""}`)) return false;
-      if (activeQuickFilters.has("direct") && !item.is_direct_ats) return false;
+      if (lvlFilter && !matchesLevelFilter(item, lvlFilter)) return false;
+      if (workFilter) {
+        const wRaw = `${item.work_mode || ""} ${item.location || ""}`.toLowerCase();
+        const isRem = /remote|מרחוק|מהבית/.test(wRaw);
+        const isHyb = /hybrid|היבריד/.test(wRaw);
+        if (workFilter === "remote" && !isRem) return false;
+        if (workFilter === "hybrid" && !isHyb) return false;
+        if (workFilter === "onsite" && (isRem || isHyb)) return false;
+      }
+      if (srcFilter === "direct" && !item.is_direct_ats) return false;
       return true;
     });
-    document.getElementById("alertsVisibleCnt").textContent = String(filtered.length);
+    const filtered = sortAlertsList(filteredRaw, sortBy);
+    renderKpiQuad();
+    const visCntEl = document.getElementById("alertsVisibleCnt");
+    if (visCntEl) visCntEl.textContent = filtered.length === allAlerts.length ? String(allAlerts.length) : `${filtered.length} / ${allAlerts.length}`;
     const navBadge = document.getElementById("navUnreadBadge");
     if (navBadge) { navBadge.textContent = String(allAlerts.length); navBadge.hidden = allAlerts.length === 0; }
     if (!filtered.length) {
@@ -668,39 +906,63 @@ function initPopup() {
     }
     const digestCap = Math.max(12, Number(currentSettings.maxJobsPerDigest || 10) * 2);
     filtered.slice(0, digestCap).forEach((item, idx) => {
+      const parentDom = inferParentDom(item);
+      const domMeta = DOMAIN_META_MAP[parentDom] || { emoji: "💼", label: "כללי", full: "כללי" };
+      const qual = companyQuality(item);
       const asset = resolveExtCompanyAsset(item.company, idx);
       const card = document.createElement("div");
-      card.className = "job-item" + (asset?.style === "cartoon" ? " co-cartoon" : "");
+      card.className = "job-item";
+      card.dataset.dom = parentDom;
       card.setAttribute("role", "button"); card.tabIndex = 0;
 
-      // Top zone: Right = title, score & Hebrew tags; Left corner = crisp structured 1:1 full-color company image tile!
+      // Top zone: Uniform frosted-glass header tinted to the job's domain + crisp company logo tile
       const top = document.createElement("div");
       top.className = "job-item-top";
       const topMain = document.createElement("div");
       topMain.className = "job-item-top-main";
-      const head = document.createElement("div"); head.className = "job-item-head";
+
+      const kicker = document.createElement("div");
+      kicker.className = "job-item-kicker";
+      const domPill = document.createElement("span");
+      domPill.className = "dom-glass-pill";
+      domPill.textContent = `${domMeta.emoji} ${domMeta.label}`;
+      domPill.title = domMeta.full;
+      const sc = document.createElement("span");
+      sc.className = "score-pill";
+      sc.textContent = `✨ ${item.score || 80}%`;
+      kicker.append(domPill, sc);
+
       const t = document.createElement("div"); t.className = "job-item-title"; t.textContent = item.title || "משרה חדשה";
-      const sc = document.createElement("span"); sc.className = "score-pill"; sc.textContent = `${item.score || 80}%`;
-      head.append(t, sc);
+
       const meta = document.createElement("div"); meta.className = "job-item-meta"; meta.style.marginTop = "2px";
       const addM = (txt, cls = "") => { if (!txt) return; const s = document.createElement("span"); s.className = "mini-tag" + (cls ? " " + cls : ""); s.textContent = txt; meta.append(s); };
       addM(item.company || "מעסיק"); addM(`${locHe(item.location)}${item.distKm != null ? ` (~${item.distKm} ק"מ)` : ""}`);
-      if (item.work_mode) addM(wmHe(item.work_mode)); if (item.is_direct_ats) addM("🏢 ישיר", "direct");
-      topMain.append(head, meta);
+      if (item.work_mode) addM(wmHe(item.work_mode));
+      topMain.append(kicker, t, meta);
       top.append(topMain);
       const cornerTile = buildExtCoCornerTile(asset);
       if (cornerTile) top.append(cornerTile);
       card.append(top);
 
-      // Bottom zone: 100% clean solid surface for requirements preview
+      // Bottom zone: Frosted glass preview + company quality & date footer
       const prev = splitBullets(item.requirements_must)[0] || item.summary_he || "";
+      const bot = document.createElement("div"); bot.className = "job-item-bottom";
       if (prev) {
-        const bot = document.createElement("div"); bot.className = "job-item-bottom";
-        const s = document.createElement("div"); s.className = "job-item-sum"; s.style.marginTop = "0";
+        const s = document.createElement("div"); s.className = "job-item-sum";
         s.textContent = prev.length > 90 ? prev.slice(0, 89) + "…" : prev;
         bot.append(s);
-        card.append(bot);
       }
+      const foot = document.createElement("div"); foot.className = "job-item-foot";
+      const qBadge = document.createElement("span");
+      qBadge.className = "qual-badge " + (qual.tier || "good");
+      qBadge.textContent = sortBy === "company_quality" ? `${qual.label} (${qual.score})` : qual.label;
+      qBadge.title = `ציון איכות ואמינות חברה: ${qual.score}/100`;
+      const dtSpan = document.createElement("span");
+      dtSpan.textContent = fmtRelativeDay(item);
+      foot.append(qBadge, dtSpan);
+      bot.append(foot);
+      card.append(bot);
+
       card.addEventListener("click", () => openJobDetail(item));
       card.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openJobDetail(item); } });
       box.append(card);
@@ -824,6 +1086,13 @@ function initPopup() {
     const hasPrefs = (cfg.alertPreferredDomains?.length || 0) > 0 || (cfg.alertLevels?.length || 0) > 0 || (cfg.alertIncludeKeywords?.length || 0) > 0 || (cfg.alertExcludeKeywords?.length || 0) > 0;
     setTile("chkPrefsTile", hasPrefs, hasPrefs ? "העדפות שמורות" : "הגדר בהעדפות");
     setTile("chkResetTile", Boolean(lastAckAt), lastAckAt ? `מאז ${fmtDateTime(lastAckAt)}` : "טרם אופס");
+    const sumEl = document.getElementById("readySummaryTxt");
+    if (sumEl) {
+      const okCnt = [Boolean(nm), syncedCvs.length > 0 || vaultCount > 0, hasPrefs, Boolean(lastAckAt)].filter(Boolean).length;
+      sumEl.textContent = okCnt === 4
+        ? `✅ הכל מחובר ומוכן (${syncedCvs.length} קו״ח • העדפות שמורות)`
+        : `⚙️ מוכנות המערכת: ${okCnt}/4 שלבים הושלמו (לחץ לפרטים)`;
+    }
   }
 
   function runPollNow() {
@@ -839,8 +1108,8 @@ function initPopup() {
     chrome.storage.local.get([
       "jr_profile_v98", "jr_qa_bank_v10", "jr_qa_bank_ver_v10", "jr_settings_v10", "jr_unread_alerts_v10",
       "jr_batch_v10", "jr_rate_limit_v10", "jr_cv_cache_v10", "jr_cv_vault_meta_v10",
-      "jr_synced_cvs_v10", "jr_search_presets_v10", "jr_last_sync_v10",
-      "jr_last_ack_at_v10", "jr_notif_stats_v10", "jr_active_job_v10", "jr_company_logos_v10"
+      "jr_synced_cvs_v10", "jr_search_presets_v10", "jr_last_sync_v10", "jr_last_poll_v10",
+      "jr_last_ack_at_v10", "jr_notif_stats_v10", "jr_active_job_v10", "jr_company_logos_v10", "jr_company_logos_v10"
     ], (st) => {
       companyLogosMap = st.jr_company_logos_v10?.logos || {};
       if (!Object.keys(companyLogosMap).length) {
@@ -882,7 +1151,8 @@ function initPopup() {
       const cityLbl = cfg.userCity || prof?.city || "לוד";
       const distLbl = Number(cfg.alertMaxDistanceKm) > 0 ? `${cfg.alertMaxDistanceKm} ק"מ` : "הכל";
       document.getElementById("syncCityVal").textContent = `${cityLbl} • ${distLbl}`;
-      document.getElementById("syncCityShort").textContent = `📍 ${cityLbl} (${distLbl})`;
+      const cityShort = document.getElementById("syncCityShort");
+      if (cityShort) cityShort.textContent = `📍 ${cityLbl} (${distLbl})`;
       document.getElementById("syncQaVal").textContent = `${fullQaBank.length} כללים`;
 
       const rl = st.jr_rate_limit_v10 || { dailyTimestamps: [] };
@@ -892,13 +1162,16 @@ function initPopup() {
       document.getElementById("dailyCapBar").style.width = `${Math.min(100, Math.round((todayUsed / Math.max(1, cap)) * 100))}%`;
 
       allAlerts = Array.isArray(st.jr_unread_alerts_v10) ? st.jr_unread_alerts_v10 : [];
-      document.getElementById("lastAckTitle").textContent = `מאז: ${st.jr_last_ack_at_v10 ? fmtDateTime(st.jr_last_ack_at_v10) : "טרם אופס"}`;
+      const pollMinActive = Math.max(1, Number(cfg.pollIntervalMin ?? 15));
+      document.getElementById("lastAckTitle").textContent = `מאז: ${st.jr_last_ack_at_v10 ? fmtDateTime(st.jr_last_ack_at_v10) : "טרם אופס"} • ⏱️ כל ${pollMinActive} דק׳`;
+      const pollStEl = document.getElementById("pollStatusLine");
+      if (pollStEl) {
+        const lastPollTxt = st.jr_last_poll_v10 ? fmtDateTime(st.jr_last_poll_v10) : "טרם בוצעה בדיקה";
+        pollStEl.textContent = `🕒 בדיקה אחרונה: ${lastPollTxt} • בדיקה אוטומטית ברקע כל ${pollMinActive} ${pollMinActive === 1 ? "דקה" : "דקות"}`;
+      }
       const ns = st.jr_notif_stats_v10 || { count: 0 };
       const maxPerDay = Number(cfg.maxNotifsPerDay ?? 3);
       document.getElementById("notifsTodayBadge").textContent = maxPerDay === 0 ? `🔔 ${ns.count}/∞ היום` : `🔔 ${ns.count}/${maxPerDay} היום`;
-
-      const qrSel = document.getElementById("quickRadiusSel");
-      if (qrSel && Array.from(qrSel.options).some((o) => Number(o.value) === Number(cfg.alertMaxDistanceKm))) qrSel.value = String(cfg.alertMaxDistanceKm);
 
       draftPrefDomains = new Set(Array.isArray(cfg.alertPreferredDomains) ? cfg.alertPreferredDomains : []);
       draftPrefLevels = new Set(Array.isArray(cfg.alertLevels) ? cfg.alertLevels : []);
@@ -909,9 +1182,14 @@ function initPopup() {
       document.getElementById("prefMaxDistKm").value = String(cfg.alertMaxDistanceKm ?? 45);
       document.getElementById("prefMinScore").value = String(cfg.alertMinScore ?? 70);
 
+      savedPresets = Array.isArray(st.jr_search_presets_v10) ? st.jr_search_presets_v10 : [];
+      draftAlertTypes = new Set(Array.isArray(cfg.alertTypes) ? cfg.alertTypes : []);
+      const sortSelEl = document.getElementById("filterSortSel");
+      if (sortSelEl) sortSelEl.value = cfg.jobSortBy || "score_desc";
+      applyViewModeUI(cfg.cardViewMode || "grid");
       renderPrefChips(); renderActivePrefsSummary(cfg);
-      renderSyncedPresets(Array.isArray(st.jr_search_presets_v10) ? st.jr_search_presets_v10 : []);
-      renderFilterChips(); renderFilteredAlerts();
+      renderSyncedPresets(savedPresets);
+      renderFilterChips(); renderFilteredAlerts(); renderAlertTypeChips();
       renderVaultAndDriveCvs(syncedCvs, vaultMeta, legacyCache);
       populateProfileEditor(prof);
 
@@ -931,6 +1209,8 @@ function initPopup() {
       document.getElementById("cfgAlertsOn").checked = Boolean(cfg.alertsEnabled);
       document.getElementById("cfgOnlySinceAck").checked = cfg.onlySinceLastAck !== false;
       document.getElementById("cfgDirectOnly").checked = Boolean(cfg.alertDirectOnly);
+      if (document.getElementById("cfgHighMatchOnly")) document.getElementById("cfgHighMatchOnly").checked = Boolean(cfg.alertHighMatchOnly);
+      if (document.getElementById("cfgHighMatchPct")) document.getElementById("cfgHighMatchPct").value = String(cfg.highMatchThreshold ?? 80);
       document.getElementById("cfgMaxNotifsDay").value = String(cfg.maxNotifsPerDay ?? 3);
       document.getElementById("cfgMinJobsNotif").value = String(cfg.minJobsPerNotif ?? 1);
       document.getElementById("cfgMaxDigest").value = String(cfg.maxJobsPerDigest ?? 10);
@@ -1044,14 +1324,33 @@ function initPopup() {
       }
       if (resp.__err) {
         stEl.textContent = `⚠️ לא הצלחנו להתחבר לדף: ${resp.__err}`;
-      } else if (resp.captcha) {
-        stEl.textContent = `🛑 זוהה ${resp.captcha} — עצרנו לבדיקה ידנית.`;
+      } else if (resp.captcha && resp.blocking) {
+        stEl.textContent = `🛑 זוהה ${resp.captcha} פעיל — עצרנו לבדיקה ידנית.`;
       } else if (resp.ok) {
-        const parts = [`✅ מולאו ${resp.filled || 0} שדות`];
-        if (resp.review) parts.push(`⚠️ ${resp.review} לבדיקה (צהוב)`);
-        if (resp.cvAttached) parts.push("📎 קו״ח צורף!");
-        stEl.textContent = parts.join(" • ") + ((resp.filled || 0) === 0 ? " (בדוק שמילאת פרטים בלשונית 'שאלות' או שהטופס ריק)" : "");
-        toast(parts.join(" • "));
+        const totFilled = resp.filled || 0;
+        const totReview = resp.review || 0;
+        if (totFilled === 0 && totReview === 0 && !resp.cvAttached) {
+          if (resp.pageState === "needs_open_apply") {
+            stEl.textContent = "ℹ️ עדיין לא פתחת את טופס ההגשה — לחץ \"Apply / הגשה\" ואז נסה שוב.";
+          } else if (resp.pageState === "closed") {
+            stEl.textContent = "⚠️ המשרה נסגרה / פגה ואינה מקבלת יותר הגשות.";
+          } else if (resp.pageState === "cookie_blocked") {
+            stEl.textContent = "🍪 טופס ההגשה חסום עד אישור עוגיות באתר — אשר עוגיות ונסה שוב.";
+          } else if (resp.pageState === "mailto") {
+            stEl.textContent = "📧 משרה להגשה במייל בלבד — פתח '💬 העתק תשובות' כדי להעתיק פתיח ופרטים!";
+          } else if (resp.pageState === "listing") {
+            stEl.textContent = "🔎 זה דף רשימת משרות / הפניה — בחר משרה ופתח את הטופס להשלמה.";
+          } else {
+            stEl.textContent = "ℹ️ לא נמצאו שדות ריקים להשלמה בדף (בדוק שמילאת פרטים בלשונית 'שאלות').";
+          }
+        } else {
+          const parts = [`✅ מולאו ${totFilled} שדות`];
+          if (totReview) parts.push(`⚠️ ${totReview} לבדיקה (צהוב)`);
+          if (resp.cvAttached) parts.push("📎 קו״ח צורף!");
+          if (resp.captchaInvisible) parts.push(`ℹ️ ${resp.captchaInvisible} ברקע — מצב 3 מושהה`);
+          stEl.textContent = parts.join(" • ");
+          toast(parts.slice(0, 3).join(" • "));
+        }
       } else {
         stEl.textContent = "ℹ️ לא נמצאו שדות מוכרים להשלמה בעמוד זה.";
       }
@@ -1139,9 +1438,53 @@ function initPopup() {
     chrome.runtime.sendMessage({ type: "JR_ACK_ALERTS" }, () => { closeJobDetail(); loadAll(); toast("🧹 אופס! מעכשיו רק משרות חדשות."); });
   });
   document.getElementById("alertSearchInput").addEventListener("input", renderFilteredAlerts);
-  document.getElementById("quickRadiusSel").addEventListener("change", (e) => {
-    const km = Number(e.target.value || 0);
-    chrome.runtime.sendMessage({ type: "JR_UPDATE_SETTINGS", settings: { alertMaxDistanceKm: km }, refilterUnread: true }, () => { loadAll(); toast(km > 0 ? `📍 רדיוס: עד ${km} ק"מ` : "📍 רדיוס: כל הארץ"); });
+  document.getElementById("filterSortSel")?.addEventListener("change", (e) => {
+    const jobSortBy = e.target.value || "score_desc";
+    currentSettings.jobSortBy = jobSortBy;
+    chrome.runtime.sendMessage({ type: "JR_UPDATE_SETTINGS", settings: { jobSortBy } });
+    renderFilteredAlerts();
+  });
+  document.querySelectorAll("#viewModeBtns .jr-view-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const cardViewMode = btn.dataset.view || "grid";
+      currentSettings.cardViewMode = cardViewMode;
+      applyViewModeUI(cardViewMode);
+      chrome.runtime.sendMessage({ type: "JR_UPDATE_SETTINGS", settings: { cardViewMode } });
+    });
+  });
+  // Delegated cursor-tracking luminous glass ripple coordinates on hovered job card
+  document.getElementById("alertsList")?.addEventListener("pointermove", (ev) => {
+    const card = ev.target.closest(".job-item");
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    card.style.setProperty("--mx", `${Math.round(ev.clientX - rect.left)}px`);
+    card.style.setProperty("--my", `${Math.round(ev.clientY - rect.top)}px`);
+  });
+  ["filterLevelSel", "filterWorkSel", "filterSourceSel"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("change", renderFilteredAlerts);
+  });
+  document.getElementById("kpiAllCard")?.addEventListener("click", () => { kpiFilterMode = "all"; renderFilteredAlerts(); });
+  document.getElementById("kpiHighCard")?.addEventListener("click", (e) => {
+    if (e.target && e.target.id === "kpiHighPctSel") return;
+    kpiFilterMode = kpiFilterMode === "high" ? "all" : "high";
+    renderFilteredAlerts();
+  });
+  document.getElementById("kpiHighPctSel")?.addEventListener("change", (e) => {
+    const v = Number(e.target.value || 80);
+    currentSettings.highMatchThreshold = v;
+    chrome.runtime.sendMessage({ type: "JR_UPDATE_SETTINGS", settings: { highMatchThreshold: v } }, () => {
+      const cfgPct = document.getElementById("cfgHighMatchPct");
+      if (cfgPct) cfgPct.value = String(v);
+      renderFilteredAlerts();
+      toast(`🔥 סף התאמה גבוהה עודכן ל-${v}%+`);
+    });
+  });
+  [0, 1].forEach((idx) => {
+    document.getElementById(`kpiSlot${idx}Card`)?.addEventListener("click", () => {
+      if (!savedPresets[idx]) { switchTab("prefs"); toast("⭐ שמור חיפוש באתר כדי להפעיל כאן"); return; }
+      kpiFilterMode = kpiFilterMode === `slot${idx}` ? "all" : `slot${idx}`;
+      renderFilteredAlerts();
+    });
   });
 
   document.getElementById("detailBackBtn").addEventListener("click", closeJobDetail);
@@ -1282,10 +1625,13 @@ function initPopup() {
         alertsEnabled: document.getElementById("cfgAlertsOn").checked,
         onlySinceLastAck: document.getElementById("cfgOnlySinceAck").checked,
         alertDirectOnly: document.getElementById("cfgDirectOnly").checked,
+        alertHighMatchOnly: Boolean(document.getElementById("cfgHighMatchOnly")?.checked),
+        highMatchThreshold: Math.max(50, Math.min(95, Number(document.getElementById("cfgHighMatchPct")?.value || 80))),
+        alertTypes: Array.from(draftAlertTypes),
         maxNotifsPerDay: Math.max(0, Math.min(50, Number(document.getElementById("cfgMaxNotifsDay").value || 3))),
         minJobsPerNotif: Math.max(1, Math.min(30, Number(document.getElementById("cfgMinJobsNotif").value || 1))),
         maxJobsPerDigest: Math.max(1, Math.min(50, Number(document.getElementById("cfgMaxDigest").value || 10))),
-        pollIntervalMin: Math.max(5, Math.min(180, Number(document.getElementById("cfgPollMin").value || 15))),
+        pollIntervalMin: Math.max(1, Math.min(180, Number(document.getElementById("cfgPollMin").value || 15))),
         quietHoursEnabled: document.getElementById("cfgQuietOn").checked,
         quietStart: document.getElementById("cfgQuietStart").value || "22:00",
         quietEnd: document.getElementById("cfgQuietEnd").value || "08:00",

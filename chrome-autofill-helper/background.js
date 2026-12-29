@@ -277,13 +277,10 @@ function getIsraelDateKey() {
 }
 
 function classifyParentDomainExt(job) {
-  const txt = `${job.domain || ""} ${job.title || ""} ${job.required_skills || ""}`.toLowerCase();
-  if (/cyber|soc|pentest|appsec|malware|grc|iam|security|siem|סייבר|אבטחת מידע/.test(txt)) return "cyber";
-  if (/qa|sdet|automation|selenium|playwright|rpa|בדיקות|אוטומציה/.test(txt)) return "qa";
-  if (/data|bi |analyst|algorithm|machine learning|ai\b|ml\b|etl|דאטה|בינה/.test(txt)) return "data";
-  if (/helpdesk|help desk|noc|sysadmin|devops|cloud|network|salesforce|sap|crm|erp|תמיכה|רשתות|סיסטם/.test(txt)) return "it";
-  if (/product|pmo|solutions|pre-sale|defense|ביטחון|מוצר|הטמעה/.test(txt)) return "product";
-  return "dev";
+  if (S && typeof S.classifyJobTaxonomy === "function") {
+    return S.classifyJobTaxonomy(job).parentId;
+  }
+  return job?.parent_domain || "dev";
 }
 
 function mergeQaBank(existingList, incomingList) {
@@ -367,7 +364,22 @@ function jobMatchesPreferences(j, cfg, originInput, hideRules, appliedUrls) {
   }
 
   const score = Number(j.match_score ?? j.score ?? 80);
-  if (score < (Number(cfg.alertMinScore) || 70)) return { ok: false };
+  const minScore = cfg.alertHighMatchOnly ? Math.max(Number(cfg.alertMinScore || 70), Number(cfg.highMatchThreshold || 80)) : Number(cfg.alertMinScore || 70);
+  if (score < minScore) return { ok: false };
+
+  const alertTypes = Array.isArray(cfg.alertTypes) ? cfg.alertTypes.map((t) => String(t).toLowerCase()).filter(Boolean) : [];
+  if (alertTypes.length) {
+    const hiThresh = Number(cfg.highMatchThreshold || 80);
+    const lvlRawT = `${j.level || ""} ${j.title || ""}`.toLowerCase();
+    const isStud = /student|סטודנט|intern|מתמח/.test(lvlRawT);
+    const typeOk = alertTypes.some((t) =>
+      (t === "high_match" && score >= hiThresh) ||
+      (t === "direct" && Boolean(j.is_direct_ats)) ||
+      (t === "student" && isStud) ||
+      (t === "remote" && isRemote)
+    );
+    if (!typeOk) return { ok: false };
+  }
 
   const distKm = j.distKm !== undefined ? j.distKm : S.distanceFromOriginKm(originInput, j.location || "");
   if (!isRemote && distKm !== null && Number(cfg.alertMaxDistanceKm) > 0 && distKm > Number(cfg.alertMaxDistanceKm)) {
@@ -377,8 +389,67 @@ function jobMatchesPreferences(j, cfg, originInput, hideRules, appliedUrls) {
   return { ok: true, parentDom, score, distKm, cleanU };
 }
 
-// Ephemeral tab -> child frame IDs map (rebuilt automatically on frame ready)
+// Ephemeral tab -> child frame IDs map backed by chrome.storage.session (survives MV3 Service Worker sleep!)
 const tabSubframes = new Map();
+const tabTopMeta = new Map();
+
+async function setTopTabMeta(tabId, meta) {
+  if (tabId == null) return;
+  tabTopMeta.set(tabId, meta);
+  try {
+    if (chrome.storage.session) await chrome.storage.session.set({ [`jr_top_${tabId}`]: meta });
+  } catch {}
+}
+
+async function getTopTabMeta(tabId) {
+  if (tabId == null) return null;
+  if (tabTopMeta.has(tabId)) return tabTopMeta.get(tabId);
+  try {
+    if (chrome.storage.session) {
+      const k = `jr_top_${tabId}`;
+      const res = await chrome.storage.session.get([k]);
+      if (res?.[k]) { tabTopMeta.set(tabId, res[k]); return res[k]; }
+    }
+  } catch {}
+  return null;
+}
+
+async function addSubframeId(tabId, frameId) {
+  if (tabId == null || !frameId || frameId <= 0) return;
+  const set = tabSubframes.get(tabId) || new Set();
+  set.add(frameId);
+  tabSubframes.set(tabId, set);
+  try {
+    if (chrome.storage.session) {
+      const key = `jr_sf_${tabId}`;
+      await chrome.storage.session.set({ [key]: Array.from(set) });
+    }
+  } catch {}
+}
+
+async function getSubframeIds(tabId) {
+  const mem = tabSubframes.get(tabId);
+  if (mem && mem.size) return Array.from(mem);
+  try {
+    if (chrome.storage.session) {
+      const key = `jr_sf_${tabId}`;
+      const res = await chrome.storage.session.get([key]);
+      if (Array.isArray(res?.[key]) && res[key].length) {
+        tabSubframes.set(tabId, new Set(res[key]));
+        return res[key];
+      }
+    }
+  } catch {}
+  return [];
+}
+
+async function clearSubframeIds(tabId) {
+  tabSubframes.delete(tabId);
+  tabTopMeta.delete(tabId);
+  try {
+    if (chrome.storage.session) await chrome.storage.session.remove([`jr_sf_${tabId}`, `jr_top_${tabId}`]);
+  } catch {}
+}
 
 function getStore(keys) {
   return new Promise((resolve) => chrome.storage.local.get(keys, (res) => resolve(res || {})));
@@ -408,7 +479,7 @@ async function ensureDefaults() {
 async function scheduleAlarms() {
   const st = await getStore(["jr_settings_v10"]);
   const cfg = { ...S.DEFAULT_SETTINGS, ...(st.jr_settings_v10 || {}) };
-  const period = Math.max(5, Math.min(180, Number(cfg.pollIntervalMin) || 15));
+  const period = Math.max(1, Math.min(180, Number(cfg.pollIntervalMin) || 15));
   chrome.alarms.create("jr_poll_jobs", { periodInMinutes: period });
   chrome.alarms.create("jr_flush_outbox", { periodInMinutes: 3 });
 }
@@ -417,7 +488,7 @@ chrome.runtime.onInstalled.addListener(() => { ensureDefaults(); });
 chrome.runtime.onStartup.addListener(() => { ensureDefaults(); });
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
-  tabSubframes.delete(tabId);
+  await clearSubframeIds(tabId);
   const st = await getStore(["jr_batch_v10"]);
   if (st.jr_batch_v10 && st.jr_batch_v10.status === "RUNNING" && st.jr_batch_v10.active_tab_id === tabId) {
     st.jr_batch_v10.active_tab_id = null;
@@ -453,7 +524,7 @@ async function updateBadge() {
   }
   const unread = Array.isArray(st.jr_unread_alerts_v10) ? st.jr_unread_alerts_v10.length : 0;
   chrome.action.setBadgeText({ text: unread > 0 ? String(Math.min(unread, 99)) : "" });
-  chrome.action.setBadgeBackgroundColor({ color: "#0d9488" });
+  chrome.action.setBadgeBackgroundColor({ color: "#f97316" });
 }
 
 // Real-Time Job Alerts Polling (Cloudflare API ONLY — Zero Browser Scraping — Strictly Since Last Ack!)
@@ -550,6 +621,10 @@ async function pollJobsForAlerts(manual = false) {
       required_skills: String(j.required_skills || "").slice(0, 260),
       primary_source: String(j.primary_source || (Array.isArray(j.sources) ? j.sources[0] : "") || "").slice(0, 60),
       is_direct_ats: Boolean(j.is_direct_ats),
+      agency_flag: Boolean(j.agency_flag),
+      access_tier: Number(j.access_tier || 0),
+      repost_count: Number(j.repost_count || 1),
+      updated_at: String(j.updated_at || "").slice(0, 32),
       url: cleanU,
       score,
       distKm,
@@ -777,31 +852,62 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || typeof msg !== "object") return;
 
   if (msg.type === "JR_FRAME_READY" && sender.tab?.id != null) {
-    if (!msg.isTop && sender.frameId > 0) {
-      const set = tabSubframes.get(sender.tab.id) || new Set();
-      set.add(sender.frameId);
-      tabSubframes.set(sender.tab.id, set);
-    }
-    sendResponse({ ok: true });
-    return;
+    (async () => {
+      if (msg.isTop) {
+        await setTopTabMeta(sender.tab.id, { hasTopHud: true, jobCtx: msg.jobCtx || null, url: msg.url || "" });
+        // Tell any already-mounted subframes to hide their duplicate HUD and adopt topJobCtx!
+        const frames = await getSubframeIds(sender.tab.id);
+        for (const fid of frames) {
+          chrome.tabs.sendMessage(sender.tab.id, { type: "JR_TOP_HUD_PRESENT", jobCtx: msg.jobCtx || null }, { frameId: fid }).catch(() => {});
+        }
+        sendResponse({ ok: true, hasTopHud: true });
+      } else {
+        if (sender.frameId > 0) await addSubframeId(sender.tab.id, sender.frameId);
+        const topMeta = await getTopTabMeta(sender.tab.id);
+        sendResponse({ ok: true, hasTopHud: Boolean(topMeta?.hasTopHud), topJobCtx: topMeta?.jobCtx || null });
+      }
+    })();
+    return true;
   }
 
   if (msg.type === "JR_BROADCAST_SUBFRAME_FILL" && sender.tab?.id != null) {
-    const frames = Array.from(tabSubframes.get(sender.tab.id) || []);
-    if (!frames.length) { sendResponse({ filled: 0, review: 0, honeypotsSkipped: 0, cvAttached: false }); return; }
-    Promise.all(frames.map((fid) =>
-      chrome.tabs.sendMessage(sender.tab.id, { type: "JR_EXEC_FILL", fastMode: true, forceFill: true, fromSubframeBroadcast: true }, { frameId: fid }).catch(() => null)
-    )).then((results) => {
-      const agg = { filled: 0, review: 0, honeypotsSkipped: 0, cvAttached: false };
+    (async () => {
+      const frames = await getSubframeIds(sender.tab.id);
+      if (!frames.length) {
+        sendResponse({ filled: 0, review: 0, honeypotsSkipped: 0, cvAttached: false, framesContacted: 0 });
+        return;
+      }
+      const topMeta = await getTopTabMeta(sender.tab.id);
+      const jobCtx = msg.jobCtx || topMeta?.jobCtx || null;
+      const results = await Promise.all(frames.map((fid) =>
+        chrome.tabs.sendMessage(sender.tab.id, { type: "JR_EXEC_FILL", fastMode: true, forceFill: true, fromSubframeBroadcast: true, topJobCtx: jobCtx }, { frameId: fid }).catch(() => null)
+      ));
+      const agg = { filled: 0, review: 0, honeypotsSkipped: 0, cvAttached: false, captchaInvisible: "", captchaBlocking: "", framesContacted: frames.length };
       for (const r of results) {
         if (!r) continue;
         agg.filled += r.filled || 0;
         agg.review += r.review || 0;
         agg.honeypotsSkipped += r.honeypotsSkipped || 0;
         if (r.cvAttached) agg.cvAttached = true;
+        if (r.captchaInvisible && !agg.captchaInvisible) agg.captchaInvisible = r.captchaInvisible;
+        if (r.blocking && r.captcha && !agg.captchaBlocking) agg.captchaBlocking = r.captcha;
       }
       sendResponse(agg);
-    });
+    })();
+    return true;
+  }
+
+  if (msg.type === "JR_BROADCAST_COPY_CHIPS" && sender.tab?.id != null) {
+    (async () => {
+      const frames = await getSubframeIds(sender.tab.id);
+      if (!frames.length) { sendResponse({ count: 0, framesContacted: 0 }); return; }
+      const results = await Promise.all(frames.map((fid) =>
+        chrome.tabs.sendMessage(sender.tab.id, { type: "JR_TOGGLE_COPY_CHIPS", show: msg.show, fromBroadcast: true }, { frameId: fid }).catch(() => null)
+      ));
+      let count = 0;
+      for (const r of results) if (r && r.count) count += r.count;
+      sendResponse({ count, framesContacted: frames.length });
+    })();
     return true;
   }
 
@@ -837,6 +943,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         if (Array.isArray(curCfg.alertLevels) && curCfg.alertLevels.length && (!Array.isArray(incoming.alertLevels) || !incoming.alertLevels.length)) {
           delete incoming.alertLevels;
         }
+        // Keep extension-local high-match threshold, alert filters & view/sort prefs 100% independent from web sync!
+        delete incoming.highMatchThreshold;
+        delete incoming.alertHighMatchOnly;
+        delete incoming.alertTypes;
+        delete incoming.jobSortBy;
+        delete incoming.cardViewMode;
         patch.jr_settings_v10 = { ...S.DEFAULT_SETTINGS, ...curCfg, ...incoming };
       }
       if (Array.isArray(msg.applied_jobs)) patch.jr_applied_v10 = msg.applied_jobs;
@@ -919,7 +1031,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       const driveCvs = (Array.isArray(st.jr_synced_cvs_v10) ? st.jr_synced_cvs_v10 : []).filter((c) => c.drive_file_id);
       const cachedIds = new Set((Array.isArray(st.jr_cv_vault_meta_v10) ? st.jr_cv_vault_meta_v10 : []).map((m) => String(m.id)));
       let downloaded = 0, skipped = 0, failed = 0;
-      for (const c of driveCvs.slice(0, 15)) {
+      for (const c of driveCvs.slice(0, 30)) {
         if (cachedIds.has(String(c.id))) { skipped++; continue; }
         const res = await downloadCvFromDriveToVault(c);
         if (res.ok) downloaded++;

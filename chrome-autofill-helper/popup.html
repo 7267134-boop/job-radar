@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Job Radar Copilot Pro v10.8</title>
+  <title>Job Radar Copilot Pro v12.1</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&family=Rubik:wght@400;500;600;700;800;900&display=swap" />
@@ -229,8 +229,29 @@
       background: linear-gradient(135deg, #0d9488 0%, #10b981 100%);
       color: #fff; box-shadow: 0 6px 14px -4px rgba(13, 148, 136, 0.45);
     }
-    .cm-nav-badge { font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: rgba(255,255,255,0.28); }
-    .cm-tab-btn:not(.active) .cm-nav-badge { background: var(--accent-soft); color: var(--accent-ink); }
+    .cm-nav-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 5px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 900;
+      line-height: 1;
+      background: #f97316;
+      color: #ffffff;
+      border: 1.5px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 2px 7px rgba(249, 115, 22, 0.38);
+      font-variant-numeric: tabular-nums;
+    }
+    .cm-tab-btn.active .cm-nav-badge {
+      background: #ffffff;
+      color: #0f766e;
+      border-color: rgba(255, 255, 255, 0.95);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+    }
 
     .cm-topbar-utils {
       display: flex;
@@ -349,41 +370,327 @@
     .cm-ready-tile.ok span { color: #047857; }
     .cm-ready-tile.warn { border-color: var(--accent-border); background: var(--accent-soft); }
     .cm-ready-tile.warn span { color: var(--accent-ink); }
+
+    /* Web-Parity 4 KPI Banners Quad + Sub-Category Drill-Down Bar (v11.5) */
+    .jr-kpi-quad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 10px; }
+    .jr-kpi-card {
+      position: relative; text-align: right; font-family: inherit;
+      background: var(--surface); border: 1.5px solid var(--border); border-radius: 14px;
+      padding: 8px 10px; cursor: pointer; transition: all 0.14s ease;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 3px; min-height: 58px;
+      box-shadow: var(--shadow-sm);
+    }
+    .jr-kpi-card:hover { border-color: var(--primary-border); transform: translateY(-1px); }
+    .jr-kpi-card.active { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border-color: var(--primary); }
+    .jr-kpi-card.hi.active { background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%); border-color: var(--accent); }
+    .jr-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; }
+    .jr-kpi-lbl { font-size: 10.2px; font-weight: 800; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .jr-kpi-num { font-size: 17px; font-weight: 900; color: var(--ink); line-height: 1.1; }
+    .jr-kpi-card.hi .jr-kpi-num { color: var(--accent-ink); }
+    .jr-kpi-sub { font-size: 9.8px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .jr-kpi-pct-sel { font-size: 10px; font-weight: 800; padding: 1px 4px; border-radius: 6px; border: 1px solid var(--accent-border); background: var(--accent-soft); color: var(--accent-ink); cursor: pointer; width: auto; }
+    .subcat-drill-bar {
+      margin-top: 7px; padding: 8px 10px; border-radius: 12px;
+      background: var(--primary-soft); border: 1px dashed var(--primary-border);
+    }
+    .subcat-drill-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; font-size: 11px; font-weight: 800; color: var(--ink-soft); }
+    .subcat-pills-wrap { display: flex; flex-wrap: wrap; gap: 5px; }
+    .subcat-pill {
+      border: 1px solid var(--primary-border); background: var(--surface); color: var(--ink-soft);
+      border-radius: 999px; padding: 3px 9px; font-family: inherit; font-size: 10.6px; font-weight: 700;
+      cursor: pointer; transition: all 0.12s ease; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .subcat-pill:hover { color: var(--primary); background: #d1fae5; }
+    .subcat-pill.active { background: linear-gradient(135deg, #0d9488, #10b981); border-color: transparent; color: #fff; }
+    .subcat-cnt { font-size: 9.8px; opacity: 0.78; font-weight: 800; }
     html[data-theme="dark"] .cm-ready-tile.ok { background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.35); }
     html[data-theme="dark"] .cm-ready-tile.warn { background: rgba(249,115,22,0.14); border-color: rgba(251,146,60,0.35); }
 
-    /* Jobs Grid + Structured Full-Color Corner Square Company Tile + Clean Bottom (v10.9.2) */
-    .cm-jobs-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    /* Full-Surface Soft Glass Domain Chips (NO dots — entire pill matches its card!) */
+    .cm-chip[data-dom] {
+      background: linear-gradient(135deg, rgba(var(--dom-rgb, 13, 148, 136), 0.14) 0%, rgba(var(--dom-rgb, 13, 148, 136), 0.06) 100%);
+      border: 1.5px solid rgba(var(--dom-rgb, 13, 148, 136), 0.30);
+      color: var(--dom-ink, var(--primary));
+      backdrop-filter: blur(8px) saturate(1.3);
+      -webkit-backdrop-filter: blur(8px) saturate(1.3);
+      box-shadow: 0 2px 8px -3px rgba(var(--dom-rgb, 13, 148, 136), 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+    }
+    .cm-chip[data-dom]:hover {
+      border-color: rgba(var(--dom-rgb, 13, 148, 136), 0.50);
+      background: linear-gradient(135deg, rgba(var(--dom-rgb, 13, 148, 136), 0.22) 0%, rgba(var(--dom-rgb, 13, 148, 136), 0.11) 100%);
+      color: var(--dom-ink, var(--primary));
+      transform: translateY(-1px);
+    }
+    .cm-chip[data-dom].active {
+      background: linear-gradient(135deg, rgba(var(--dom-rgb, 13, 148, 136), 0.84) 0%, rgba(var(--dom-rgb, 13, 148, 136), 0.70) 100%);
+      border-color: rgba(var(--dom-rgb, 13, 148, 136), 0.86);
+      color: #ffffff;
+      box-shadow: 0 5px 14px -4px rgba(var(--dom-rgb, 13, 148, 136), 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    }
+    html[data-theme="dark"] .cm-chip[data-dom] {
+      background: linear-gradient(135deg, rgba(var(--dom-rgb, 20, 184, 166), 0.24) 0%, rgba(var(--dom-rgb, 20, 184, 166), 0.12) 100%);
+      border-color: rgba(var(--dom-rgb, 20, 184, 166), 0.42);
+    }
+    .subcat-drill-bar[data-dom] {
+      background: linear-gradient(135deg, rgba(var(--dom-rgb, 13, 148, 136), 0.10) 0%, rgba(255, 255, 255, 0.76) 100%);
+      border: 1.5px solid rgba(var(--dom-rgb, 13, 148, 136), 0.26);
+      border-radius: 16px;
+    }
+    html[data-theme="dark"] .subcat-drill-bar[data-dom] {
+      background: linear-gradient(135deg, rgba(var(--dom-rgb, 20, 184, 166), 0.20) 0%, rgba(19, 38, 36, 0.76) 100%);
+      border-color: rgba(var(--dom-rgb, 20, 184, 166), 0.38);
+    }
+    .subcat-drill-bar[data-dom] .subcat-pill.active {
+      background: rgba(var(--dom-rgb, 13, 148, 136), 0.84);
+      border-color: transparent;
+    }
+
+    /* View Mode Segmented Switch */
+    .jr-view-seg {
+      display: inline-flex; align-items: center; gap: 2px; padding: 2px;
+      background: var(--surface-soft); border: 1px solid var(--border); border-radius: 999px;
+    }
+    .jr-view-btn {
+      border: none; background: transparent; color: var(--muted); font-family: inherit;
+      font-size: 10.2px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+      cursor: pointer; transition: all 0.15s ease; white-space: nowrap;
+    }
+    .jr-view-btn:hover { color: var(--primary); background: var(--primary-soft); }
+    .jr-view-btn.active {
+      background: linear-gradient(135deg, #0d9488, #10b981); color: #ffffff;
+      box-shadow: 0 2px 7px -2px rgba(13, 148, 136, 0.44);
+    }
+
+    /* Uniform Soft Pastel Frosted-Glass Job Cards + Liquid Glass Ripple Wave on Hover */
+    .cm-jobs-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; }
     body.fullpage-mode .cm-jobs-grid { grid-template-columns: repeat(3, 1fr); }
+    .cm-jobs-grid.view-list { grid-template-columns: 1fr !important; gap: 9px; }
+    .cm-jobs-grid.view-compact { gap: 8px; }
+
+    @keyframes jrGlassWaveSweep {
+      0%   { opacity: 0; transform: translateX(0) skewX(-20deg); }
+      22%  { opacity: 0.40; }
+      78%  { opacity: 0.30; }
+      100% { opacity: 0; transform: translateX(-340%) skewX(-20deg); }
+    }
+    @keyframes jrGlassRipplePulse {
+      0%   { opacity: 0.44; transform: translate(-50%, -50%) scale(0.55); }
+      70%  { opacity: 0.22; transform: translate(-50%, -50%) scale(1.0); }
+      100% { opacity: 0.15; transform: translate(-50%, -50%) scale(1.1); }
+    }
+
     .job-item {
+      --mx: 50%;
+      --my: 50%;
+      position: relative;
+      isolation: isolate;
       overflow: hidden;
-      background: var(--surface); border: 1px solid var(--border); border-radius: 15px;
-      padding: 0; cursor: pointer; transition: all 0.16s ease;
+      background:
+        linear-gradient(150deg,
+          rgba(var(--dom-rgb, 13, 148, 136), 0.10) 0%,
+          rgba(255, 255, 255, 0.86) 48%,
+          rgba(var(--dom-rgb, 13, 148, 136), 0.06) 100%);
+      backdrop-filter: blur(13px) saturate(1.38);
+      -webkit-backdrop-filter: blur(13px) saturate(1.38);
+      border: 1.5px solid rgba(var(--dom-rgb, 13, 148, 136), 0.28);
+      border-inline-start: 4px solid rgba(var(--dom-rgb, 13, 148, 136), 0.72);
+      border-radius: 18px;
+      padding: 0;
+      cursor: pointer;
+      box-shadow:
+        0 5px 16px -6px rgba(var(--dom-rgb, 13, 148, 136), 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.88);
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.22s ease,
+                  background 0.24s ease;
       display: flex; flex-direction: column; justify-content: space-between;
     }
-    .job-item:hover { border-color: var(--primary-border); transform: translateY(-2px); box-shadow: var(--shadow-hover); }
-    .job-item.co-cartoon { border: 1.5px solid var(--border-strong); }
+    html[data-theme="dark"] .job-item {
+      background:
+        linear-gradient(150deg,
+          rgba(var(--dom-rgb, 20, 184, 166), 0.20) 0%,
+          rgba(16, 33, 31, 0.88) 52%,
+          rgba(var(--dom-rgb, 20, 184, 166), 0.12) 100%);
+      border-color: rgba(var(--dom-rgb, 20, 184, 166), 0.40);
+      box-shadow:
+        0 6px 18px -6px rgba(0, 0, 0, 0.40),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    /* High-Specificity Soft Pastel Domain Palette (ALWAYS wins over base .job-item!) */
+    [data-dom="dev"],      .job-item[data-dom="dev"],      .cm-chip[data-dom="dev"],      #detailMainCard[data-dom="dev"]      { --dom-accent: #6366f1; --dom-ink: #4338ca; --dom-rgb: 99, 102, 241; }
+    [data-dom="cyber"],    .job-item[data-dom="cyber"],    .cm-chip[data-dom="cyber"],    #detailMainCard[data-dom="cyber"]    { --dom-accent: #10b981; --dom-ink: #047857; --dom-rgb: 16, 185, 129; }
+    [data-dom="qa"],       .job-item[data-dom="qa"],       .cm-chip[data-dom="qa"],       #detailMainCard[data-dom="qa"]       { --dom-accent: #d97706; --dom-ink: #b45309; --dom-rgb: 217, 119, 6; }
+    [data-dom="it"],       .job-item[data-dom="it"],       .cm-chip[data-dom="it"],       #detailMainCard[data-dom="it"]       { --dom-accent: #0ea5e9; --dom-ink: #0369a1; --dom-rgb: 14, 165, 233; }
+    [data-dom="data"],     .job-item[data-dom="data"],     .cm-chip[data-dom="data"],     #detailMainCard[data-dom="data"]     { --dom-accent: #8b5cf6; --dom-ink: #6d28d9; --dom-rgb: 139, 92, 246; }
+    [data-dom="hardware"], .job-item[data-dom="hardware"], .cm-chip[data-dom="hardware"], #detailMainCard[data-dom="hardware"] { --dom-accent: #f43f5e; --dom-ink: #be123c; --dom-rgb: 244, 63, 94; }
+    [data-dom="product"],  .job-item[data-dom="product"],  .cm-chip[data-dom="product"],  #detailMainCard[data-dom="product"]  { --dom-accent: #14b8a6; --dom-ink: #0f766e; --dom-rgb: 20, 184, 166; }
+
+    html[data-theme="dark"] [data-dom="dev"]      { --dom-ink: #c7d2fe; }
+    html[data-theme="dark"] [data-dom="cyber"]    { --dom-ink: #a7f3d0; }
+    html[data-theme="dark"] [data-dom="qa"]       { --dom-ink: #fde68a; }
+    html[data-theme="dark"] [data-dom="it"]       { --dom-ink: #bae6fd; }
+    html[data-theme="dark"] [data-dom="data"]     { --dom-ink: #ddd6fe; }
+    html[data-theme="dark"] [data-dom="hardware"] { --dom-ink: #fecdd3; }
+    html[data-theme="dark"] [data-dom="product"]  { --dom-ink: #99f6e4; }
+
+    /* Subtle Expanding Liquid Glass Ripple Ring (follows cursor inside card on hover) */
+    .job-item::after {
+      content: "";
+      position: absolute;
+      left: var(--mx);
+      top: var(--my);
+      width: 145px;
+      height: 145px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 2;
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.55);
+      background: radial-gradient(
+        circle,
+        rgba(255, 255, 255, 0.34) 0%,
+        rgba(var(--dom-rgb, 13, 148, 136), 0.10) 40%,
+        transparent 68%
+      );
+      transition: opacity 0.3s ease;
+    }
+    html[data-theme="dark"] .job-item::after {
+      background: radial-gradient(
+        circle,
+        rgba(255, 255, 255, 0.09) 0%,
+        rgba(var(--dom-rgb, 20, 184, 166), 0.14) 42%,
+        transparent 70%
+      );
+    }
+
+    /* Gentle Diagonal Glass Wave Sweep across card on hover */
+    .job-item::before {
+      content: "";
+      position: absolute;
+      top: -20%;
+      bottom: -20%;
+      right: -55%;
+      width: 44%;
+      pointer-events: none;
+      z-index: 3;
+      background: linear-gradient(
+        112deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.08) 26%,
+        rgba(255, 255, 255, 0.44) 48%,
+        rgba(var(--dom-rgb, 13, 148, 136), 0.10) 58%,
+        rgba(255, 255, 255, 0.20) 70%,
+        transparent 100%
+      );
+      transform: translateX(0) skewX(-20deg);
+      opacity: 0;
+    }
+    html[data-theme="dark"] .job-item::before {
+      background: linear-gradient(
+        112deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.03) 26%,
+        rgba(255, 255, 255, 0.14) 48%,
+        rgba(var(--dom-rgb, 20, 184, 166), 0.15) 58%,
+        transparent 100%
+      );
+    }
+
+    .job-item:hover, .job-item:focus-visible {
+      outline: none;
+      transform: translateY(-2px);
+      border-color: rgba(var(--dom-rgb, 13, 148, 136), 0.42);
+      box-shadow:
+        0 10px 20px -10px rgba(var(--dom-rgb, 13, 148, 136), 0.20),
+        inset 0 1px 0 rgba(255, 255, 255, 0.90);
+    }
+    .job-item:hover::after {
+      opacity: 1;
+      animation: jrGlassRipplePulse 0.9s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+    }
+    .job-item:hover::before {
+      animation: jrGlassWaveSweep 1.05s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .job-item, .job-item::before, .job-item::after { transition: none !important; animation: none !important; transform: none !important; }
+    }
+
     .job-item-top {
+      position: relative; z-index: 1;
       display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
-      padding: 10px 12px 9px; border-bottom: 1px solid var(--border);
-      background: var(--surface-soft);
+      padding: 9px 11px 8px;
+      border-bottom: 1px solid rgba(var(--dom-rgb, 13, 148, 136), 0.14);
+      background: linear-gradient(135deg, rgba(var(--dom-rgb, 13, 148, 136), 0.09) 0%, rgba(255, 255, 255, 0.42) 100%);
     }
-    .job-item-top-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+    html[data-theme="dark"] .job-item-top {
+      background: linear-gradient(135deg, rgba(var(--dom-rgb, 20, 184, 166), 0.20) 0%, rgba(19, 38, 36, 0.44) 100%);
+      border-bottom-color: rgba(var(--dom-rgb, 20, 184, 166), 0.24);
+    }
+    .job-item-top-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .job-item-kicker {
+      display: flex; align-items: center; justify-content: space-between; gap: 5px; flex-wrap: wrap;
+    }
+    .dom-glass-pill {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 2px 9px; border-radius: 999px;
+      font-size: 9.8px; font-weight: 800; line-height: 1.35;
+      color: var(--dom-ink, var(--primary));
+      background: rgba(var(--dom-rgb, 13, 148, 136), 0.13);
+      border: 1px solid rgba(var(--dom-rgb, 13, 148, 136), 0.28);
+      backdrop-filter: blur(6px);
+      white-space: nowrap;
+    }
+    html[data-theme="dark"] .dom-glass-pill {
+      background: rgba(var(--dom-rgb, 20, 184, 166), 0.26);
+      border-color: rgba(var(--dom-rgb, 20, 184, 166), 0.44);
+    }
     .job-item-bottom {
-      background: var(--surface); padding: 8px 12px 10px; flex: 1;
+      position: relative; z-index: 1;
+      background: rgba(255, 255, 255, 0.54);
+      padding: 7px 11px 9px; flex: 1;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 5px;
     }
+    html[data-theme="dark"] .job-item-bottom { background: rgba(12, 26, 25, 0.54); }
+    .job-item-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+      font-size: 9.8px; font-weight: 700; color: var(--muted);
+    }
+    .qual-badge {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 1px 6px; border-radius: 7px; font-size: 9.5px; font-weight: 800;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.72); color: var(--ink-soft);
+    }
+    .qual-badge.top { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+    .qual-badge.direct { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+    .qual-badge.agency { background: #fff1f2; border-color: #fecdd3; color: #be123c; }
+    html[data-theme="dark"] .qual-badge { background: rgba(255,255,255,0.08); color: var(--ink-soft); }
+    html[data-theme="dark"] .qual-badge.top { background: rgba(245,158,11,0.22); border-color: rgba(252,211,77,0.45); color: #fde68a; }
+    html[data-theme="dark"] .qual-badge.direct { background: rgba(16,185,129,0.20); border-color: rgba(110,231,183,0.45); color: #a7f3d0; }
+
+    /* Compact & List View Refinements */
+    .cm-jobs-grid.view-compact .job-item-top { padding: 7px 9px; gap: 7px; }
+    .cm-jobs-grid.view-compact .co-corner-tile { width: 42px; height: 42px; border-radius: 10px; }
+    .cm-jobs-grid.view-compact .job-item-title { font-size: 11.7px; }
+    .cm-jobs-grid.view-compact .job-item-sum { display: none; }
+    .cm-jobs-grid.view-compact .job-item-bottom { padding: 5px 9px 6px; }
+    .cm-jobs-grid.view-list .job-item-top { padding: 10px 14px; }
+    .cm-jobs-grid.view-list .job-item-bottom { padding: 7px 14px 9px; flex-direction: row; align-items: center; }
+    .cm-jobs-grid.view-list .job-item-sum { flex: 1; }
+
     .co-corner-tile {
-      width: 62px; height: 62px; flex-shrink: 0;
+      width: 56px; height: 56px; flex-shrink: 0;
       border-radius: 13px; overflow: hidden;
-      background: #ffffff; border: 1px solid var(--border);
-      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.07);
+      background: #ffffff; border: 1.5px solid rgba(var(--dom-rgb), 0.24);
+      box-shadow: 0 3px 10px rgba(var(--dom-rgb), 0.12);
       display: flex; align-items: center; justify-content: center;
-      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
     html[data-theme="dark"] .co-corner-tile {
-      background: #1a2e2c; border-color: var(--border-strong);
+      background: #1a2e2c; border-color: rgba(var(--dom-rgb), 0.42);
     }
-    .job-item:hover .co-corner-tile { transform: scale(1.04); box-shadow: 0 5px 14px rgba(13, 148, 136, 0.16); }
+    .job-item:hover .co-corner-tile { transform: scale(1.05); box-shadow: 0 6px 14px rgba(var(--dom-rgb), 0.24); }
     .co-corner-img {
       width: 100%; height: 100%; display: block; object-fit: cover;
     }
@@ -393,23 +700,54 @@
     .co-corner-fallback {
       width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
       text-align: center; padding: 5px; font-size: 10.5px; font-weight: 900; line-height: 1.15;
-      color: var(--primary); background: var(--primary-soft); word-break: break-word;
+      color: var(--dom-accent, var(--primary)); background: rgba(var(--dom-rgb, 13, 148, 136), 0.10); word-break: break-word;
     }
     .detail-hero-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
     .detail-hero-row .co-corner-tile { width: 58px; height: 58px; }
+    #detailMainCard[data-dom] {
+      border-color: rgba(var(--dom-rgb), 0.34);
+      border-inline-start: 4px solid var(--dom-accent);
+      background: linear-gradient(160deg, rgba(var(--dom-rgb), 0.06) 0%, var(--surface) 38%);
+    }
     .job-item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
-    .job-item-title { font-weight: 800; font-size: 12.6px; color: var(--ink); line-height: 1.32; }
-    .score-pill { font-size: 10.6px; font-weight: 800; padding: 2px 9px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary-border); white-space: nowrap; flex-shrink: 0; }
-    .job-item-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-    .mini-tag { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); color: var(--ink-soft); }
+    .job-item-title { font-weight: 800; font-size: 12.4px; color: var(--ink); line-height: 1.3; }
+    .score-pill { font-size: 10.4px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(var(--dom-rgb, 13, 148, 136), 0.13); color: var(--dom-accent, var(--primary)); border: 1px solid rgba(var(--dom-rgb, 13, 148, 136), 0.34); white-space: nowrap; flex-shrink: 0; }
+    html[data-theme="dark"] .score-pill { color: #f8fafc; background: rgba(var(--dom-rgb, 13, 148, 136), 0.32); }
+    .job-item-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+    .mini-tag { font-size: 9.8px; font-weight: 700; padding: 1.5px 6.5px; border-radius: 8px; background: rgba(255,255,255,0.78); border: 1px solid rgba(var(--dom-rgb, 13, 148, 136), 0.18); color: var(--ink-soft); }
+    html[data-theme="dark"] .mini-tag { background: rgba(255,255,255,0.06); }
     .mini-tag.direct, .mini-tag.cached { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
     .mini-tag.drive { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-ink); }
-    .job-item-sum { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+    .job-item-sum { font-size: 10.9px; color: var(--muted); margin-top: 0; line-height: 1.38; }
 
-    /* Form Controls */
+    /* Form Controls + Rounded Frosted-Glass Select Pickers (No sharp OS squares!) */
     input[type="text"], input[type="search"], input[type="number"], input[type="time"], input[type="email"], input[type="url"], textarea, select {
-      width: 100%; padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: 10px;
+      width: 100%; padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: 13px;
       font-size: 11.8px; background: var(--surface); color: var(--ink); font-family: inherit;
+    }
+    @supports (appearance: base-select) {
+      select {
+        appearance: base-select;
+        border-radius: 13px;
+        cursor: pointer;
+      }
+      select::picker(select) {
+        appearance: base-select;
+        border-radius: 16px;
+        border: 1.5px solid var(--primary-border);
+        background: rgba(255, 255, 255, 0.97);
+        backdrop-filter: blur(14px);
+        padding: 5px;
+        box-shadow: 0 14px 32px -10px rgba(13, 94, 86, 0.22);
+      }
+      html[data-theme="dark"] select::picker(select) {
+        background: rgba(19, 38, 36, 0.98);
+        color: var(--ink);
+      }
+      select option {
+        border-radius: 10px;
+        padding: 5px 9px;
+      }
     }
     textarea { resize: vertical; min-height: 52px; }
     input:focus, textarea:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(13,148,136,0.14); }
@@ -477,7 +815,7 @@
       <div class="cm-onboard-hero-left">
         <img src="icons/icon128.png" alt="Job Radar Mascot" />
         <div>
-          <div class="cm-onboard-badge">🌿 Job Radar Copilot Pro v10.6</div>
+          <div class="cm-onboard-badge">🌿 Job Radar Copilot Pro v12.1</div>
           <div class="cm-onboard-title">היי! ברוכים הבאים לעוזר החמוד שלך לחיפוש עבודה</div>
           <div class="cm-onboard-sub">מחבר את המשתמש שלך, את הקו״ח שלך ב-Google Drive ואת בנק 60 השאלות הישראלי והבינלאומי — כדי לחסוך לך שעות ולהקפיץ רק משרות ששווה לפתוח.</div>
         </div>
@@ -574,84 +912,159 @@
     <!-- TAB 1: JOBS -->
     <section id="p-alerts" class="cm-panel active">
       <div id="alertsListView">
-        <!-- Universal Active-Tab Fallback Card (Works on ANY website, even opened directly from Job Radar or general pages!) -->
-        <div class="cm-card has-q" style="background:linear-gradient(135deg,#ecfdf5 0%,#ffffff 100%);border-color:var(--primary-border);">
+        <!-- Calm Universal Active-Tab Card -->
+        <div class="cm-card has-q" style="background:linear-gradient(135deg,#ecfdf5 0%,#ffffff 100%);border-color:var(--primary-border);padding:10px 13px;padding-inline-start:36px;margin-bottom:9px;">
           <button type="button" class="jr-q-corner" data-help="sec_active_page" aria-label="עזרה">?</button>
-          <div class="cm-sec-row" style="margin-bottom:6px;">
-            <div class="cm-sec-title" style="font-size:13px;"><span>⚡ עוזר לדף הפתוח עכשיו (כל אתר!)</span></div>
-            <span id="activeTabHostBadge" class="mini-tag direct">בודק לשונית...</span>
+          <div class="cm-sec-row" style="margin-bottom:4px;">
+            <div class="cm-sec-title" style="font-size:12.8px;"><span>⚡ השלמת טופס בדף הפתוח עכשיו</span></div>
+            <span id="activeTabHostBadge" class="mini-tag direct">בודק...</span>
           </div>
-          <div id="activeTabCtxLine" class="muted" style="margin-bottom:8px;font-weight:700;"></div>
-          <div class="row" style="gap:7px;">
-            <button type="button" id="universalFillBtn" class="cm-btn cm-btn-primary cm-btn-sm" style="flex:1.2;">⚡ השלם דף זה עכשיו</button>
-            <button type="button" id="universalHudBtn" class="cm-btn cm-btn-soft cm-btn-sm" style="flex:1;">🪟 פתח חלונית צפה כאן</button>
-            <button type="button" id="universalClipBtn" class="cm-btn cm-btn-sec cm-btn-sm">📋 שמור משרה</button>
+          <div id="activeTabCtxLine" class="muted" style="margin-bottom:7px;font-size:11px;"></div>
+          <div class="row" style="gap:6px;">
+            <button type="button" id="universalFillBtn" class="cm-btn cm-btn-primary cm-btn-sm" style="flex:1.2;">⚡ השלם דף זה</button>
+            <button type="button" id="universalHudBtn" class="cm-btn cm-btn-soft cm-btn-sm" style="flex:1;">🪟 חלונית צפה</button>
+            <button type="button" id="universalClipBtn" class="cm-btn cm-btn-sec cm-btn-sm">📋 שמור</button>
           </div>
-          <div id="universalFillStatus" class="muted" style="margin-top:6px;font-weight:700;color:var(--primary);min-height:14px;"></div>
+          <div id="universalFillStatus" class="muted" style="margin-top:5px;font-weight:700;color:var(--primary);min-height:13px;"></div>
         </div>
 
-        <!-- Calm Stacked Master Control Box (breathing room!) -->
-        <div class="cm-master-strip">
-          <button type="button" class="jr-q-corner" data-help="sec_master" aria-label="עזרה">?</button>
-          <div class="cm-master-row">
-            <label class="switch-wrap">
+        <!-- Two Clearly Separated Simple Controls (Autofill vs Jobs/Alerts) -->
+        <div class="grid-2" style="gap:8px;margin-bottom:9px;">
+          <div class="cm-card has-q" style="margin-bottom:0;padding:10px 12px;padding-inline-start:34px;">
+            <button type="button" class="jr-q-corner" data-help="sec_master" aria-label="עזרה">?</button>
+            <div style="font-size:11px;font-weight:800;color:var(--muted);margin-bottom:5px;">1) מילוי טפסים באתרים</div>
+            <label class="switch-wrap" style="margin-bottom:6px;">
               <input type="checkbox" id="masterAutofillToggle" checked />
               <span class="sw-track"></span>
-              <span id="masterAutofillLabel">⚡ השלמת טפסים: פעילה</span>
+              <span id="masterAutofillLabel" style="font-size:11.6px;">השלמה: פעילה</span>
             </label>
-            <button type="button" id="quickQuietHudBtn" class="cm-chip">🔕 אל תקפוץ בטפסים</button>
+            <button type="button" id="quickQuietHudBtn" class="cm-chip" style="font-size:10.5px;padding:3px 9px;">🔕 הסתר חלונית בטפסים</button>
           </div>
-          <div class="cm-master-row" style="padding-top:6px;border-top:1px dashed var(--border);">
-            <div class="row">
+
+          <div class="cm-card" style="margin-bottom:0;padding:10px 12px;">
+            <div style="font-size:11px;font-weight:800;color:var(--muted);margin-bottom:5px;">2) התראות ורשימת משרות</div>
+            <div class="row" style="gap:5px;margin-bottom:6px;">
               <span id="notifsTodayBadge" class="mini-tag">🔔 0/3 היום</span>
-              <span id="lastAckTitle" class="muted" style="font-weight:700;"></span>
+              <span id="lastAckTitle" class="muted" style="font-size:10.2px;font-weight:700;"></span>
             </div>
-            <div class="row">
-              <button type="button" id="pollNowBtn" class="cm-btn cm-btn-soft cm-btn-sm">🔄 בדוק חדשות</button>
-              <button type="button" id="ackAlertsBtn" class="cm-btn cm-btn-amber cm-btn-sm">🧹 אפס — רק חדשות</button>
+            <div class="row" style="gap:5px;">
+              <button type="button" id="pollNowBtn" class="cm-btn cm-btn-soft cm-btn-sm">🔄 רענן משרות</button>
+              <button type="button" id="ackAlertsBtn" class="cm-btn cm-btn-amber cm-btn-sm" title="מנקה את הרשימה הקיימת ומעכשיו מציג רק משרות חדשות">🧹 סמן הכל כנקרא</button>
             </div>
           </div>
         </div>
 
-        <!-- Live Connection Readiness Tiles -->
-        <div class="cm-ready-wrap">
-          <div class="cm-ready-grid">
+        <!-- Collapsed Readiness Summary (Click only if you want to inspect setup details) -->
+        <details id="readySummaryDetails" class="jr-acc" style="margin-bottom:9px;padding:6px 11px;">
+          <summary style="font-size:11.2px;">
+            <span id="readySummaryTxt">✅ סטטוס חיבור ומוכנות — בודק...</span>
+            <span class="mini-tag">פרטים</span>
+          </summary>
+          <div class="cm-ready-grid" style="margin-top:8px;">
             <div id="chkSyncTile" class="cm-ready-tile"><b>1. חיבור משתמש</b><span>בודק...</span></div>
             <div id="chkCvTile" class="cm-ready-tile"><b>2. קו״ח Drive</b><span>בודק...</span></div>
             <div id="chkPrefsTile" class="cm-ready-tile"><b>3. העדפות שמורות</b><span>בודק...</span></div>
             <div id="chkResetTile" class="cm-ready-tile"><b>4. איפוס לחדשות</b><span>בודק...</span></div>
           </div>
+        </details>
+
+        <!-- Simple 4 KPI Banners (Filtering ONLY — NEVER resets your unread badge!) -->
+        <div class="jr-kpi-quad" role="group" aria-label="סינון מהיר — אינו מאפס התראות">
+          <button type="button" id="kpiAllCard" class="jr-kpi-card active" title="מציג את כל המשרות שנשמרו ברשימה">
+            <div class="jr-kpi-top"><span class="jr-kpi-lbl">📋 כל המשרות</span></div>
+            <div id="kpiAllCount" class="jr-kpi-num">0</div>
+            <div class="jr-kpi-sub">לא מאפס כלום</div>
+          </button>
+          <div id="kpiHighCard" class="jr-kpi-card hi" role="button" tabindex="0" title="מציג רק משרות מעל האחוז שבחרת — הגדרה עצמאית בתוסף">
+            <div class="jr-kpi-top">
+              <span class="jr-kpi-lbl">🔥 התאמה גבוהה</span>
+              <select id="kpiHighPctSel" class="jr-kpi-pct-sel" aria-label="סף התאמה עצמאי בתוסף">
+                <option value="70">70%+</option>
+                <option value="75">75%+</option>
+                <option value="80" selected>80%+</option>
+                <option value="85">85%+</option>
+                <option value="90">90%+</option>
+              </select>
+            </div>
+            <div id="kpiHighCount" class="jr-kpi-num">0</div>
+            <div class="jr-kpi-sub">עצמאי בתוסף</div>
+          </div>
+          <button type="button" id="kpiSlot0Card" class="jr-kpi-card" title="מפעיל חיפוש שמור 1 מהאתר">
+            <div class="jr-kpi-top"><span id="kpiSlot0Title" class="jr-kpi-lbl">⭐ שמור 1</span></div>
+            <div id="kpiSlot0Count" class="jr-kpi-num">—</div>
+            <div id="kpiSlot0Sub" class="jr-kpi-sub">מהאתר</div>
+          </button>
+          <button type="button" id="kpiSlot1Card" class="jr-kpi-card" title="מפעיל חיפוש שמור 2 מהאתר">
+            <div class="jr-kpi-top"><span id="kpiSlot1Title" class="jr-kpi-lbl">⭐ שמור 2</span></div>
+            <div id="kpiSlot1Count" class="jr-kpi-num">—</div>
+            <div id="kpiSlot1Sub" class="jr-kpi-sub">מהאתר</div>
+          </button>
         </div>
 
-        <!-- Jobs List Card -->
+        <!-- Clean Jobs List Card (Exact Site-Parity Filters: Search -> Category/Sub -> Level, Work Mode, Source) -->
         <div class="cm-card has-q">
           <button type="button" class="jr-q-corner" data-help="sec_jobs" aria-label="עזרה">?</button>
-          <div class="cm-sec-row">
+          <div class="cm-sec-row" style="margin-bottom:6px;">
             <div class="cm-sec-title">
-              <span>🌿 משרות חדשות רלוונטיות</span>
+              <span>🌿 רשימת משרות</span>
               <span class="score-pill" id="alertsVisibleCnt">0</span>
             </div>
-            <span id="syncCityShort" class="mini-tag">📍 לוד</span>
+            <div id="viewModeBtns" class="jr-view-seg" role="group" aria-label="סגנון תצוגת כרטיסים">
+              <button type="button" class="jr-view-btn active" data-view="grid" title="תצוגת רשת זכוכיתית">⊞ רשת</button>
+              <button type="button" class="jr-view-btn" data-view="list" title="תצוגת שורות רחבה">☰ שורות</button>
+              <button type="button" class="jr-view-btn" data-view="compact" title="תצוגה קומפקטית צפופה">▤ צפוף</button>
+            </div>
           </div>
 
-          <div class="row" style="margin-bottom:9px;flex-wrap:nowrap;">
-            <input type="search" id="alertSearchInput" placeholder="🔍 חפש תפקיד, חברה או טכנולוגיה..." style="flex:1;" />
-            <select id="quickRadiusSel" aria-label="רדיוס מרחק" style="width:130px;flex-shrink:0;">
-              <option value="0">כל מרחק</option>
-              <option value="15">עד 15 ק"מ</option>
-              <option value="30">עד 30 ק"מ</option>
-              <option value="45">עד 45 ק"מ</option>
-              <option value="70">עד 70 ק"מ</option>
-              <option value="120">עד 120 ק"מ</option>
-            </select>
+          <input type="search" id="alertSearchInput" placeholder="🔍 חפש לפי תפקיד, חברה או כלי..." style="margin-bottom:8px;" />
+
+          <div style="font-size:10.5px;font-weight:800;color:var(--muted);margin-bottom:4px;">🎯 תחום:</div>
+          <div id="alertDomainChips" class="cm-chip-group" style="margin-bottom:4px;"></div>
+          <div id="subCategoryBar" class="subcat-drill-bar" style="display:none;margin-bottom:7px;"></div>
+
+          <div class="grid-4" style="gap:6px;margin-top:7px;margin-bottom:7px;">
+            <div>
+              <span class="field-lbl" style="font-size:10.2px;margin-bottom:2px;">⇅ מיון תצוגה:</span>
+              <select id="filterSortSel" aria-label="מיון רשימת משרות">
+                <option value="score_desc">🔥 התאמה גבוהה ביותר</option>
+                <option value="newest">🆕 החדש / האחרון ביותר</option>
+                <option value="oldest">⏳ הישן ביותר</option>
+                <option value="company_quality">🏆 איכות ואמינות חברה</option>
+                <option value="smart_combo">✨ מומלץ (התאמה+טריות+איכות)</option>
+                <option value="distance">📍 הכי קרוב אליי (ק"מ)</option>
+                <option value="company_az">🏢 שם חברה (א׳–ת׳ / A–Z)</option>
+              </select>
+            </div>
+            <div>
+              <span class="field-lbl" style="font-size:10.2px;margin-bottom:2px;">🎓 רמת ניסיון:</span>
+              <select id="filterLevelSel" aria-label="סינון לפי רמת ניסיון">
+                <option value="">כל הרמות</option>
+                <option value="student">🎓 סטודנט</option>
+                <option value="intern">🌱 מתמחה / Intern</option>
+                <option value="entry">🚀 ללא ניסיון (0)</option>
+                <option value="junior01">⚡ ג׳וניור (שנה 1)</option>
+                <option value="junior12">💼 ג׳וניור (2–3 שנים)</option>
+              </select>
+            </div>
+            <div>
+              <span class="field-lbl" style="font-size:10.2px;margin-bottom:2px;">🏠 אופן עבודה:</span>
+              <select id="filterWorkSel" aria-label="סינון לפי אופן עבודה">
+                <option value="">הכל</option>
+                <option value="remote">🏠 מרחוק</option>
+                <option value="hybrid">🔀 היברידי</option>
+                <option value="onsite">🏢 משרד</option>
+              </select>
+            </div>
+            <div>
+              <span class="field-lbl" style="font-size:10.2px;margin-bottom:2px;">🏢 מקור משרה:</span>
+              <select id="filterSourceSel" aria-label="סינון לפי מקור משרה">
+                <option value="">הכל</option>
+                <option value="direct">🏢 חברה ישירה (ATS)</option>
+              </select>
+            </div>
           </div>
 
-          <div class="row" style="justify-content:space-between;margin-bottom:8px;">
-            <div id="alertDomainChips" class="cm-chip-group"></div>
-            <div id="alertQuickChips" class="cm-chip-group"></div>
-          </div>
-
-          <div id="activePrefsSummary" class="muted" style="margin-bottom:9px;font-weight:600;"></div>
+          <div id="activePrefsSummary" class="muted" style="margin-bottom:8px;font-size:10.8px;"></div>
           <div id="alertsList" class="cm-jobs-grid"></div>
         </div>
 
@@ -663,7 +1076,7 @@
 
       <!-- Inline Job Detail View -->
       <div id="jobDetailPane" class="detail-pane">
-        <div class="cm-card">
+        <div id="detailMainCard" class="cm-card">
           <div class="cm-sec-row" style="margin-bottom:8px;">
             <button type="button" id="detailBackBtn" class="cm-btn cm-btn-sec cm-btn-sm">→ חזרה לרשימת המשרות</button>
             <div class="row">
@@ -678,15 +1091,6 @@
               <div id="detailTags" class="job-item-meta" style="margin-top:6px;"></div>
             </div>
             <div id="detailCoTileWrap"></div>
-          </div>
-
-          <div class="detail-box has-q" style="background:var(--primary-soft);border-color:var(--primary-border);">
-            <button type="button" class="jr-q-corner" data-help="sec_job_qa" aria-label="עזרה">?</button>
-            <div class="detail-box-title">
-              <span>💬 תשובות מוכנות להעתקה למשרה זו</span>
-              <button type="button" id="detailEditProfileBtn" class="cm-btn cm-btn-sec cm-btn-sm">✏️ ערוך פרטים</button>
-            </div>
-            <div id="detailQuickQaList"></div>
           </div>
 
           <div class="grid-2" style="margin-top:9px;">
@@ -716,6 +1120,17 @@
             <button type="button" id="detailMarkAppliedBtn" class="cm-btn cm-btn-sec cm-btn-sm">✅ סמן כהוגש</button>
             <button type="button" id="detailHideBtn" class="cm-btn cm-btn-rose cm-btn-sm">🚫 אל תציג יותר</button>
           </div>
+
+          <details class="jr-acc" style="margin-top:10px;margin-bottom:0;padding:8px 11px;">
+            <summary style="font-size:11.6px;">
+              <span>💬 הצג תשובות מוכנות להעתקה למשרה זו (אופציונלי)</span>
+              <span class="mini-tag">פתח / סגור</span>
+            </summary>
+            <div class="row" style="justify-content:flex-end;margin-bottom:6px;">
+              <button type="button" id="detailEditProfileBtn" class="cm-btn cm-btn-sec cm-btn-sm">✏️ ערוך פרטים</button>
+            </div>
+            <div id="detailQuickQaList"></div>
+          </details>
         </div>
       </div>
     </section>
@@ -789,7 +1204,7 @@
 
         <div class="grid-2">
           <div>
-            <span class="field-lbl">קבצים מחוברים מהחשבון (Google Drive):</span>
+            <span class="field-lbl">קבצים מחוברים מהחשבון (Google Drive — עד 30 תואם לאתר):</span>
             <div id="syncedCvsList"></div>
           </div>
           <div>
@@ -993,6 +1408,31 @@
           <label class="cm-toggle-row"><div class="cm-toggle-title">Direct ATS בלבד</div><input type="checkbox" id="cfgDirectOnly" /></label>
         </div>
 
+        <div class="grid-2" style="margin-bottom:8px;padding:7px 9px;border-radius:11px;background:var(--accent-soft);border:1px solid var(--accent-border);">
+          <label class="cm-toggle-row" style="padding:0;">
+            <div>
+              <div class="cm-toggle-title" style="color:var(--accent-ink);">🔥 התראות רק בהתאמה גבוהה</div>
+              <div class="cm-toggle-sub">מקפיץ הודעה רק מעל סף האחוזים שנבחר</div>
+            </div>
+            <input type="checkbox" id="cfgHighMatchOnly" />
+          </label>
+          <div class="row" style="justify-content:flex-end;gap:6px;">
+            <span class="muted" style="font-weight:700;">סף התאמה:</span>
+            <select id="cfgHighMatchPct" style="width:94px;">
+              <option value="70">70%+</option>
+              <option value="75">75%+</option>
+              <option value="80">80%+</option>
+              <option value="85">85%+</option>
+              <option value="90">90%+</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-bottom:8px;">
+          <span class="field-lbl">🎯 סנן סוג התראות (ריק = הכל):</span>
+          <div id="cfgAlertTypeChips" class="cm-chip-group"></div>
+        </div>
+
         <div class="grid-4" style="margin-bottom:9px;">
           <div>
             <span class="field-lbl">תזכורות ביום:</span>
@@ -1017,14 +1457,20 @@
             </select>
           </div>
           <div>
-            <span class="field-lbl">תדירות בדיקה:</span>
+            <span class="field-lbl">⏱️ כל כמה זמן לבדוק חדשות:</span>
             <select id="cfgPollMin">
-              <option value="5">כל 5 דקות</option><option value="15">כל 15 דקות</option>
-              <option value="30">כל 30 דקות</option><option value="60">כל שעה</option>
+              <option value="1">כל דקה (הכי מהיר — לא לפספס!)</option>
+              <option value="2">כל 2 דקות</option>
+              <option value="5">כל 5 דקות</option>
+              <option value="10">כל 10 דקות</option>
+              <option value="15">כל 15 דקות</option>
+              <option value="30">כל 30 דקות</option>
+              <option value="60">כל שעה</option>
               <option value="180">כל 3 שעות</option>
             </select>
           </div>
         </div>
+        <div id="pollStatusLine" class="muted" style="margin-bottom:8px;font-weight:700;color:var(--primary);"></div>
 
         <div class="row" style="justify-content:space-between;">
           <div class="row" style="flex:1;">
