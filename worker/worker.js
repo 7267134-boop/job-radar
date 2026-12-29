@@ -91,7 +91,9 @@ function isOriginAllowed(request, env) {
   return true;
 }
 
-const WORKER_VERSION = "15.2.0-zero-collision-opt";
+const WORKER_VERSION = "16.1.0-d1-edge-opt";
+const PUBLIC_JOBS_TTL_SECONDS = 300;
+const MAX_VANISHED_PER_CALL = 500;
 const DRIVE_SQUARE_LOGOS_FOLDER_ID = "122oNpbnhuDuhAOIQudUuHOJhQw_bx1Z7";
 const DRIVE_CARTOON_LOGOS_FOLDER_ID = "1sSanZzkgeu2FmBrGGfRsCpwdqRcq50hQ";
 const EDGE_CACHE_KEY_PUBLIC_JOBS = "https://cache.job-radar.internal/v1/jobs/public";
@@ -108,10 +110,11 @@ function getEdgeCache() {
   }
 }
 
-async function withCorsSafeEdgeCache(request, env, ctx, cacheKeyUrl, ttlSec, producerFn) {
+async function withCorsSafeEdgeCache(request, env, ctx, cacheKeyUrl, ttlSec, producerFn, opts = {}) {
+  const bypassCache = Boolean(opts && opts.bypassCache);
   const cache = getEdgeCache();
   const cacheReq = new Request(cacheKeyUrl, { method: "GET" });
-  if (cache) {
+  if (cache && !bypassCache) {
     try {
       const hit = await cache.match(cacheReq);
       if (hit) {
@@ -123,6 +126,7 @@ async function withCorsSafeEdgeCache(request, env, ctx, cacheKeyUrl, ttlSec, pro
             ...buildHeaders(request, env, {
               "Cache-Control": `public, max-age=${ttlSec}`,
               "X-Cache": "HIT",
+              "X-Cache-Status": "HIT",
             }),
           },
         });
@@ -147,13 +151,15 @@ async function withCorsSafeEdgeCache(request, env, ctx, cacheKeyUrl, ttlSec, pro
     else await putPromise;
   }
 
+  const cacheState = bypassCache ? "BYPASS" : "MISS";
   return new Response(bodyText, {
     status: 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       ...buildHeaders(request, env, {
         "Cache-Control": `public, max-age=${ttlSec}`,
-        "X-Cache": "MISS",
+        "X-Cache": cacheState,
+        "X-Cache-Status": cacheState,
       }),
     },
   });
@@ -161,13 +167,14 @@ async function withCorsSafeEdgeCache(request, env, ctx, cacheKeyUrl, ttlSec, pro
 
 function purgePublicEdgeCaches(ctx) {
   const cache = getEdgeCache();
-  if (!cache) return;
+  if (!cache) return Promise.resolve();
   const p = Promise.all([
     cache.delete(new Request(EDGE_CACHE_KEY_PUBLIC_JOBS, { method: "GET" })).catch(() => {}),
     cache.delete(new Request(EDGE_CACHE_KEY_PUBLIC_JOBS_FAST, { method: "GET" })).catch(() => {}),
     cache.delete(new Request(EDGE_CACHE_KEY_PUBLIC_HEALTH, { method: "GET" })).catch(() => {}),
   ]);
   if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
+  return p;
 }
 
 function json(data, status, request, env, extraHeaders = {}) {
@@ -214,6 +221,67 @@ function timingSafeEqualStr(a, b) {
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
+}
+
+async function timingSafeEqualAsync(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length === 0 || b.length === 0) return false;
+  const enc = new TextEncoder();
+  const [hashA, hashB] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(a)),
+    crypto.subtle.digest("SHA-256", enc.encode(b)),
+  ]);
+  const bytesA = new Uint8Array(hashA);
+  const bytesB = new Uint8Array(hashB);
+  let diff = 0;
+  for (let i = 0; i < bytesA.length; i++) diff |= bytesA[i] ^ bytesB[i];
+  return diff === 0;
+}
+
+function extractBearerToken(request) {
+  const auth = request.headers.get("Authorization") || "";
+  const m = auth.match(/^Bearer\s+(.+)$/i);
+  return m ? m[1].trim() : "";
+}
+
+async function isValidIngestAuth(request, env) {
+  const expected = env?.INGEST_KEY || env?.INGEST_TOKEN || "";
+  if (!expected) return false;
+  const xKey = (request.headers.get("X-Ingest-Key") || "").trim();
+  if (xKey && (await timingSafeEqualAsync(xKey, expected))) return true;
+  const bearer = extractBearerToken(request);
+  if (bearer && (await timingSafeEqualAsync(bearer, expected))) return true;
+  return false;
+}
+
+async function runScheduledD1Prune(env, ctx) {
+  const nowMs = Date.now();
+  const atsCutoff = new Date(nowMs - 14 * 86400 * 1000).toISOString();
+  const emailCutoff = new Date(nowMs - 30 * 86400 * 1000).toISOString();
+  try {
+    const results = await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE jobs
+         SET publish_status = 'archived', freshness = 'נסגרה/הוסרה'
+         WHERE publish_status IN ('published', 'pending_enrich')
+           AND is_direct_ats = 1
+           AND sources_json NOT LIKE '%Gemini Sheet%'
+           AND updated_at < ?`
+      ).bind(atsCutoff),
+      env.DB.prepare(
+        `UPDATE jobs
+         SET publish_status = 'archived', freshness = 'נסגרה/הוסרה'
+         WHERE publish_status IN ('published', 'pending_enrich')
+           AND is_direct_ats = 0
+           AND (primary_source LIKE '%Gmail%' OR primary_source LIKE '%Alert%')
+           AND updated_at < ?`
+      ).bind(emailCutoff),
+    ]);
+    const changed = (results || []).reduce((acc, r) => acc + Number(r?.meta?.changes || 0), 0);
+    if (changed > 0) await purgePublicEdgeCaches(ctx);
+    return { ok: true, changed, ats_cutoff: atsCutoff, email_cutoff: emailCutoff };
+  } catch (err) {
+    return { ok: false, error: String(err?.message || err) };
+  }
 }
 
 async function sha256Hex(str) {
@@ -2077,13 +2145,13 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 4, opts = {})
   if (!env.AI || typeof env.AI.run !== "function") {
     return { ok: false, skipped: true, reason: "AI binding missing" };
   }
-  // Daily UTC circuit-breaker: if Cloudflare returned 4006 today, skip cleanly until 00:00 UTC reset
+  // Daily UTC circuit-breaker: if Cloudflare returned 4006 today, skip paid/neuron AI calls until 00:00 UTC reset
+  // while STILL allowing 0-neuron deterministic Drushim IL parsing & closed-job pruning!
+  let aiQuotaPausedToday = false;
   if (!opts.forceSafetyNet) {
     try {
       const qRow = await env.DB.prepare("SELECT v FROM kv_meta WHERE k = ?").bind("ai_quota_exhausted_utc_day").first();
-      if (qRow?.v === todayUtc) {
-        return { ok: true, skipped: true, reason: "daily_neuron_quota_exhausted", enriched: 0, purged: 0, ran_at: now };
-      }
+      if (qRow?.v === todayUtc) aiQuotaPausedToday = true;
     } catch {}
   }
   const ENRICH_COLS = "id, title, company, url, domain, location, work_mode, level, scope, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, required_skills, nice_to_have_skills, publish_status";
@@ -2106,11 +2174,14 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 4, opts = {})
     `SELECT ${ENRICH_COLS} FROM jobs WHERE publish_status = 'pending_enrich' ORDER BY updated_at DESC LIMIT 30`
   ).all();
   let candidates = (pendingRes.results || [])
-    .filter((j) => opts.forceSafetyNet || !failMap[j.id] || Number(failMap[j.id].count || 0) < 3)
+    .filter((j) => {
+      if (aiQuotaPausedToday && !/drushim\.co\.il/i.test(String(j.url || ""))) return false;
+      return opts.forceSafetyNet || !failMap[j.id] || Number(failMap[j.id].count || 0) < 3;
+    })
     .slice(0, cap);
 
-  // Hourly indexed safety-net check on recently published rows (at most once/hour)
-  if (!candidates.length && (opts.forceSafetyNet || new Date().getUTCMinutes() < 15)) {
+  // Hourly indexed safety-net check on recently published rows (at most once/hour, only when AI quota active)
+  if (!aiQuotaPausedToday && !candidates.length && (opts.forceSafetyNet || new Date().getUTCMinutes() < 15)) {
     const pubRes = await env.DB.prepare(
       `SELECT ${ENRICH_COLS} FROM jobs WHERE publish_status = 'published' ORDER BY updated_at DESC LIMIT 40`
     ).all();
@@ -2120,7 +2191,15 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 4, opts = {})
   }
 
   if (!candidates.length) {
-    return { ok: true, enriched: 0, purged: 0, remaining_check: 0, ran_at: now };
+    return {
+      ok: true,
+      skipped: aiQuotaPausedToday,
+      reason: aiQuotaPausedToday ? "daily_neuron_quota_exhausted" : "",
+      enriched: 0,
+      purged: 0,
+      remaining_check: 0,
+      ran_at: now,
+    };
   }
 
   let enriched = 0;
@@ -2180,6 +2259,8 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 4, opts = {})
         if (detail.nice && detail.nice.length > rawNice.length) rawNice = detail.nice;
       }
     }
+
+    if (aiQuotaPausedToday) continue;
 
     const prompt = `אתה עורך משרות הייטק ישראלי בעל שיקול דעת חי. תרגם וסכם את פרטי המשרה הבאה לעברית פשוטה, ישירה וברורה ("תכל'ס ודוגרי", בלי שפה שיווקית ובלי חפירות).
 השאר שמות טכנולוגיות באנגלית (כגון Python, SQL, Linux, Docker, AWS, React, QA, SOC).
@@ -2924,11 +3005,12 @@ export default {
         })()
       );
     }
-    // Keep sync_runs compact (~300 latest rows) once per hour
+    // Keep sync_runs compact (~300 latest rows) & prune stale non-Sheet/email jobs once per hour
     if (new Date().getUTCMinutes() < 15) {
       tasks.push(
         env.DB.prepare("DELETE FROM sync_runs WHERE id NOT IN (SELECT id FROM sync_runs ORDER BY id DESC LIMIT 300)").run().catch(() => {})
       );
+      tasks.push(runScheduledD1Prune(env, ctx).catch(() => {}));
     }
     ctx.waitUntil(Promise.all(tasks));
   },
@@ -2945,11 +3027,10 @@ export default {
 
     try {
       if (path === "/api/health") {
-        const ingestKey = request.headers.get("X-Ingest-Key") || "";
-        const isAdmin = Boolean(env.INGEST_KEY && timingSafeEqualStr(ingestKey, env.INGEST_KEY));
+        const isAdmin = await isValidIngestAuth(request, env);
         if (!isAdmin) {
-          return withCorsSafeEdgeCache(request, env, ctx, EDGE_CACHE_KEY_PUBLIC_HEALTH, 120, async () => {
-            const cnt = await env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND (freshness IS NULL OR (freshness NOT LIKE '%נסגרה%' AND freshness NOT LIKE '%הוסרה%' AND freshness NOT LIKE '%Closed%')) AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first();
+          return withCorsSafeEdgeCache(request, env, ctx, EDGE_CACHE_KEY_PUBLIC_HEALTH, PUBLIC_JOBS_TTL_SECONDS, async () => {
+            const cnt = await env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first();
             return { ok: true, version: WORKER_VERSION, total_jobs: cnt?.total || 0 };
           });
         }
@@ -2958,7 +3039,7 @@ export default {
         const tD1 = Date.now();
         const [lastSync, cnt, statusRows, srcRows] = await Promise.all([
           env.DB.prepare("SELECT * FROM sync_runs ORDER BY id DESC LIMIT 10").all(),
-          env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND (freshness IS NULL OR (freshness NOT LIKE '%נסגרה%' AND freshness NOT LIKE '%הוסרה%' AND freshness NOT LIKE '%Closed%')) AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first(),
+          env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first(),
           env.DB.prepare("SELECT publish_status, COUNT(*) as cnt FROM jobs GROUP BY publish_status").all(),
           env.DB.prepare("SELECT sources_json, COUNT(*) as cnt FROM jobs WHERE publish_status = 'published' GROUP BY sources_json ORDER BY cnt DESC").all(),
         ]);
@@ -3551,26 +3632,27 @@ export default {
 
       // Admin On-Demand Trigger for the 05:45 Company Logos Sync & Missing-Images Audit
       if (path === "/api/sync/company-logos" && request.method === "POST") {
-        const ingestKey = request.headers.get("X-Ingest-Key") || "";
-        if (!env.INGEST_KEY || !timingSafeEqualStr(ingestKey, env.INGEST_KEY)) {
-          return json({ error: "Forbidden: valid X-Ingest-Key required" }, 403, request, env);
+        if (!(await isValidIngestAuth(request, env))) {
+          return json({ error: "Forbidden: valid X-Ingest-Key or Bearer token required" }, 403, request, env);
         }
         const res = await syncCompanyLogosCatalog(env, ctx);
         return json(res, res.ok ? 200 : 500, request, env);
       }
 
-      // Single Shareable Job Endpoint (O(1) PK/UNIQUE lookup, 1 rows_read, Edge-cached 180s!)
+      // Single Shareable Job Endpoint (O(1) PK/UNIQUE lookup, 1 rows_read, Edge-cached 300s!)
       if (path.startsWith("/api/jobs/public/") && request.method === "GET") {
         const rawKey = decodeURIComponent(path.slice("/api/jobs/public/".length)).trim().slice(0, 120);
         if (!rawKey) return json({ error: "Missing job id" }, 400, request, env);
         const itemCacheKey = EDGE_CACHE_KEY_PUBLIC_JOB_PREFIX + encodeURIComponent(rawKey);
-        return withCorsSafeEdgeCache(request, env, ctx, itemCacheKey, 180, async () => {
+        return withCorsSafeEdgeCache(request, env, ctx, itemCacheKey, PUBLIC_JOBS_TTL_SECONDS, async () => {
           const PUB_COLS = "id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at";
-          let j = await env.DB.prepare(`SELECT ${PUB_COLS} FROM jobs WHERE id = ? AND publish_status = 'published' AND (freshness IS NULL OR (freshness NOT LIKE '%נסגרה%' AND freshness NOT LIKE '%הוסרה%' AND freshness NOT LIKE '%Closed%')) LIMIT 1`).bind(rawKey).first();
+          let j = await env.DB.prepare(`SELECT ${PUB_COLS} FROM jobs WHERE id = ? AND publish_status = 'published' LIMIT 1`).bind(rawKey).first();
           if (!j) {
-            j = await env.DB.prepare(`SELECT ${PUB_COLS} FROM jobs WHERE canonical_key = ? AND publish_status = 'published' AND (freshness IS NULL OR (freshness NOT LIKE '%נסגרה%' AND freshness NOT LIKE '%הוסרה%' AND freshness NOT LIKE '%Closed%')) LIMIT 1`).bind(rawKey.toLowerCase()).first();
+            j = await env.DB.prepare(`SELECT ${PUB_COLS} FROM jobs WHERE canonical_key = ? AND publish_status = 'published' LIMIT 1`).bind(rawKey.toLowerCase()).first();
           }
-          if (!j) return { __rawResponse: json({ error: "Job not found" }, 404, request, env) };
+          if (!j || /נסגרה|הוסרה|\bclosed\b|\bexpired\b/i.test(String(j.freshness || ""))) {
+            return { __rawResponse: json({ error: "Job not found" }, 404, request, env) };
+          }
           const sources = safeJsonParse(j.sources_json, []);
           const sourceUrls = safeJsonParse(j.source_urls_json, {});
           const primarySource = j.primary_source || (Array.isArray(sources) && sources[0]) || inferPublisherName(j.url);
@@ -3622,30 +3704,38 @@ export default {
         });
       }
 
-      // Public Read-Only Guest Jobs Endpoint (CORS-Safe Edge Cache 180s, lean JSON, optional ?limit=30&offset=0 fast boot!)
-      if (path === "/api/jobs/public" && request.method === "GET") {
+      // Public Read-Only Guest Jobs Endpoint (CORS-Safe Edge Cache 300s, canonical key, auth-gated ?nocache=1, zero custom-slice DoS)
+      if ((path === "/api/jobs/public" || path === "/api/public/jobs") && request.method === "GET") {
         const reqLimitRaw = url.searchParams.get("limit");
         const reqOffsetRaw = url.searchParams.get("offset");
         const isFastFirstPage = reqLimitRaw === "30" && (!reqOffsetRaw || reqOffsetRaw === "0");
         const hasCustomSlice = Boolean(reqLimitRaw || reqOffsetRaw) && !isFastFirstPage;
-        const limitVal = reqLimitRaw ? Math.max(1, Math.min(500, parseInt(reqLimitRaw, 10) || 500)) : 500;
+        const limitVal = reqLimitRaw ? Math.max(1, Math.min(1500, parseInt(reqLimitRaw, 10) || 1500)) : 1500;
         const offsetVal = reqOffsetRaw ? Math.max(0, Math.min(2000, parseInt(reqOffsetRaw, 10) || 0)) : 0;
 
-        const producePublicJobs = async () => {
+        // `?nocache=1` is honored ONLY with valid ingest auth (prevents cache-bypass DoS)
+        const wantsBypass = url.searchParams.get("nocache") === "1" && (await isValidIngestAuth(request, env));
+
+        const makeProducer = (fastMode) => async () => {
           if (!(await checkRateLimit(env, `pubjobs:${ip}`, 120, 5 * 60 * 1000))) {
             return { __rawResponse: json({ error: "Too many requests" }, 429, request, env) };
           }
-          const dbLimit = isFastFirstPage ? 50 : Math.min(500, limitVal + offsetVal + 30);
+          const dbLimit = fastMode ? 50 : 1500;
           const [jobsRes, cntRow] = await Promise.all([
             env.DB.prepare(
-              "SELECT id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs WHERE publish_status = 'published' AND (freshness IS NULL OR (freshness NOT LIKE '%נסגרה%' AND freshness NOT LIKE '%הוסרה%' AND freshness NOT LIKE '%Closed%')) AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15 ORDER BY updated_at DESC LIMIT ?"
+              "SELECT id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15 ORDER BY first_seen_at DESC, updated_at DESC LIMIT ?"
             ).bind(dbLimit).all(),
-            isFastFirstPage
-              ? env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND (freshness IS NULL OR (freshness NOT LIKE '%נסגרה%' AND freshness NOT LIKE '%הוסרה%' AND freshness NOT LIKE '%Closed%')) AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first()
+            fastMode
+              ? env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first()
               : Promise.resolve(null),
           ]);
           const allEnriched = (jobsRes.results || [])
-            .filter((j) => hasHebrew(j.summary_he) && hasHebrew(j.role_overview) && hasHebrew(j.requirements_must))
+            .filter((j) =>
+              hasHebrew(j.summary_he) &&
+              hasHebrew(j.role_overview) &&
+              hasHebrew(j.requirements_must) &&
+              !/נסגרה|הוסרה|\bclosed\b|\bexpired\b/i.test(String(j.freshness || ""))
+            )
             .map((j) => {
               const sources = safeJsonParse(j.sources_json, []);
               const sourceUrls = safeJsonParse(j.source_urls_json, {});
@@ -3694,20 +3784,35 @@ export default {
                 hidden: false,
               };
             });
-          const sliced = (isFastFirstPage || hasCustomSlice)
-            ? allEnriched.slice(offsetVal, offsetVal + limitVal)
-            : allEnriched;
-          const total = isFastFirstPage ? Number(cntRow?.total || allEnriched.length) : allEnriched.length;
-          return { jobs: sliced, total, has_more: offsetVal + sliced.length < total };
+          const sliced = fastMode ? allEnriched.slice(0, 30) : allEnriched;
+          const total = fastMode ? Number(cntRow?.total || allEnriched.length) : allEnriched.length;
+          return { jobs: sliced, total, has_more: sliced.length < total };
         };
 
         if (hasCustomSlice) {
-          const out = await producePublicJobs();
-          if (out && out.__rawResponse) return out.__rawResponse;
-          return json(out, 200, request, env, { "Cache-Control": "public, max-age=60", "X-Cache": "BYPASS" });
+          // Serve arbitrary ?limit/?offset slices from the cached canonical full list (never hits D1 on cache HIT!)
+          const fullResp = await withCorsSafeEdgeCache(
+            request, env, ctx, EDGE_CACHE_KEY_PUBLIC_JOBS, PUBLIC_JOBS_TTL_SECONDS, makeProducer(false),
+            { bypassCache: wantsBypass }
+          );
+          if (!fullResp.ok) return fullResp;
+          const fullData = await fullResp.json();
+          const allJobs = Array.isArray(fullData.jobs) ? fullData.jobs : [];
+          const sliced = allJobs.slice(offsetVal, offsetVal + limitVal);
+          const total = Number(fullData.total || allJobs.length);
+          const xCache = fullResp.headers.get("X-Cache") || "HIT";
+          return json(
+            { jobs: sliced, total, has_more: offsetVal + sliced.length < total },
+            200, request, env,
+            { "Cache-Control": `public, max-age=${PUBLIC_JOBS_TTL_SECONDS}`, "X-Cache": xCache, "X-Cache-Status": xCache }
+          );
         }
+
         const cacheKey = isFastFirstPage ? EDGE_CACHE_KEY_PUBLIC_JOBS_FAST : EDGE_CACHE_KEY_PUBLIC_JOBS;
-        return withCorsSafeEdgeCache(request, env, ctx, cacheKey, 180, producePublicJobs);
+        return withCorsSafeEdgeCache(
+          request, env, ctx, cacheKey, PUBLIC_JOBS_TTL_SECONDS, makeProducer(isFastFirstPage),
+          { bypassCache: wantsBypass }
+        );
       }
 
       // Jobs + Full CRM State + Hide Rules (Lean JSON — no duplicate sources_json/source_urls_json)
@@ -3716,12 +3821,17 @@ export default {
         if (!auth) return json({ error: "Unauthorized" }, 401, request, env);
         const [jobsRes, stRes, rulesRes] = await Promise.all([
           env.DB.prepare(
-            "SELECT id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs WHERE publish_status = 'published' AND (freshness IS NULL OR (freshness NOT LIKE '%נסגרה%' AND freshness NOT LIKE '%הוסרה%' AND freshness NOT LIKE '%Closed%')) AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15 ORDER BY updated_at DESC LIMIT 1500"
+            "SELECT id, canonical_key, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, sources_json, source_urls_json, primary_source, access_tier, priority, updated_at FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15 ORDER BY first_seen_at DESC, updated_at DESC LIMIT 1500"
           ).all(),
           env.DB.prepare("SELECT * FROM user_job_state WHERE user_id = ?").bind(auth.uid).all(),
           env.DB.prepare("SELECT * FROM user_hide_rules WHERE user_id = ? ORDER BY created_at DESC").bind(auth.uid).all(),
         ]);
-        const jobs = (jobsRes.results || []).filter((j) => hasHebrew(j.summary_he) && hasHebrew(j.role_overview) && hasHebrew(j.requirements_must));
+        const jobs = (jobsRes.results || []).filter((j) =>
+          hasHebrew(j.summary_he) &&
+          hasHebrew(j.role_overview) &&
+          hasHebrew(j.requirements_must) &&
+          !/נסגרה|הוסרה|\bclosed\b|\bexpired\b/i.test(String(j.freshness || ""))
+        );
         const stateMap = {};
         for (const s of (stRes.results || [])) stateMap[s.job_id] = s;
 
@@ -3784,7 +3894,7 @@ export default {
             stage_updated_at: st.stage_updated_at || "",
           };
         });
-        return json({ jobs: enriched, hide_rules: rulesRes.results || [] }, 200, request, env);
+        return json({ jobs: enriched, hide_rules: rulesRes.results || [] }, 200, request, env, { "Cache-Control": "no-store" });
       }
 
       if (path.startsWith("/api/jobs/") && path.endsWith("/state") && request.method === "POST") {
@@ -3910,21 +4020,96 @@ export default {
         return json({ stage_counts: stageCounts, overdue_follow_ups: overdueFollowUps, cv_performance: Object.values(cvPerf) }, 200, request, env);
       }
 
-      // STRICT ADMIN-ONLY INGEST
+      // STRICT ADMIN-ONLY INGEST (supports X-Ingest-Key or Authorization: Bearer)
       if (path === "/api/ingest" && request.method === "POST") {
-        const ingestKey = request.headers.get("X-Ingest-Key") || "";
-        if (!env.INGEST_KEY || !timingSafeEqualStr(ingestKey, env.INGEST_KEY)) {
-          return json({ error: "Forbidden: valid X-Ingest-Key required" }, 403, request, env);
+        if (!(await isValidIngestAuth(request, env))) {
+          return json({ error: "Forbidden: valid X-Ingest-Key or Bearer token required" }, 403, request, env);
         }
         const body = await readBoundedJson(request, 524288);
-        const list = Array.isArray(body) ? body : (body.jobs || []);
+        const list = Array.isArray(body) ? body : (body.jobs || body.new_jobs || []);
         const src = body.source || "ATS Harvester";
         const stats = await upsertJobsBatch(env, list, src);
         await env.DB.prepare(
           "INSERT INTO sync_runs (source, fetched, inserted, merged, status, error, ran_at) VALUES (?, ?, ?, ?, 'ok', '', ?)"
         ).bind(src, stats.fetched, stats.inserted, stats.merged, new Date().toISOString()).run();
-        if (stats.inserted > 0 || stats.merged > 0) purgePublicEdgeCaches(ctx);
+        if (stats.inserted > 0 || stats.merged > 0) await purgePublicEdgeCaches(ctx);
         return json({ ok: true, ...stats }, 200, request, env);
+      }
+
+      // STRICT ADMIN-ONLY POLLER DIFF (marks vanished ATS/Board roles archived with relative >=50% Circuit Breaker)
+      if (path === "/api/poller/diff" && request.method === "POST") {
+        if (!(await isValidIngestAuth(request, env))) {
+          return json({ ok: false, error: "Unauthorized" }, 401, request, env);
+        }
+        let body;
+        try {
+          body = await readBoundedJson(request, 524288);
+        } catch {
+          return json({ ok: false, error: "Invalid JSON body" }, 400, request, env);
+        }
+        const rawVanished = body?.vanished_jobs;
+        if (!Array.isArray(rawVanished)) {
+          return json({ ok: false, error: "vanished_jobs must be an array" }, 400, request, env);
+        }
+        const seen = new Set();
+        const uniqueIds = [];
+        for (const item of rawVanished) {
+          let val = "";
+          if (typeof item === "string") val = item.trim();
+          else if (item && typeof item === "object") val = String(item.id || item.url || "").trim();
+          if (!val || seen.has(val)) continue;
+          seen.add(val);
+          uniqueIds.push(val);
+          if (uniqueIds.length >= MAX_VANISHED_PER_CALL) break;
+        }
+        if (uniqueIds.length === 0) {
+          return json({ ok: true, closed: 0, circuit_breaker: false }, 200, request, env);
+        }
+        const activeCountRow = await env.DB.prepare(
+          "SELECT COUNT(*) AS cnt FROM jobs WHERE publish_status = 'published'"
+        ).first();
+        const activeCount = Number(activeCountRow?.cnt || 0);
+        if (activeCount >= 20 && uniqueIds.length / activeCount >= 0.5) {
+          return json(
+            {
+              ok: false,
+              circuit_breaker: true,
+              error: `Refusing to archive ${uniqueIds.length} of ${activeCount} published jobs (>=50%)`,
+            },
+            409,
+            request,
+            env
+          );
+        }
+        const nowIso = new Date().toISOString();
+        let archivedChanges = 0;
+        for (let i = 0; i < uniqueIds.length; i += 30) {
+          const chunk = uniqueIds.slice(i, i + 30);
+          const stmts = chunk.map((ident) =>
+            env.DB.prepare(
+              `UPDATE jobs
+               SET publish_status = 'archived', freshness = 'נסגרה/הוסרה', updated_at = ?
+               WHERE (id = ? OR canonical_key = ? OR canonical_url = ? OR url = ?)
+                 AND publish_status IN ('published', 'pending_enrich')`
+            ).bind(nowIso, ident, ident.toLowerCase(), ident.toLowerCase(), ident)
+          );
+          const res = await env.DB.batch(stmts);
+          for (const r of (res || [])) archivedChanges += Number(r?.meta?.changes || 0);
+        }
+        await purgePublicEdgeCaches(ctx);
+        return json(
+          {
+            ok: true,
+            closed: uniqueIds.length,
+            archived_rows: archivedChanges,
+            truncated: rawVanished.length > MAX_VANISHED_PER_CALL,
+            circuit_breaker: false,
+          },
+          200,
+          request,
+          env,
+          { "X-Cache-Status": "PURGED" }
+        );
       }
 
       // Authenticated 1-Click Job Clipper from Chrome Extension v10.0.1
@@ -3947,25 +4132,24 @@ export default {
           published_date: new Date().toISOString().slice(0, 10)
         };
         const stats = await upsertJobsBatch(env, [item], item.source);
+        if (stats.inserted > 0 || stats.merged > 0) await purgePublicEdgeCaches(ctx);
         return json({ ok: true, ...stats }, 200, request, env);
       }
 
       // STRICT ADMIN-ONLY Workers AI Plain-Hebrew Enrichment
       if (path === "/api/enrich/hebrew" && request.method === "POST") {
-        const ingestKey = request.headers.get("X-Ingest-Key") || "";
-        if (!env.INGEST_KEY || !timingSafeEqualStr(ingestKey, env.INGEST_KEY)) {
-          return json({ error: "Forbidden: valid X-Ingest-Key required" }, 403, request, env);
+        if (!(await isValidIngestAuth(request, env))) {
+          return json({ error: "Forbidden: valid X-Ingest-Key or Bearer token required" }, 403, request, env);
         }
         const limit = Math.max(1, Math.min(12, parseInt(url.searchParams.get("limit") || "10", 10) || 10));
         const res = await enrichJobsToPlainHebrewWithWorkersAI(env, limit, { forceSafetyNet: true });
-        if (res.enriched > 0 || res.purged > 0) purgePublicEdgeCaches(ctx);
+        if (res.enriched > 0 || res.purged > 0) await purgePublicEdgeCaches(ctx);
         return json(res, res.ok ? 200 : 500, request, env);
       }
 
       // Direct ATS & Public RSS On-Demand Harvest (?batch=0|1|2|3|4|5)
       if (path === "/api/sync/direct" && request.method === "POST") {
-        const ingestKey = request.headers.get("X-Ingest-Key") || "";
-        const isAdmin = Boolean(env.INGEST_KEY && timingSafeEqualStr(ingestKey, env.INGEST_KEY));
+        const isAdmin = await isValidIngestAuth(request, env);
         const auth = await getAuthUser(request, env);
         if (!isAdmin && !auth) return json({ error: "Unauthorized" }, 401, request, env);
         if (!isAdmin && !(await checkRateLimit(env, "sync:direct:global", 2, 5 * 60 * 1000))) {
@@ -3974,14 +4158,13 @@ export default {
         const bParam = url.searchParams.get("batch");
         const bIdx = bParam !== null ? parseInt(bParam, 10) : (Math.floor(Date.now() / (15 * 60 * 1000)) % DIRECT_HARVEST_BATCHES.length);
         const res = await harvestDirectSources(env, bIdx);
-        if (res.inserted > 0 || res.merged > 0) purgePublicEdgeCaches(ctx);
+        if (res.inserted > 0 || res.merged > 0) await purgePublicEdgeCaches(ctx);
         return json(res, res.ok ? 200 : 500, request, env);
       }
 
       // Manual Gemini Sync (+ current Direct ATS batch)
       if (path === "/api/sync/gemini" && request.method === "POST") {
-        const ingestKey = request.headers.get("X-Ingest-Key") || "";
-        const isAdmin = Boolean(env.INGEST_KEY && timingSafeEqualStr(ingestKey, env.INGEST_KEY));
+        const isAdmin = await isValidIngestAuth(request, env);
         const auth = await getAuthUser(request, env);
         if (!isAdmin && !auth) return json({ error: "Unauthorized" }, 401, request, env);
         if (!isAdmin && !(await checkRateLimit(env, "sync:gemini:global", 1, 5 * 60 * 1000))) {
