@@ -481,12 +481,15 @@
     const specs = [];
     const blob = `${j.title || ""} ${j.level || ""} ${j.scope || ""} ${j.summary_he || ""} ${j.role_overview || ""} ${j.requirements_must || ""}`;
     const yoeNum = Number(j.min_years_exp || 0);
-    const isStu = /student|intern|סטודנט|מתמחה/i.test(`${j.level || ""} ${j.title || ""}`);
+    const isIntern = j.level === "Intern" || /\b(intern|internship)\b|מתמחה|התמחות/i.test(`${j.level || ""} ${j.title || ""}`);
+    const isStu = !isIntern && (j.level === "Student" || /\bstudent\b|סטודנט/i.test(`${j.level || ""} ${j.title || ""} ${j.scope || ""}`));
     const expTxt = isStu
-      ? (isEn() ? "Student / Entry" : "סטודנט / ללא ניסיון")
-      : (yoeNum === 0
-        ? (isEn() ? "0 YOE" : "ללא ניסיון (0 שנים)")
-        : (yoeNum === 1 ? (isEn() ? "Up to 1 YOE" : "עד שנת ניסיון") : (isEn() ? "1–2 YOE" : "1–2 שנות ניסיון")));
+      ? (isEn() ? (yoeNum > 0 ? `Student (${yoeNum} YOE)` : "Student (0 YOE)") : (yoeNum > 0 ? `סטודנט (${yoeNum} שנ')` : "סטודנט (ללא ניסיון)"))
+      : isIntern
+        ? (isEn() ? "Intern (0 YOE)" : "מתמחה / התמחות")
+        : (yoeNum === 0
+          ? (isEn() ? "0 YOE · Entry" : "ללא ניסיון (0 שנים)")
+          : (yoeNum === 1 ? (isEn() ? "1 YOE · Junior" : "שנת ניסיון (1)") : (isEn() ? "2–3 YOE · Junior+" : "2–3 שנות ניסיון")));
     specs.push({ cls: "spec-exp", txt: `⏳ ${expTxt}` });
 
     // Degree / Student / Semesters
@@ -714,7 +717,10 @@
     const isGlobal = isGlobalIsraelJob(j);
     const srcText = (j.sources || []).join(" ");
     const srcType = j.source_type || (/sqlink|gotfriends|ethosia|agency|השמה/i.test(srcText) ? "Placement / OS" : "Direct ATS");
-    const yoe = j.yoe_badge || (/student|סטודנט|intern/i.test(`${j.level || ""} ${j.title || ""}`) ? "0 YOE · Student" : "0-2 YOE · 0 Mgmt");
+    const yoeNumBadge = Number(j.min_years_exp || 0);
+    const isStuBadge = j.level === "Student" || /\bstudent\b|סטודנט/i.test(`${j.level || ""} ${j.title || ""}`);
+    const isIntBadge = j.level === "Intern" || /\b(intern|internship)\b|מתמחה|התמחות/i.test(`${j.level || ""} ${j.title || ""}`);
+    const yoe = j.yoe_badge || (isStuBadge ? "0 YOE · Student" : (isIntBadge ? "0 YOE · Intern" : (yoeNumBadge === 0 ? "0 YOE · Entry" : (yoeNumBadge === 1 ? "1 YOE · Junior" : "2–3 YOE · Junior"))));
     const stack = String(j.required_skills || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 4);
     const cvText = activeCv ? `${activeCv.filename || ""} ${(activeCv.skills || []).join(" ")}`.toLowerCase() : "python linux sql networking security git playwright java";
     const matched = stack.filter(sk => cvText.includes(sk.toLowerCase().split(" ")[0]));
@@ -903,7 +909,7 @@
     setTile("location", "pfLblLocation", locTxt, locActive);
 
     const lCnt = SELECTED_LEVELS.size;
-    const lvlMap = { student: "סטודנט", intern: "מתמחה", entry: "ללא ניסיון", junior01: "ג'וניור 0–1", junior12: "ג'וניור 1–2" };
+    const lvlMap = { student: "סטודנט", intern: "מתמחה", entry: "ללא ניסיון (0)", junior01: "ג'וניור (שנה 1)", junior12: "ג'וניור (2–3 שנים)" };
     const lvlTxt = lCnt === 0 ? (isEn() ? "Experience & Level" : "ניסיון ורמה") : (lCnt === 1 ? (lvlMap[[...SELECTED_LEVELS][0]] || "רמה") : (isEn() ? `${lCnt} levels` : `${lCnt} רמות`));
     setTile("level", "pfLblLevel", lvlTxt, lCnt > 0);
 
@@ -1757,14 +1763,16 @@
       }
       if (dom && j.domain !== dom) return false;
       if (SELECTED_LEVELS.size > 0) {
-        const hay = `${j.level || ""} ${j.title || ""} ${j.requirements_must || ""} ${j.summary_he || ""}`.toLowerCase();
+        const metaHay = `${j.level || ""} ${j.title || ""} ${j.scope || ""}`.toLowerCase();
         const yrs = Number(j.min_years_exp ?? 0);
+        const isInternRole = j.level === "Intern" || /\b(intern|internship)\b|מתמחה|התמחות/.test(`${j.level || ""} ${j.title || ""}`.toLowerCase());
+        const isStudentRole = !isInternRole && (j.level === "Student" || /\bstudent\b|סטודנט/.test(metaHay));
         const matchAny = [...SELECTED_LEVELS].some((lk) => {
-          if (lk === "student") return /student|סטודנט/.test(hay);
-          if (lk === "intern") return /intern|internship|מתמחה|התמחות/.test(hay);
-          if (lk === "entry") return yrs === 0 || /entry|new grad|graduate|ללא ניסיון|ללא נסיון/.test(hay);
-          if (lk === "junior01") return yrs <= 1 || /junior|ג'וניור|גוניור/.test(hay);
-          if (lk === "junior12") return yrs >= 1 && yrs <= 2;
+          if (lk === "student") return isStudentRole;
+          if (lk === "intern") return isInternRole;
+          if (lk === "entry") return !isStudentRole && !isInternRole && yrs === 0;
+          if (lk === "junior01") return !isStudentRole && !isInternRole && yrs === 1;
+          if (lk === "junior12") return !isStudentRole && !isInternRole && yrs >= 2;
           return true;
         });
         if (!matchAny) return false;
@@ -4193,8 +4201,8 @@
     ["student", "🎓 סטודנט"],
     ["intern", "🌱 מתמחה / Intern"],
     ["entry", "🚀 ללא ניסיון (0)"],
-    ["junior01", "⚡ ג'וניור (0–1)"],
-    ["junior12", "💼 ג'וניור+ (1–2)"]
+    ["junior01", "⚡ ג'וניור (שנה 1)"],
+    ["junior12", "💼 ג'וניור (2–3 שנים)"]
   ];
   const WORK_DEFS = [
     ["remote", "🏠 מרחוק"],

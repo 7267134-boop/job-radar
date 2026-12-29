@@ -91,7 +91,7 @@ function isOriginAllowed(request, env) {
   return true;
 }
 
-const WORKER_VERSION = "15.1.0-d1-pruning-fixes";
+const WORKER_VERSION = "15.2.0-zero-collision-opt";
 const DRIVE_SQUARE_LOGOS_FOLDER_ID = "122oNpbnhuDuhAOIQudUuHOJhQw_bx1Z7";
 const DRIVE_CARTOON_LOGOS_FOLDER_ID = "1sSanZzkgeu2FmBrGGfRsCpwdqRcq50hQ";
 const EDGE_CACHE_KEY_PUBLIC_JOBS = "https://cache.job-radar.internal/v1/jobs/public";
@@ -696,10 +696,145 @@ function detectDisqualifyingSeniorityOrYoe(raw) {
   return "";
 }
 
+const CANONICAL_DOMAINS = [
+  "Cyber SOC / Blue Team",
+  "Pentest & AppSec",
+  "Security Research / Malware",
+  "GRC & IAM",
+  "QA Automation & SDET",
+  "QA Manual",
+  "IT & Helpdesk / NOC",
+  "System Admin & Networking",
+  "DevOps & Cloud",
+  "Embedded / C / C++ / Low-Level",
+  "Algorithms & AI/ML",
+  "Data & BI",
+  "Mobile (Android/iOS)",
+  "Frontend",
+  "Backend",
+  "Fullstack",
+  "Automation & Scripting / RPA",
+  "Defense / Gov Tech",
+  "Product / Tech Ops",
+  "Software Student / General SWE",
+  "International Remote (No IL Office)",
+];
+const CANONICAL_DOMAIN_MAP = new Map(CANONICAL_DOMAINS.map((d) => [d.toLowerCase(), d]));
+const DOMAIN_ALIAS_MAP = new Map([
+  ["ai / ml & data science", "Algorithms & AI/ML"],
+  ["ai & data science", "Algorithms & AI/ML"],
+  ["ai / ml", "Algorithms & AI/ML"],
+  ["data science", "Algorithms & AI/ML"],
+  ["software engineering (general)", "Software Student / General SWE"],
+  ["general swe", "Software Student / General SWE"],
+  ["data / bi / analytics", "Data & BI"],
+  ["data & analytics", "Data & BI"],
+  ["soc & incident response", "Cyber SOC / Blue Team"],
+  ["cyber / soc", "Cyber SOC / Blue Team"],
+  ["qa & automation", "QA Automation & SDET"],
+  ["devops / cloud", "DevOps & Cloud"],
+  ["it / helpdesk", "IT & Helpdesk / NOC"],
+  ["it & helpdesk", "IT & Helpdesk / NOC"],
+]);
+
+function normalizeCanonicalDomain(rawDomain, title, body = "") {
+  const s = String(rawDomain || "").trim();
+  const low = s.toLowerCase();
+  if (CANONICAL_DOMAIN_MAP.has(low)) return CANONICAL_DOMAIN_MAP.get(low);
+  if (DOMAIN_ALIAS_MAP.has(low)) return DOMAIN_ALIAS_MAP.get(low);
+  if (s && typeof classifyOfficialDomain === "function") {
+    return classifyOfficialDomain(`${title || ""} ${s}`, body);
+  }
+  return typeof classifyOfficialDomain === "function"
+    ? classifyOfficialDomain(title || "", body)
+    : "Software Student / General SWE";
+}
+
+function normalizeCanonicalWorkMode(rawMode) {
+  const s = String(rawMode || "").trim();
+  if (!s) return "לא צוין";
+  if (/\bremote\b|מרחוק|מהבית/i.test(s)) return "Remote";
+  if (/\bhybrid\b|היברידי/i.test(s)) return "Hybrid";
+  if (/\bon[- ]?site\b|משרד|מהמשרד/i.test(s)) return "On-site";
+  if (/^(לא צוין|unknown|n\/a|-|flexible)$/i.test(s)) return "לא צוין";
+  return s;
+}
+
+function normalizeCanonicalLevel(rawLevel, title, scope, minYears = 0) {
+  const lvl = String(rawLevel || "").trim();
+  const ttl = String(title || "").trim();
+  const scp = String(scope || "").trim();
+  const yrs = Number(minYears || 0);
+  const isIntern = /\b(intern|internship)\b|מתמחה|התמחות/i.test(`${lvl} ${ttl}`);
+  const isStudentTitleOrScope = /\bstudent\b|סטודנט/i.test(`${ttl} ${scp}`);
+  const isStudentLvl = /\bstudent\b|סטודנט/i.test(lvl);
+  if (isIntern && !isStudentTitleOrScope) return "Intern";
+  if (isStudentTitleOrScope || (isStudentLvl && yrs <= 1)) return "Student";
+  if (yrs === 0) {
+    if (/\b(entry[- ]?level|no experience|new grad|graduate)\b|ללא\s*ניסיון|התחלתי/i.test(`${lvl} ${ttl}`)) return "Entry-Level";
+    if (!/\b(junior|jr\.?)\b|ג'?וניור/i.test(ttl) && (!lvl || /^(junior|ג'?וניור|junior\s*\/\s*entry[- ]?level|student\s*\/\s*junior)$/i.test(lvl))) {
+      return "Entry-Level";
+    }
+  }
+  return "Junior";
+}
+
+function normalizeCanonicalScope(rawScope, canonLevel = "") {
+  const s = String(rawScope || "").trim();
+  if (/משמרות|\bshifts?\b|24\/7/i.test(s)) return "משמרות";
+  if (/סטודנט|\bstudent\b/i.test(s)) return "חלקית / סטודנט";
+  if (/התמחות|\bintern/i.test(s)) return "התמחות";
+  if (/זמנית|\btemporary\b|\btemp\b/i.test(s)) return "זמנית";
+  if (/חלקית|\bpart[- ]?time\b/i.test(s)) return "משרה חלקית";
+  if (/מלאה|\bfull[- ]?time\b/i.test(s)) return "משרה מלאה";
+  if (!s || /^(flexible|לא צוין|-|n\/a)$/i.test(s)) {
+    return canonLevel === "Student" ? "חלקית / סטודנט" : "משרה מלאה";
+  }
+  return s;
+}
+
 async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", activeCanonicalKeysOut = null) {
   let inserted = 0, merged = 0, rejected = 0, unchanged = 0;
   const now = new Date().toISOString();
-  const EXISTING_COLS = "id, canonical_key, canonical_url, title, company, url, location, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, simhash, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, publish_status, updated_at";
+  const EXISTING_COLS = "id, canonical_key, canonical_url, title, company, url, location, work_mode, level, scope, domain, sources_json, source_urls_json, primary_source, access_tier, published_date, freshness, first_seen_at, repost_count, simhash, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, publish_status, updated_at";
+
+  // Bulk in-memory pre-index for multi-row syncs (eliminates 500-900 sequential D1 SELECT round-trips)
+  const useBulkIndex = Array.isArray(jobsList) && jobsList.length >= 15;
+  const byKey = new Map();
+  const byUrl = new Map();
+  const byCompTitle = new Map();
+  const writeQueue = [];
+  const flushWrites = async () => {
+    for (let i = 0; i < writeQueue.length; i += 30) {
+      const chunk = writeQueue.slice(i, i + 30);
+      try {
+        await env.DB.batch(chunk);
+      } catch {
+        for (const stmt of chunk) {
+          try { await stmt.run(); } catch {}
+        }
+      }
+    }
+    writeQueue.length = 0;
+  };
+  const registerInIndex = (row) => {
+    if (!useBulkIndex || !row) return;
+    const k = String(row.canonical_key || "").trim().toLowerCase();
+    if (k) byKey.set(k, row);
+    const u = String(row.canonical_url || "").trim().toLowerCase();
+    if (u && !isMultiJobBoardUrl(u) && !byUrl.has(u)) byUrl.set(u, row);
+    const ct = `${String(row.company || "").trim().toLowerCase()}|${String(row.title || "").trim().toLowerCase()}`;
+    if (ct !== "|" && !byCompTitle.has(ct)) byCompTitle.set(ct, row);
+  };
+
+  if (useBulkIndex) {
+    const existingAll = await env.DB.prepare(
+      `SELECT ${EXISTING_COLS} FROM jobs ORDER BY updated_at DESC`
+    ).all();
+    for (const r of (existingAll.results || [])) {
+      registerInIndex(r);
+    }
+  }
 
   for (const raw of jobsList) {
     const title = stripHtmlBasic(raw.title || "").trim();
@@ -709,7 +844,7 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
 
     const isClosedRow = /נסגרה|הוסרה|\bclosed\b|\bexpired\b/i.test(String(raw.freshness || ""));
 
-    // Hard <=2 YOE & anti-non-tech gate for ALL ingestion sources (Direct ATS, Sheet, Telegram, API)
+    // Hard <=2 YOE (up to 3 inclusive) & anti-non-tech gate for ALL ingestion sources
     if (!isClosedRow && detectDisqualifyingSeniorityOrYoe({ ...raw, title, company })) {
       rejected++;
       continue;
@@ -733,29 +868,32 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
     const agencyFlag = detectAgencyFlag({ company, title, summary_he: summaryHe, url });
     const simhash = computeSimpleSimhash(`${company} ${title} ${reqSkills}`);
     const normDate = normalizeIsoDate(raw.published_date);
-    const domainVal = (raw.domain || raw.category || raw.cluster || "Software Student / General SWE").trim();
-    const levelVal = (raw.level || raw.experience_level || "Student / Junior").trim();
+    const domainVal = normalizeCanonicalDomain(raw.domain || raw.category || raw.cluster || "", title, `${summaryHe} ${reqMust}`);
+    const levelVal = normalizeCanonicalLevel(raw.level || raw.experience_level || "", title, raw.scope || "", minYears);
+    const workModeVal = normalizeCanonicalWorkMode(raw.work_mode || "");
+    const scopeVal = normalizeCanonicalScope(raw.scope || "", levelVal);
 
     const incomingRank = rankPublisherUrl(url, srcName, company, summaryHe);
     const directAts = incomingRank.tier <= 2 ? 1 : (isDirectAtsUrl(url) ? 1 : 0);
 
-    // Layer 1a (O(1) UNIQUE index lookup on canonical_key)
-    let existing = await env.DB.prepare(
-      `SELECT ${EXISTING_COLS} FROM jobs WHERE canonical_key = ? LIMIT 1`
-    ).bind(cKey).first();
+    // Layer 1a (canonical_key)
+    let existing = useBulkIndex
+      ? (byKey.get(cKey) || null)
+      : await env.DB.prepare(`SELECT ${EXISTING_COLS} FROM jobs WHERE canonical_key = ? LIMIT 1`).bind(cKey).first();
 
-    // Layer 1b (O(1) indexed lookup on canonical_url — ONLY if Layer 1a missed and not a multi-job board URL)
+    // Layer 1b (canonical_url — ONLY if Layer 1a missed and not a multi-job board URL)
     if (!existing && cUrl && !isMultiJobBoardUrl(cUrl)) {
-      existing = await env.DB.prepare(
-        `SELECT ${EXISTING_COLS} FROM jobs WHERE canonical_url = ? ORDER BY updated_at DESC LIMIT 1`
-      ).bind(cUrl).first();
+      existing = useBulkIndex
+        ? (byUrl.get(cUrl) || null)
+        : await env.DB.prepare(`SELECT ${EXISTING_COLS} FROM jobs WHERE canonical_url = ? ORDER BY updated_at DESC LIMIT 1`).bind(cUrl).first();
     }
 
-    // Layer 2 Dedup (O(1) expression index on LOWER(TRIM(company)), LOWER(TRIM(title)) — ONLY if Layer 1a+1b missed)
+    // Layer 2 Dedup (company + title — ONLY if Layer 1a+1b missed)
     if (!existing && !agencyFlag && !/חסוי|confidential|stealth|tel aviv tech/i.test(company)) {
-      const sameTitleRow = await env.DB.prepare(
-        `SELECT ${EXISTING_COLS} FROM jobs WHERE LOWER(TRIM(company)) = LOWER(TRIM(?)) AND LOWER(TRIM(title)) = LOWER(TRIM(?)) ORDER BY updated_at DESC LIMIT 1`
-      ).bind(company, title).first();
+      const ctKey = `${company.toLowerCase()}|${title.toLowerCase()}`;
+      const sameTitleRow = useBulkIndex
+        ? (byCompTitle.get(ctKey) || null)
+        : await env.DB.prepare(`SELECT ${EXISTING_COLS} FROM jobs WHERE LOWER(TRIM(company)) = LOWER(TRIM(?)) AND LOWER(TRIM(title)) = LOWER(TRIM(?)) ORDER BY updated_at DESC LIMIT 1`).bind(company, title).first();
       if (sameTitleRow) {
         const incLoc = String(raw.location || "").toLowerCase();
         const extLoc = String(sameTitleRow.location || "").toLowerCase();
@@ -767,7 +905,10 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
 
     if (isClosedRow) {
       if (existing && existing.publish_status !== "rejected") {
-        await env.DB.prepare("UPDATE jobs SET publish_status = 'rejected', freshness = 'נסגרה/הוסרה', updated_at = ? WHERE id = ?").bind(now, existing.id).run();
+        const closeStmt = env.DB.prepare("UPDATE jobs SET publish_status = 'rejected', freshness = 'נסגרה/הוסרה', updated_at = ? WHERE id = ?").bind(now, existing.id);
+        if (useBulkIndex) writeQueue.push(closeStmt);
+        else await closeStmt.run();
+        existing.publish_status = "rejected";
       }
       rejected++;
       continue;
@@ -825,7 +966,7 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
       const bestDirect = (bestTier <= 2 || existing.is_direct_ats || directAts) ? 1 : 0;
       const bestAgency = (bestTier === 5 || agencyFlag) ? 1 : 0;
       const prevNormDate = normalizeIsoDate(existing.published_date);
-      // Anti-Repost Contract (Doc 08 / Doc 12 Muse): ALWAYS preserve the EARLIER original published_date!
+      // Anti-Repost Contract: ALWAYS preserve the EARLIER original published_date
       const bestDate = (prevNormDate && (!normDate || prevNormDate <= normDate))
         ? prevNormDate
         : (normDate || prevNormDate || existing.published_date);
@@ -842,14 +983,29 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
       const bestMustEn = reqMustEn || existing.requirements_must_en || "";
       const bestNiceEn = reqNiceEn || existing.requirements_nice_en || "";
       const bestOrigDateSrc = origDateSrc || existing.original_date_source || "";
+      const bestLevel = normalizeCanonicalLevel(
+        (defaultSource === "Gemini AI Scan" && (raw.level || raw.experience_level)) ? (raw.level || raw.experience_level) : (existing.level || levelVal),
+        title,
+        raw.scope || existing.scope || scopeVal,
+        bestMinYrs
+      );
+      const bestWorkMode = (workModeVal !== "לא צוין")
+        ? workModeVal
+        : normalizeCanonicalWorkMode(existing.work_mode || "");
+      const bestScope = (raw.scope && String(raw.scope).trim())
+        ? normalizeCanonicalScope(raw.scope, bestLevel)
+        : normalizeCanonicalScope(existing.scope || "", bestLevel);
+      const bestDomain = (defaultSource === "Gemini AI Scan" && (raw.domain || raw.category || raw.cluster))
+        ? domainVal
+        : normalizeCanonicalDomain(existing.domain || domainVal, title, `${bestSummary} ${bestMust}`);
       const nextStatus = isCompleteHebrewJob({ summary_he: bestSummary, role_overview: bestOverview, requirements_must: bestMust })
         ? "published"
         : (existing.publish_status === "published" ? "published" : "pending_enrich");
 
+      // Only increment repost_count when an employer genuinely re-posts with a strictly newer published_date
       let repostCount = Number(existing.repost_count || 1);
-      const prevUpd = existing.updated_at ? Date.parse(existing.updated_at) : 0;
       const newerDate = Boolean(normDate && prevNormDate && normDate > prevNormDate);
-      if (newerDate || (prevUpd && (Date.now() - prevUpd) >= 3 * 86400000)) {
+      if (newerDate) {
         repostCount += 1;
       }
 
@@ -869,6 +1025,10 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
         String(existing.url || "") === String(bestUrl || "") &&
         String(existing.canonical_url || "") === String(bestCanonUrl || "") &&
         String(existing.location || "") === String(bestLocation || "") &&
+        String(existing.work_mode || "") === String(bestWorkMode || "") &&
+        String(existing.level || "") === String(bestLevel || "") &&
+        String(existing.scope || "") === String(bestScope || "") &&
+        String(existing.domain || "") === String(bestDomain || "") &&
         String(existing.sources_json || "[]") === nextSourcesJson &&
         String(existing.source_urls_json || "{}") === nextSourceUrlsJson &&
         String(existing.primary_source || "") === String(bestPrimarySource || "") &&
@@ -898,9 +1058,27 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
         continue;
       }
 
-      await env.DB.prepare(
-        "UPDATE jobs SET title = ?, company = ?, url = ?, canonical_url = ?, location = ?, sources_json = ?, source_urls_json = ?, primary_source = ?, access_tier = ?, published_date = ?, freshness = ?, repost_count = ?, simhash = ?, is_direct_ats = ?, agency_flag = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, summary_en = ?, role_overview_en = ?, requirements_must_en = ?, requirements_nice_en = ?, original_date_source = ?, publish_status = ?, updated_at = ? WHERE id = ?"
-      ).bind(title, company, bestUrl, bestCanonUrl, bestLocation, nextSourcesJson, nextSourceUrlsJson, bestPrimarySource, bestTier, bestDate, bestFreshness, repostCount, simhash, bestDirect, bestAgency, bestReq, bestNice, bestMinYrs, bestSummary, bestOverview, bestMust, bestNiceReq, bestSummaryEn, bestOverviewEn, bestMustEn, bestNiceEn, bestOrigDateSrc, nextStatus, now, existing.id).run();
+      const updStmt = env.DB.prepare(
+        "UPDATE jobs SET title = ?, company = ?, url = ?, canonical_url = ?, location = ?, work_mode = ?, level = ?, scope = ?, domain = ?, sources_json = ?, source_urls_json = ?, primary_source = ?, access_tier = ?, published_date = ?, freshness = ?, repost_count = ?, simhash = ?, is_direct_ats = ?, agency_flag = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, summary_en = ?, role_overview_en = ?, requirements_must_en = ?, requirements_nice_en = ?, original_date_source = ?, publish_status = ?, updated_at = ? WHERE id = ?"
+      ).bind(title, company, bestUrl, bestCanonUrl, bestLocation, bestWorkMode, bestLevel, bestScope, bestDomain, nextSourcesJson, nextSourceUrlsJson, bestPrimarySource, bestTier, bestDate, bestFreshness, repostCount, simhash, bestDirect, bestAgency, bestReq, bestNice, bestMinYrs, bestSummary, bestOverview, bestMust, bestNiceReq, bestSummaryEn, bestOverviewEn, bestMustEn, bestNiceEn, bestOrigDateSrc, nextStatus, now, existing.id);
+      if (useBulkIndex) {
+        writeQueue.push(updStmt);
+        Object.assign(existing, {
+          title, company, url: bestUrl, canonical_url: bestCanonUrl, location: bestLocation,
+          work_mode: bestWorkMode, level: bestLevel, scope: bestScope, domain: bestDomain,
+          sources_json: nextSourcesJson, source_urls_json: nextSourceUrlsJson, primary_source: bestPrimarySource,
+          access_tier: bestTier, published_date: bestDate, freshness: bestFreshness, repost_count: repostCount,
+          simhash, is_direct_ats: bestDirect, agency_flag: bestAgency, required_skills: bestReq,
+          nice_to_have_skills: bestNice, min_years_exp: bestMinYrs, summary_he: bestSummary,
+          role_overview: bestOverview, requirements_must: bestMust, requirements_nice: bestNiceReq,
+          summary_en: bestSummaryEn, role_overview_en: bestOverviewEn, requirements_must_en: bestMustEn,
+          requirements_nice_en: bestNiceEn, original_date_source: bestOrigDateSrc,
+          publish_status: nextStatus, updated_at: now,
+        });
+        registerInIndex(existing);
+      } else {
+        await updStmt.run();
+      }
       merged++;
     } else {
       const id = crypto.randomUUID();
@@ -915,23 +1093,47 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
       const firstSeenIso = (discRaw && !Number.isNaN(Date.parse(discRaw.replace(" ", "T"))))
         ? new Date(Date.parse(discRaw.replace(" ", "T"))).toISOString()
         : now;
-      await env.DB.prepare(
+      const insSourcesJson = JSON.stringify(initSources);
+      const insSourceUrlsJson = JSON.stringify(sourceUrls);
+      const insLoc = raw.location || "Israel";
+      const insFreshness = raw.freshness || "עדכני: 3-7 ימים";
+      const insDate = normDate || now.slice(0, 10);
+      const insStmt = env.DB.prepare(
         `INSERT INTO jobs (id, canonical_key, canonical_url, title, company, url, location, work_mode, level, scope, domain, freshness, published_date, first_seen_at, repost_count, simhash, is_direct_ats, agency_flag, required_skills, nice_to_have_skills, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, summary_en, role_overview_en, requirements_must_en, requirements_nice_en, original_date_source, sources_json, source_urls_json, primary_source, access_tier, priority, publish_status, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).bind(
         id, cKey, cUrl, title, company, url,
-        raw.location || "Israel", raw.work_mode || "Hybrid", levelVal,
-        raw.scope || "Flexible", domainVal,
-        raw.freshness || "עדכני: 3-7 ימים", normDate || now.slice(0, 10),
+        insLoc, workModeVal, levelVal,
+        scopeVal, domainVal,
+        insFreshness, insDate,
         firstSeenIso, simhash, directAts, agencyFlag,
         reqSkills, niceSkills, minYears, summaryHe, roleOverview, reqMust, reqNice,
         summaryEn, roleOverviewEn, reqMustEn, reqNiceEn, origDateSrc,
-        JSON.stringify(initSources), JSON.stringify(sourceUrls), srcName, incomingRank.tier,
+        insSourcesJson, insSourceUrlsJson, srcName, incomingRank.tier,
         raw.priority || "בינונית", initStatus, now, now
-      ).run();
+      );
+      if (useBulkIndex) {
+        writeQueue.push(insStmt);
+        registerInIndex({
+          id, canonical_key: cKey, canonical_url: cUrl, title, company, url,
+          location: insLoc, work_mode: workModeVal, level: levelVal, scope: scopeVal, domain: domainVal,
+          sources_json: insSourcesJson, source_urls_json: insSourceUrlsJson, primary_source: srcName,
+          access_tier: incomingRank.tier, published_date: insDate, freshness: insFreshness,
+          first_seen_at: firstSeenIso, repost_count: 1, simhash, is_direct_ats: directAts, agency_flag: agencyFlag,
+          required_skills: reqSkills, nice_to_have_skills: niceSkills, min_years_exp: minYears,
+          summary_he: summaryHe, role_overview: roleOverview, requirements_must: reqMust, requirements_nice: reqNice,
+          summary_en: summaryEn, role_overview_en: roleOverviewEn, requirements_must_en: reqMustEn, requirements_nice_en: reqNiceEn,
+          original_date_source: origDateSrc, publish_status: initStatus, updated_at: now,
+        });
+      } else {
+        await insStmt.run();
+      }
       inserted++;
       if (activeCanonicalKeysOut instanceof Set) activeCanonicalKeysOut.add(cKey);
     }
+  }
+  if (useBulkIndex && writeQueue.length > 0) {
+    await flushWrites();
   }
   return { fetched: jobsList.length, inserted, merged, rejected, unchanged };
 }
@@ -1868,14 +2070,24 @@ async function fetchLiveJobDetail(rawUrl) {
   return null;
 }
 
-// Free Cloudflare Workers AI plain-Hebrew job distiller (10,000 free Neurons/day!)
-async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 10, opts = {}) {
+// Free Cloudflare Workers AI plain-Hebrew job distiller (10,000 free Neurons/day — 8B-first + 4006 circuit-breaker!)
+async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 4, opts = {}) {
   const now = new Date().toISOString();
+  const todayUtc = now.slice(0, 10);
   if (!env.AI || typeof env.AI.run !== "function") {
     return { ok: false, skipped: true, reason: "AI binding missing" };
   }
+  // Daily UTC circuit-breaker: if Cloudflare returned 4006 today, skip cleanly until 00:00 UTC reset
+  if (!opts.forceSafetyNet) {
+    try {
+      const qRow = await env.DB.prepare("SELECT v FROM kv_meta WHERE k = ?").bind("ai_quota_exhausted_utc_day").first();
+      if (qRow?.v === todayUtc) {
+        return { ok: true, skipped: true, reason: "daily_neuron_quota_exhausted", enriched: 0, purged: 0, ran_at: now };
+      }
+    } catch {}
+  }
   const ENRICH_COLS = "id, title, company, url, domain, location, work_mode, level, scope, min_years_exp, summary_he, role_overview, requirements_must, requirements_nice, required_skills, nice_to_have_skills, publish_status";
-  const cap = Math.max(1, Math.min(12, maxJobs));
+  const cap = Math.max(1, Math.min(8, maxJobs));
 
   // Load 24h fail-backoff map from kv_meta so stuck jobs don't hammer Workers AI 96x/day
   let failMap = {};
@@ -1915,7 +2127,9 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 10, opts = {}
   let purged = 0;
   let errors = 0;
   let firstErr = "";
+  let quotaExhausted = false;
   for (const job of candidates) {
+    if (quotaExhausted) break;
     let rawOv = String(job.role_overview || "").trim();
     let rawMust = String(job.requirements_must || "").trim();
     let rawNice = String(job.requirements_nice || "").trim();
@@ -1992,18 +2206,19 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 10, opts = {}
 חברה: ${job.company}
 תחום: ${job.domain}
 מיקום: ${job.location} (${job.work_mode || ""}) | רמה: ${job.level || ""} | היקף: ${job.scope || ""}
-תיאור קיים: ${String(job.summary_he || "").slice(0, 400)}
-מה עושים (מקור): ${rawOv.slice(0, 900)}
-דרישות חובה (מקור): ${rawMust.slice(0, 1200)}
-יתרון (מקור): ${rawNice.slice(0, 600)}
-קטע מגוף המודעה: ${rawBody.slice(0, 1200)}
-מיומנויות קיימות: ${String(job.required_skills || "").slice(0, 300)} | ${String(job.nice_to_have_skills || "").slice(0, 200)}`;
+תיאור קיים: ${String(job.summary_he || "").slice(0, 300)}
+מה עושים (מקור): ${rawOv.slice(0, 650)}
+דרישות חובה (מקור): ${rawMust.slice(0, 850)}
+יתרון (מקור): ${rawNice.slice(0, 400)}
+קטע מגוף המודעה: ${rawBody.slice(0, 700)}
+מיומנויות קיימות: ${String(job.required_skills || "").slice(0, 250)} | ${String(job.nice_to_have_skills || "").slice(0, 150)}`;
 
     let parsed = null;
+    // Neuron-efficient 8B-first ladder (~10x fewer neurons than 70B -> ~80-100+ jobs/day within 10k free daily neurons)
     const models = [
-      "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
       "@cf/meta/llama-3.1-8b-instruct-fast",
       "@cf/meta/llama-3.1-8b-instruct",
+      "@cf/meta/llama-3.2-3b-instruct",
     ];
     for (const model of models) {
       try {
@@ -2012,7 +2227,7 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 10, opts = {}
             { role: "system", content: "Return strictly valid JSON only with the requested keys. Write concise, plain Israeli Hebrew for junior tech candidates." },
             { role: "user", content: promptWithJob },
           ],
-          max_tokens: 1400,
+          max_tokens: 900,
           temperature: 0.15,
           response_format: { type: "json_object" },
         });
@@ -2045,8 +2260,23 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 10, opts = {}
         }
         if (!firstErr) firstErr = `${model}: non-JSON (${stripped.slice(0, 100)})`;
       } catch (e) {
-        if (!firstErr) firstErr = `${model}: ${String(e?.message || e).slice(0, 140)}`;
+        const em = String(e?.message || e);
+        if (!firstErr) firstErr = `${model}: ${em.slice(0, 140)}`;
+        if (/4006|daily free allocation|neurons|quota/i.test(em)) {
+          quotaExhausted = true;
+          try {
+            await env.DB.prepare(
+              "INSERT INTO kv_meta (k, v, updated_at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at"
+            ).bind("ai_quota_exhausted_utc_day", todayUtc, now).run();
+          } catch {}
+          break;
+        }
       }
+    }
+
+    if (quotaExhausted) {
+      // Do NOT poison failMap on daily quota exhaustion — stop cleanly until UTC midnight reset
+      break;
     }
 
     if (!parsed || typeof parsed !== "object") {
@@ -2109,12 +2339,14 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 10, opts = {}
     } catch {}
   }
 
-  const errNote = errors ? `${errors} fails${firstErr ? ` | ${firstErr.slice(0, 220)}` : ""}` : (purged ? `purged ${purged} >=3 YOE` : "");
+  const errNote = quotaExhausted
+    ? `quota_paused_until_utc_midnight | ${firstErr.slice(0, 180)}`
+    : (errors ? `${errors} fails${firstErr ? ` | ${firstErr.slice(0, 220)}` : ""}` : (purged ? `purged ${purged} >=3 YOE` : ""));
   await env.DB.prepare(
     "INSERT INTO sync_runs (source, fetched, inserted, merged, status, error, ran_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
-  ).bind("Workers AI Hebrew Enrich", candidates.length, enriched, purged, errors > 0 && enriched === 0 && purged === 0 ? "error" : "ok", errNote, now).run();
+  ).bind("Workers AI Hebrew Enrich", candidates.length, enriched, purged, (errors > 0 && enriched === 0 && purged === 0 && !quotaExhausted) ? "error" : "ok", errNote, now).run();
 
-  return { ok: true, candidates: candidates.length, enriched, purged, errors, first_error: firstErr || "", ran_at: now };
+  return { ok: true, candidates: candidates.length, enriched, purged, errors, quota_exhausted: quotaExhausted, first_error: firstErr || "", ran_at: now };
 }
 
 async function harvestDirectSources(env, batchIdx = 0) {
@@ -2649,16 +2881,33 @@ async function syncCompanyLogosCatalog(env, ctx, opts = {}) {
 export default {
   async scheduled(event, env, ctx) {
     const autoBatch = Math.floor(Date.now() / (15 * 60 * 1000)) % DIRECT_HARVEST_BATCHES.length;
-    const tasks = [
-      syncFromGeminiSheet(env).then((r) => {
-        if (r && ((r.inserted || 0) + (r.merged || 0) + (r.prune?.pruned || 0) > 0)) {
-          purgePublicEdgeCaches(ctx);
+    // Run jobs-mutating stages strictly sequentially to guarantee ZERO race between Sheet pruning, Direct ATS, and AI enrich
+    const jobsPipeline = (async () => {
+      let mutated = false;
+      try {
+        const sheetRes = await syncFromGeminiSheet(env);
+        if (sheetRes && ((sheetRes.inserted || 0) + (sheetRes.merged || 0) + (sheetRes.prune?.pruned || 0) > 0)) {
+          mutated = true;
         }
-        return r;
-      }),
-      syncCompletedProfilesFromBridge(env),
-      harvestDirectSources(env, autoBatch),
-      enrichJobsToPlainHebrewWithWorkersAI(env, 10).catch(() => {}),
+      } catch {}
+      try {
+        const directRes = await harvestDirectSources(env, autoBatch);
+        if (directRes && ((directRes.inserted || 0) + (directRes.merged || 0) > 0)) {
+          mutated = true;
+        }
+      } catch {}
+      try {
+        const enrichRes = await enrichJobsToPlainHebrewWithWorkersAI(env, 4);
+        if (enrichRes && ((enrichRes.enriched || 0) + (enrichRes.purged || 0) > 0)) {
+          mutated = true;
+        }
+      } catch {}
+      if (mutated) purgePublicEdgeCaches(ctx);
+    })();
+
+    const tasks = [
+      jobsPipeline,
+      syncCompletedProfilesFromBridge(env).catch(() => {}),
       env.DB.prepare("DELETE FROM rate_limits WHERE reset_at < ?").bind(Date.now()).run().catch(() => {}),
     ];
     // Daily 05:45 AM Israel Time Company Logos Sync & Missing-Image Audit (45 min after 05:00 AM image generation!)
@@ -3739,8 +3988,9 @@ export default {
           return json({ error: "סנכרון ידני בוצע בדקות האחרונות. נסה שוב בעוד 5 דקות." }, 429, request, env);
         }
         const autoBatch = Math.floor(Date.now() / (15 * 60 * 1000)) % DIRECT_HARVEST_BATCHES.length;
-        const [jobsRes, profRes, directRes] = await Promise.all([
-          syncFromGeminiSheet(env, { force: true }),
+        // Run Sheet sync before Direct ATS sequentially to eliminate prune/upsert race conditions
+        const jobsRes = await syncFromGeminiSheet(env, { force: true });
+        const [profRes, directRes] = await Promise.all([
           syncCompletedProfilesFromBridge(env),
           harvestDirectSources(env, autoBatch),
         ]);

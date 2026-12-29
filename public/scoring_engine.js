@@ -264,9 +264,9 @@
       const u = new URL(String(rawUrl || "").trim());
       const host = u.hostname.toLowerCase().replace(/^www\./, "");
       const path = u.pathname.replace(/\/+$/, "").toLowerCase();
-      // Keep meaningful ATS position IDs while stripping tracking params
+      // Keep meaningful ATS & board position IDs while stripping tracking params
       const keep = [];
-      for (const k of ["gh_jid", "positionuid", "jid", "jobid", "id"]) {
+      for (const k of ["gh_jid", "positionuid", "jid", "jobid", "id", "jk", "key", "p_mis_misra"]) {
         if (u.searchParams.has(k)) keep.push(`${k}=${u.searchParams.get(k)}`);
       }
       return `${host}${path}${keep.length ? "?" + keep.join("&") : ""}`;
@@ -321,7 +321,7 @@
     if (!fp) return false;
     if (fp.id && job.id && String(job.id) === String(fp.id)) return true;
     if (fp.ck && job.canonical_key && String(job.canonical_key) === String(fp.ck)) return true;
-    if (fp.u && job.url) {
+    if (fp.u && job.url && !/sqlink\.com\/career\/|dean\.technion\.ac\.il\//i.test(String(job.url))) {
       const ju = normalizeJobUrlForFp(job.url);
       if (ju && ju === fp.u) return true;
     }
