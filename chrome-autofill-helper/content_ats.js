@@ -1,5 +1,7 @@
 // Job Radar Copilot Pro v10.2 — Closed Shadow DOM Floating HUD (Non-Intrusive + Instant Autofill Toggle)
 (() => {
+  if (globalThis.__JR_ATS_LOADED_V10) return;
+  globalThis.__JR_ATS_LOADED_V10 = true;
   const SHARED = globalThis.JR_SHARED_V10;
   const ENGINE = globalThis.JR_ENGINE_V10;
   if (!SHARED || !ENGINE) return;
@@ -67,12 +69,12 @@
   // Listen for cross-frame fill / clip commands from background
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (!msg || typeof msg !== "object") return;
-    if (msg.type === "JR_EXEC_FILL") {
-      loadExtensionState().then(async (st) => {
-        if (st.settings?.autofillEnabled === false) {
-          sendResponse({ ok: false, disabled: true, filled: 0, review: 0, honeypotsSkipped: 0 });
-          return;
-        }
+  if (msg.type === "JR_EXEC_FILL") {
+    loadExtensionState().then(async (st) => {
+      if (st.settings?.autofillEnabled === false && !msg.forceFill) {
+        sendResponse({ ok: false, disabled: true, filled: 0, review: 0, honeypotsSkipped: 0 });
+        return;
+      }
         const captcha = ENGINE.detectCaptchaWall();
         if (captcha.detected) {
           sendResponse({ ok: false, captcha: captcha.provider, filled: 0, review: 0, honeypotsSkipped: 0 });
@@ -89,18 +91,48 @@
         });
         reviewElements = rep.reviewElements || [];
         reviewCursor = 0;
+
+        let subFilled = 0, subReview = 0, subHoney = 0, subCv = false;
+        if (IS_TOP && !msg.fromSubframeBroadcast) {
+          await new Promise((res) => {
+            chrome.runtime.sendMessage({ type: "JR_BROADCAST_SUBFRAME_FILL" }, (r) => {
+              if (r) {
+                subFilled = r.filled || 0;
+                subReview = r.review || 0;
+                subHoney = r.honeypotsSkipped || 0;
+                subCv = Boolean(r.cvAttached);
+              }
+              res();
+            });
+          });
+        }
         sendResponse({
           ok: true,
-          filled: rep.filled,
-          review: rep.review,
-          honeypotsSkipped: rep.honeypotsSkipped,
-          cvAttached: rep.cvAttached
+          filled: rep.filled + subFilled,
+          review: rep.review + subReview,
+          honeypotsSkipped: rep.honeypotsSkipped + subHoney,
+          cvAttached: rep.cvAttached || subCv
         });
       });
       return true;
     }
     if (msg.type === "JR_SCRAPE_FOR_CLIP") {
       sendResponse({ ok: true, job: ENGINE.extractClippedJob() });
+      return;
+    }
+    if (msg.type === "JR_OPEN_HUD") {
+      loadExtensionState().then((st) => {
+        if (st.settings?.hideHudCompletely) {
+          st.settings.hideHudCompletely = false;
+        }
+        userManuallyExpanded = true;
+        refreshHudUI();
+        pill.style.display = "none";
+        drawer.style.display = "block";
+        host.style.display = "block";
+        sendResponse({ ok: true });
+      });
+      return true;
     }
   });
 
@@ -179,7 +211,7 @@
   hdrMascot.src = chrome.runtime.getURL("icons/icon48.png");
   hdrMascot.alt = "";
   const brandTxt = document.createElement("span");
-  brandTxt.textContent = "Job Radar v10.2";
+  brandTxt.textContent = "Job Radar v10.8";
   brand.append(hdrMascot, brandTxt);
   const chips = document.createElement("div");
   chips.className = "chips";
@@ -262,6 +294,17 @@
   muteSiteBtn.textContent = "🔇 אל תקפוץ פה";
   quietRow.append(toggleAfBtn, muteSiteBtn);
 
+  const qaQuickRow = document.createElement("div");
+  qaQuickRow.className = "row";
+  const toggleQaBtn = document.createElement("button");
+  toggleQaBtn.type = "button";
+  toggleQaBtn.className = "subbtn";
+  toggleQaBtn.textContent = "💬 העתק תשובות מהירות";
+  qaQuickRow.append(toggleQaBtn);
+
+  const qaDrawer = document.createElement("div");
+  qaDrawer.style.cssText = "display:none;margin-top:8px;max-height:190px;overflow-y:auto;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:7px;";
+
   // Batch Runner Bar
   const batchBox = document.createElement("div");
   batchBox.className = "batch";
@@ -309,7 +352,7 @@
   foot.className = "foot";
   foot.textContent = "🛡️ Shadow DOM סגור • 6 שכבות הגנת Anti-Bot";
 
-  drawer.append(hdr, captchaBanner, dupBanner, cvCard, kpis, fillBtn, autoBar, row, quietRow, batchBox, learnBox, status, foot);
+  drawer.append(hdr, captchaBanner, dupBanner, cvCard, kpis, fillBtn, autoBar, row, quietRow, qaQuickRow, qaDrawer, batchBox, learnBox, status, foot);
   wrap.append(pill, drawer);
   shadow.append(style, wrap);
   document.documentElement.appendChild(host);
@@ -344,6 +387,64 @@
     chrome.runtime.sendMessage({ type: "JR_MUTE_HOST", host: window.location.hostname }, () => {
       host.style.display = "none";
     });
+  });
+
+  toggleQaBtn.addEventListener("click", async () => {
+    if (qaDrawer.style.display === "block") {
+      qaDrawer.style.display = "none";
+      return;
+    }
+    await loadExtensionState();
+    qaDrawer.replaceChildren();
+    const p = stateCache.profile || {};
+    const jobCtx = stateCache.active_context || ENGINE.extractClippedJob();
+    const quickItems = [
+      ["שם מלא (EN)", p.full_name_en || p.full_name],
+      ["שם מלא (HE)", p.full_name_he || p.full_name],
+      ["אימייל", p.email],
+      ["טלפון", p.phone],
+      ["עיר", p.city],
+      ["LinkedIn", p.linkedin],
+      ["GitHub", p.github],
+      ["מוסד / תואר", [p.university, p.degree].filter(Boolean).join(" — ")],
+      ["זמינות / הודעה מוקדמת", p.notice_period || p.availability],
+      ["שירות צבאי", p.military_service],
+      ["ציפיות שכר", p.salary_expect],
+      ["פתיח מותאם למשרה", SHARED.interpolateTemplate(p.intro_template || "", p, jobCtx)]
+    ].filter(([, v]) => v && String(v).trim());
+
+    if (!quickItems.length) {
+      const em = document.createElement("div");
+      em.style.cssText = "font-size:11px;color:#64748b;text-align:center;padding:6px;";
+      em.textContent = "השלם פרטים בלשונית 'שאלות' בתוסף כדי להעתיק תשובות כאן בלחיצה.";
+      qaDrawer.append(em);
+    } else {
+      quickItems.forEach(([lbl, val]) => {
+        const line = document.createElement("div");
+        line.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 6px;border-bottom:1px solid #e2e8f0;font-size:10.5px;";
+        const txt = document.createElement("div");
+        txt.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;";
+        const b = document.createElement("b");
+        b.textContent = lbl + ": ";
+        const sp = document.createElement("span");
+        sp.textContent = String(val).slice(0, 60);
+        txt.append(b, sp);
+        const cp = document.createElement("button");
+        cp.type = "button";
+        cp.style.cssText = "border:1px solid #cbd5e1;background:#fff;border-radius:7px;padding:2px 7px;font-size:10px;font-weight:700;cursor:pointer;";
+        cp.textContent = "📋";
+        cp.addEventListener("click", () => {
+          navigator.clipboard?.writeText(String(val)).then(() => {
+            status.textContent = `📋 הועתק: ${lbl}`;
+          }).catch(() => {
+            status.textContent = `⚠️ לא ניתן להעתיק אוטומטית`;
+          });
+        });
+        line.append(txt, cp);
+        qaDrawer.append(line);
+      });
+    }
+    qaDrawer.style.display = "block";
   });
 
   // Click yellow KPI to scroll through needs-review fields
@@ -443,7 +544,7 @@
     if (st.profile && st.profile.full_name) {
       const recCv = st.active_context?.recommended_cv || st.profile.recommended_cv;
       cvTitle.textContent = recCv ? `📄 קו"ח מומלץ: ${recCv}` : `👤 פרופיל מסונכרן: ${st.profile.full_name}`;
-      cvStatus.textContent = st.cv_record?.base64 ? "📎 PDF במטמון — יצורף אוטומטית" : "📭 PDF לא במטמון התוסף (העלה בלשונית 2)";
+      cvStatus.textContent = st.cv_record?.base64 ? `📎 PDF במטמון מהיר (${st.cv_record.source === "drive" ? "Drive" : "מקומי"}) — יצורף אוטומטית` : "📭 PDF לא במטמון — הורד מ-Drive או העלה בלשונית הגשה";
     } else {
       cvTitle.textContent = "פתח את אתר Job Radar לסנכרון פרופיל חד-פעמי.";
       cvStatus.textContent = "";

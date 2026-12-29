@@ -5,7 +5,22 @@
 
   const HONEYPOT_NAME_RE = /(honey|honeypot|hp_|_hp\b|bot_?trap|spam_?check|website_url|fax_number|confirm_email_hidden|leave_blank|do_not_fill|middle_name_hp)/i;
   const SENSITIVE_FIELD_RE = /(password|passwd|passcode|otp|pin|credit.?card|card.?number|cvv|cvc|ssn|tz|teudat|תעודת זהות|סיסמה)/i;
+  const NON_APP_FIELD_RE = /(\bsearch\b|searchbox|site.?search|job.?search|keyword.?search|חיפוש|סנן|סינון|newsletter|subscribe|הרשמה לניוזלטר|דיוור|promo.?code|coupon)/i;
   const PLACEHOLDER_RE = /^(?:select|choose|please select|--|—|בחר|בחרי|בחר\/י|נא לבחור|\.\.\.)\s*$/i;
+
+  function escapeRegExp(s) {
+    return String(s || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  function isNonApplicationField(el) {
+    if (!el) return true;
+    const t = (el.type || "").toLowerCase();
+    if (t === "search" || el.getAttribute("role") === "searchbox") return true;
+    if (el.closest('header, nav, footer, [role="search"], [role="navigation"], [data-jr-hud="1"]')) return true;
+    const hint = `${el.name || ""} ${el.id || ""} ${el.placeholder || ""} ${el.getAttribute("aria-label") || ""}`;
+    if (t !== "checkbox" && NON_APP_FIELD_RE.test(hint)) return true;
+    return false;
+  }
 
   function detectAts(hostname) {
     const h = String(hostname || window.location.hostname || "").toLowerCase();
@@ -58,7 +73,15 @@
     return inter / (sa.size + sb.size - inter);
   }
 
-  // Layer 2: Honeypot Detection Heuristics
+  // Layer 2: Honeypot Detection Heuristics (Safe for modern custom-styled React/Comeet/Ashby checkboxes & radios!)
+  function isElementVisuallyVisible(node) {
+    if (!node || node.nodeType !== 1) return false;
+    const cs = window.getComputedStyle(node);
+    if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity || "1") < 0.05) return false;
+    const r = node.getBoundingClientRect();
+    return r.width > 2 && r.height > 2;
+  }
+
   function isHoneypot(el) {
     if (!el || el.nodeType !== 1) return true;
     const type = (el.type || "").toLowerCase();
@@ -69,6 +92,22 @@
     const hint = `${el.name || ""} ${el.id || ""} ${el.placeholder || ""} ${el.getAttribute("autocomplete") || ""}`;
     if (HONEYPOT_NAME_RE.test(hint)) return true;
 
+    // Modern UI libs (Comeet, Ashby, Workday, MUI, Tailwind) hide the native <input type="checkbox|radio">
+    // with opacity:0 / sr-only inside a visible <label> or wrapper! Check label visibility before rejecting.
+    if (type === "checkbox" || type === "radio") {
+      if (isElementVisuallyVisible(el)) return false;
+      const wrapLbl = el.closest("label");
+      if (wrapLbl && isElementVisuallyVisible(wrapLbl)) return false;
+      if (el.id) {
+        try {
+          const forLbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+          if (forLbl && isElementVisuallyVisible(forLbl)) return false;
+        } catch {}
+      }
+      if (el.parentElement && isElementVisuallyVisible(el.parentElement)) return false;
+      return true;
+    }
+
     const cs = window.getComputedStyle(el);
     if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity || "1") < 0.05) {
       return true;
@@ -78,7 +117,7 @@
     if ((cs.position === "absolute" || cs.position === "fixed") && (rect.right < 0 || rect.left > window.innerWidth + 150 || rect.bottom < -50)) {
       return true;
     }
-    if ((rect.width <= 2 || rect.height <= 2) && type !== "checkbox" && type !== "radio") {
+    if (rect.width <= 2 || rect.height <= 2) {
       return true;
     }
     if (el.getAttribute("aria-hidden") === "true" && el.getAttribute("role") !== "combobox") {
@@ -134,12 +173,24 @@
         if (ref) parts.push(ref.innerText || ref.textContent);
       }
     }
+    const describedBy = el.getAttribute("aria-describedby");
+    if (describedBy) {
+      for (const id of describedBy.trim().split(/\s+/)) {
+        const ref = document.getElementById(id);
+        if (ref && (ref.textContent || "").length < 260) parts.push(ref.innerText || ref.textContent);
+      }
+    }
     if (el.getAttribute("aria-label")) parts.push(el.getAttribute("aria-label"));
     if (!parts.length) {
       const next = el.nextElementSibling;
       const prev = el.previousElementSibling;
-      if (next && !["INPUT", "SELECT", "TEXTAREA"].includes(next.tagName)) parts.push(next.textContent);
-      else if (prev && !["INPUT", "SELECT", "TEXTAREA"].includes(prev.tagName)) parts.push(prev.textContent);
+      if (next && !["INPUT", "SELECT", "TEXTAREA"].includes(next.tagName) && (next.textContent || "").length < 260) parts.push(next.textContent);
+      else if (prev && !["INPUT", "SELECT", "TEXTAREA"].includes(prev.tagName) && (prev.textContent || "").length < 260) parts.push(prev.textContent);
+    }
+    if (!parts.length && el.parentElement) {
+      const par = el.parentElement;
+      const ownTxt = (par.innerText || par.textContent || "").trim();
+      if (ownTxt.length >= 2 && ownTxt.length < 220) parts.push(ownTxt);
     }
     return parts.join(" ").replace(/\s+/g, " ").trim();
   }
@@ -150,10 +201,12 @@
       const legend = fs.querySelector("legend");
       if (legend) return (legend.innerText || legend.textContent || "").trim();
     }
-    const group = el.closest('[role="radiogroup"], [role="group"], [data-automation-id*="formField"], .field, .question, .form-group, .application-question');
+    const group = el.closest('[role="radiogroup"], [role="group"], [data-automation-id*="formField"], .field, .question, .form-group, .application-question, .ashby-application-form-field-entry, [class*="field-wrapper"], [class*="form-field"], [class*="consent"], [class*="agreement"]');
     if (group) {
-      const heading = group.querySelector('legend, h1, h2, h3, h4, .label, .question-title, [data-automation-id="formLabel"]');
+      const heading = group.querySelector('legend, h1, h2, h3, h4, h5, .label, .question-title, [class*="label"], [class*="title"], [data-automation-id="formLabel"]');
       if (heading && !heading.contains(el)) return (heading.innerText || heading.textContent || "").trim();
+      const firstP = group.querySelector("p");
+      if (firstP && !firstP.contains(el) && (firstP.textContent || "").length < 260) return (firstP.innerText || firstP.textContent || "").trim();
     }
     return "";
   }
@@ -234,9 +287,16 @@
   }
 
   function setCheckable(el, shouldCheck) {
-    if (!el || el.disabled) return false;
-    if (el.checked === shouldCheck) return true;
-    el.click();
+    if (!el || el.disabled) return { ok: false, changed: false };
+    if (el.checked === shouldCheck) return { ok: true, changed: false };
+    // Prefer clicking visible label if input is custom-styled/sr-only
+    const clickTarget = isElementVisuallyVisible(el)
+      ? el
+      : (el.closest("label") || (el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null) || el);
+    clickTarget.click();
+    if (el.checked !== shouldCheck) {
+      el.click();
+    }
     if (el.checked !== shouldCheck) {
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "checked")?.set;
       if (setter) setter.call(el, shouldCheck);
@@ -244,7 +304,30 @@
       el.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
       el.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
     }
-    return el.checked === shouldCheck;
+    return { ok: el.checked === shouldCheck, changed: el.checked === shouldCheck };
+  }
+
+  function resolveChoiceBoolean(entry, ep, jobCtx) {
+    const rawPrimary = entry.answer?.text || entry.answer?.textHe || "";
+    if (/\{\{profile\./.test(rawPrimary)) {
+      const resolved = normalizeText(interpolateTemplate(rawPrimary, ep, jobCtx));
+      if (!resolved) return null;
+      if (/^(yes|כן|true|y)\b/.test(resolved)) return true;
+      if (/^(no|לא|false|n)\b/.test(resolved)) return false;
+      return null;
+    }
+    if (typeof entry.answer?.boolean === "boolean") return entry.answer.boolean;
+    return null;
+  }
+
+  function optionMatchesAlias(optNorm, aliasNorm) {
+    if (!optNorm || !aliasNorm) return false;
+    if (optNorm === aliasNorm) return true;
+    try {
+      return new RegExp(`^${escapeRegExp(aliasNorm)}(?:\\b|[\\s,.:;\\-–—!/()]|$)`, "i").test(optNorm);
+    } catch {
+      return optNorm === aliasNorm;
+    }
   }
 
   // Custom ARIA / React-Select / Workday / Comeet Combobox
@@ -316,6 +399,9 @@
   }
 
   function interpolateTemplate(raw, profile, jobCtx) {
+    if (SHARED && typeof SHARED.interpolateTemplate === "function") {
+      return SHARED.interpolateTemplate(raw, profile, jobCtx);
+    }
     if (!raw) return "";
     let out = String(raw).replace(/\{\{profile\.([a-zA-Z0-9_]+)(?:\|\|([^}]*))?\}\}/g, (_m, key, fallback) => {
       const v = profile && profile[key];
@@ -325,6 +411,31 @@
       .replaceAll("{company}", (jobCtx && jobCtx.company) || "your team")
       .replaceAll("{title}", (jobCtx && jobCtx.title) || "this role");
     return out.trim();
+  }
+
+  // Build choice aliases dynamically from the user's actual profile answer — NEVER guess Yes/No if blank!
+  function resolveChoiceAliases(entry, ep, jobCtx) {
+    const rawPrimary = entry.answer?.text || entry.answer?.textHe || "";
+    const hasPlaceholder = /\{\{profile\./.test(rawPrimary);
+    const resolved = interpolateTemplate(rawPrimary, ep, jobCtx);
+    const resolvedHe = interpolateTemplate(entry.answer?.textHe || "", ep, jobCtx);
+
+    if (hasPlaceholder) {
+      if (!resolved && !resolvedHe) {
+        // Profile field not configured yet — do NOT guess Yes/No blindly!
+        return [];
+      }
+      const norm = normalizeText(`${resolved} ${resolvedHe}`);
+      if (/^(yes|כן|true|y)\b/.test(norm)) return [resolved, resolvedHe, "Yes", "כן"].filter(Boolean);
+      if (/^(no|לא|false|n)\b/.test(norm)) return [resolved, resolvedHe, "No", "לא"].filter(Boolean);
+      return [resolved, resolvedHe, ...(entry.answer?.selectAliases || [])].filter(Boolean);
+    }
+
+    const base = (entry.answer?.selectAliases || []).map((a) => interpolateTemplate(a, ep, jobCtx)).filter(Boolean);
+    if (base.length) return base;
+    if (entry.answer?.boolean === true) return ["Yes", "כן"];
+    if (entry.answer?.boolean === false) return ["No", "לא"];
+    return [resolved, resolvedHe].filter(Boolean);
   }
 
   function scoreQAEntry(qNorm, controlType, entry) {
@@ -362,25 +473,53 @@
   async function runSmartFill({ profile, qaBank, settings, jobCtx, cvRecord, fastMode = false }) {
     const p = profile || {};
     const bank = Array.isArray(qaBank) && qaBank.length ? qaBank : (SHARED ? SHARED.DEFAULT_QA_BANK : []);
-    const parts = String(p.full_name || "").trim().split(/\s+/);
-    const firstName = parts[0] || "";
-    const lastName = parts.slice(1).join(" ") || "";
+    const baseParts = String(p.full_name || "").trim().split(/\s+/);
+    const hasHebBase = /[\u0590-\u05FF]/.test(p.full_name || "");
+    const firstNameEn = String(p.first_name_en || (!hasHebBase ? baseParts[0] : "") || "").trim();
+    const lastNameEn = String(p.last_name_en || (!hasHebBase ? baseParts.slice(1).join(" ") : "") || "").trim();
+    const fullNameEn = String(p.full_name_en || `${firstNameEn} ${lastNameEn}`.trim() || (!hasHebBase ? p.full_name : "") || "").trim();
+    const firstNameHe = String(p.first_name_he || (hasHebBase ? baseParts[0] : "") || "").trim();
+    const lastNameHe = String(p.last_name_he || (hasHebBase ? baseParts.slice(1).join(" ") : "") || "").trim();
+    const fullNameHe = String(p.full_name_he || `${firstNameHe} ${lastNameHe}`.trim() || (hasHebBase ? p.full_name : "") || "").trim();
+
+    // Normalized enriched profile object for template interpolation
+    const ep = {
+      ...p,
+      first_name_en: firstNameEn || firstNameHe,
+      last_name_en: lastNameEn || lastNameHe,
+      full_name_en: fullNameEn || fullNameHe,
+      first_name_he: firstNameHe || firstNameEn,
+      last_name_he: lastNameHe || lastNameEn,
+      full_name_he: fullNameHe || fullNameEn
+    };
+
+    const pickNameVal = (hint, kind) => {
+      const asksHeb = /hebrew|בעברית|עברית/i.test(hint);
+      const asksEn = /english|latin|באנגלית|אנגלית|לועזית/i.test(hint);
+      const isHebLabel = /[\u0590-\u05FF]/.test(hint);
+      const wantHeb = asksHeb || (!asksEn && isHebLabel);
+      if (kind === "first") return wantHeb ? (firstNameHe || firstNameEn) : (firstNameEn || firstNameHe);
+      if (kind === "last") return wantHeb ? (lastNameHe || lastNameEn) : (lastNameEn || lastNameHe);
+      return wantHeb ? (fullNameHe || fullNameEn) : (fullNameEn || fullNameHe);
+    };
 
     const directRules = [
-      { re: /first.?name|given.?name|fname|שם פרטי/i, val: firstName },
-      { re: /last.?name|family.?name|surname|lname|שם משפחה/i, val: lastName },
-      { re: /full.?name|^name$|שם מלא/i, val: p.full_name },
-      { re: /e-?mail|דוא"ל|מייל/i, val: p.email },
-      { re: /phone|mobile|tel|טלפון|נייד/i, val: p.phone },
-      { re: /linkedin|לינקדאין/i, val: p.linkedin },
-      { re: /github|גיטהאב/i, val: p.github },
-      { re: /portfolio|website|אתר/i, val: p.portfolio }
+      { re: /first.?name|given.?name|fname|שם פרטי/i, notRe: /company|חברה|ממליץ|reference|referral/i, valFn: (h) => pickNameVal(h, "first") },
+      { re: /last.?name|family.?name|surname|lname|שם משפחה/i, notRe: /company|חברה|ממליץ|reference|referral/i, valFn: (h) => pickNameVal(h, "last") },
+      { re: /full.?name|your name|^name$|שם מלא|שם ושם משפחה/i, notRe: /company|חברה|ממליץ|reference|referral|project|file|school|university|user.?name/i, valFn: (h) => pickNameVal(h, "full") },
+      { re: /e-?mail|דוא"ל|דוא״ל|מייל/i, val: ep.email },
+      { re: /phone|mobile|cell|\btel\b|טלפון|נייד/i, val: ep.phone },
+      { re: /linkedin|לינקדאין/i, val: ep.linkedin },
+      { re: /github|גיטהאב/i, val: ep.github },
+      { re: /portfolio|personal.{0,6}site|website|אתר אישי|פורטפוליו/i, notRe: /company|חברה/i, val: ep.portfolio },
+      { re: /postal.?code|\bzip\b|postcode|מיקוד/i, val: ep.postal_code },
+      { re: /street.{0,6}address|address.{0,6}line.{0,3}1|home.?address|כתובת מגורים/i, notRe: /email|ip|web|url/i, val: ep.address }
     ];
 
     const report = { filled: 0, review: 0, honeypotsSkipped: 0, cvAttached: false, reviewElements: [] };
 
-    // 1. Attach CV PDF if cached
-    const fileInputs = Array.from(document.querySelectorAll('input[type="file"]')).filter((f) => !f.disabled);
+    // 1. Attach CV PDF if cached (skip if a file is already attached!)
+    const fileInputs = Array.from(document.querySelectorAll('input[type="file"]')).filter((f) => !f.disabled && (!f.files || f.files.length === 0));
     if (cvRecord && cvRecord.base64 && fileInputs.length) {
       for (const fi of fileInputs) {
         const hint = normalizeText(`${fi.name || ""} ${fi.id || ""} ${getAssociatedLabel(fi)} ${fi.accept || ""}`);
@@ -393,22 +532,25 @@
       }
     }
 
-    // 2. Text / Email / Tel / URL / Number / Textarea
+    // 2. Text / Email / Tel / URL / Number / Textarea (Zero duplicates, zero search/nav/newsletter pollution!)
     const textControls = Array.from(document.querySelectorAll("input, textarea")).filter((el) => {
       const t = (el.type || "text").toLowerCase();
-      return !["hidden", "file", "submit", "button", "reset", "image", "checkbox", "radio"].includes(t);
+      return !["hidden", "file", "submit", "button", "reset", "image", "checkbox", "radio", "search"].includes(t);
     });
 
     for (const el of textControls) {
       if (isHoneypot(el)) { report.honeypotsSkipped++; continue; }
-      if (isSensitiveField(el)) continue;
+      if (isSensitiveField(el) || isNonApplicationField(el)) continue;
+      if (el.getAttribute("data-jr-status") === "filled") continue;
       if (el.value && el.value.trim().length > 0) continue;
 
       const hint = `${el.name || ""} ${el.id || ""} ${el.placeholder || ""} ${getAssociatedLabel(el)}`;
       let matchedDirect = false;
       for (const r of directRules) {
-        if (r.val && r.re.test(hint)) {
-          if (await setNativeValueHuman(el, r.val, fastMode)) {
+        if (r.notRe && r.notRe.test(hint)) continue;
+        if (r.re.test(hint)) {
+          const val = r.valFn ? r.valFn(hint) : r.val;
+          if (val && await setNativeValueHuman(el, val, fastMode)) {
             markFieldVisual(el, "filled");
             report.filled++;
             matchedDirect = true;
@@ -434,7 +576,7 @@
       if (best.entry && best.score >= 0.45) {
         const isHebrewPage = /[\u0590-\u05FF]/.test(qNorm);
         const rawAns = isHebrewPage && best.entry.answer?.textHe ? best.entry.answer.textHe : best.entry.answer?.text;
-        const val = interpolateTemplate(rawAns, p, jobCtx);
+        const val = interpolateTemplate(rawAns, ep, jobCtx);
         if (val && best.score >= 0.75 && best.entry.autoFillAllowed !== false) {
           if (await setNativeValueHuman(el, val, fastMode)) {
             markFieldVisual(el, "filled");
@@ -450,20 +592,23 @@
       }
     }
 
-    // 3. Native <select>
+    // 3. Native <select> (skip already-chosen non-placeholder selects -> zero duplicates!)
     const selects = Array.from(document.querySelectorAll("select"));
     for (const sel of selects) {
-      if (isHoneypot(sel)) { report.honeypotsSkipped++; continue; }
+      if (isHoneypot(sel) || isNonApplicationField(sel)) { report.honeypotsSkipped++; continue; }
+      if (sel.getAttribute("data-jr-status") === "filled") continue;
+      const curOpt = sel.options[sel.selectedIndex];
+      if (curOpt && curOpt.value && !PLACEHOLDER_RE.test((curOpt.textContent || "").trim()) && sel.selectedIndex > 0) continue;
+
       const qNorm = extractQuestionText(sel);
       let best = { entry: null, score: 0 };
       for (const entry of bank) {
         const s = scoreQAEntry(qNorm, "select", entry);
-        if (s > best.score) best = { entry, score: s };
+        if (s > best.score || (s === best.score && best.entry && (entry.priority || 0) > (best.entry.priority || 0))) best = { entry, score: s };
       }
       if (best.entry && best.score >= 0.55) {
-        const aliases = (best.entry.answer?.selectAliases || [best.entry.answer?.text, best.entry.answer?.textHe])
-          .map((a) => interpolateTemplate(a, p, jobCtx))
-          .filter(Boolean);
+        const aliases = resolveChoiceAliases(best.entry, ep, jobCtx);
+        if (!aliases.length) continue;
         const res = setNativeSelect(sel, aliases);
         if (res.ok) {
           markFieldVisual(sel, best.entry.autoFillAllowed !== false && best.score >= 0.75 ? "filled" : "review");
@@ -473,11 +618,12 @@
       }
     }
 
-    // 4. Radio & Checkbox groups
+    // 4. Native Radio & Checkbox groups (supports custom-styled hidden inputs, zero duplicates, strict word-boundary matching!)
     const checkables = Array.from(document.querySelectorAll('input[type="radio"], input[type="checkbox"]'));
     const handledRadioNames = new Set();
     for (const chk of checkables) {
       if (isHoneypot(chk)) { report.honeypotsSkipped++; continue; }
+      if (isNonApplicationField(chk)) continue;
       const isRadio = chk.type === "radio";
       if (isRadio && chk.name && handledRadioNames.has(chk.name)) continue;
 
@@ -485,41 +631,107 @@
       let best = { entry: null, score: 0 };
       for (const entry of bank) {
         const s = scoreQAEntry(qNorm, chk.type, entry);
-        if (s > best.score) best = { entry, score: s };
+        if (s > best.score || (s === best.score && best.entry && (entry.priority || 0) > (best.entry.priority || 0))) best = { entry, score: s };
       }
       if (!best.entry || best.score < 0.6) continue;
 
       if (!isRadio) {
-        // Checkbox
-        if (best.entry.category === "consent" && best.entry.answer?.boolean === true && settings?.autoAcceptPrivacy === false) {
-          markFieldVisual(chk, "review");
+        if (chk.getAttribute("data-jr-status") === "filled") continue;
+        const isPrivacyRule = best.entry.id === "privacy_consent" || best.entry.category === "consent";
+        if (isPrivacyRule && best.entry.answer?.boolean === true && settings?.autoAcceptPrivacy === false) {
+          markFieldVisual(chk.closest("label") || chk, "review");
           report.review++;
           report.reviewElements.push(chk);
           continue;
         }
-        if (typeof best.entry.answer?.boolean === "boolean") {
-          setCheckable(chk, best.entry.answer.boolean);
-          markFieldVisual(chk, best.entry.autoFillAllowed !== false ? "filled" : "review");
-          if (best.entry.autoFillAllowed !== false) report.filled++;
-          else { report.review++; report.reviewElements.push(chk); }
+        const desired = resolveChoiceBoolean(best.entry, ep, jobCtx);
+        if (typeof desired === "boolean") {
+          const res = setCheckable(chk, desired);
+          if (res.changed) {
+            const visEl = isElementVisuallyVisible(chk) ? chk : (chk.closest("label") || chk.parentElement || chk);
+            markFieldVisual(visEl, best.entry.autoFillAllowed !== false ? "filled" : "review");
+            chk.setAttribute("data-jr-status", best.entry.autoFillAllowed !== false ? "filled" : "review");
+            if (best.entry.autoFillAllowed !== false) report.filled++;
+            else { report.review++; report.reviewElements.push(chk); }
+          }
         }
       } else {
-        // Radio group
         const group = chk.name
           ? Array.from(document.querySelectorAll(`input[type="radio"][name="${CSS.escape(chk.name)}"]`))
           : [chk];
         if (chk.name) handledRadioNames.add(chk.name);
-        const aliases = (best.entry.answer?.selectAliases || (best.entry.answer?.boolean === true ? ["yes", "כן"] : ["no", "לא"]))
-          .map(normalizeText);
+        // Never overwrite an already-selected radio group!
+        if (group.some((r) => r.checked)) continue;
+        const aliases = resolveChoiceAliases(best.entry, ep, jobCtx).map(normalizeText).filter(Boolean);
+        if (!aliases.length) continue;
         for (const r of group) {
           const optLbl = normalizeText(`${getAssociatedLabel(r)} ${r.value || ""}`);
-          if (aliases.some((a) => optLbl === a || optLbl.startsWith(a) || a === optLbl)) {
-            setCheckable(r, true);
-            markFieldVisual(r, best.entry.autoFillAllowed !== false ? "filled" : "review");
-            if (best.entry.autoFillAllowed !== false) report.filled++;
-            else { report.review++; report.reviewElements.push(r); }
+          if (aliases.some((a) => optionMatchesAlias(optLbl, a))) {
+            const res = setCheckable(r, true);
+            if (res.changed) {
+              const visEl = isElementVisuallyVisible(r) ? r : (r.closest("label") || r.parentElement || r);
+              markFieldVisual(visEl, best.entry.autoFillAllowed !== false ? "filled" : "review");
+              r.setAttribute("data-jr-status", best.entry.autoFillAllowed !== false ? "filled" : "review");
+              if (best.entry.autoFillAllowed !== false) report.filled++;
+              else { report.review++; report.reviewElements.push(r); }
+            }
             break;
           }
+        }
+      }
+    }
+
+    // 4B. Modern ARIA Checkboxes / Switches & ARIA Radio Button Groups (Ashby, Comeet, Workday, Google Forms, React UI)
+    const ariaChecks = Array.from(document.querySelectorAll('[role="checkbox"], [role="switch"]')).filter((el) => el.tagName !== "INPUT");
+    for (const ac of ariaChecks) {
+      if (isHoneypot(ac) || isNonApplicationField(ac)) continue;
+      if (ac.getAttribute("data-jr-status") === "filled") continue;
+      const isChecked = ac.getAttribute("aria-checked") === "true";
+      const qNorm = normalizeText(`${getGroupQuestionText(ac)} ${getAssociatedLabel(ac)} ${ac.innerText || ac.textContent || ""}`);
+      let best = { entry: null, score: 0 };
+      for (const entry of bank) {
+        const s = scoreQAEntry(qNorm, "checkbox", entry);
+        if (s > best.score || (s === best.score && best.entry && (entry.priority || 0) > (best.entry.priority || 0))) best = { entry, score: s };
+      }
+      if (!best.entry || best.score < 0.65) continue;
+      const isPrivacyRule = best.entry.id === "privacy_consent" || best.entry.category === "consent";
+      if (isPrivacyRule && settings?.autoAcceptPrivacy === false) {
+        markFieldVisual(ac, "review");
+        report.review++;
+        report.reviewElements.push(ac);
+        continue;
+      }
+      const desired = resolveChoiceBoolean(best.entry, ep, jobCtx);
+      if (typeof desired === "boolean" && isChecked !== desired) {
+        ac.click();
+        markFieldVisual(ac, best.entry.autoFillAllowed !== false ? "filled" : "review");
+        if (best.entry.autoFillAllowed !== false) report.filled++;
+        else { report.review++; report.reviewElements.push(ac); }
+      }
+    }
+
+    const ariaRadioGroups = Array.from(document.querySelectorAll('[role="radiogroup"]'));
+    for (const rg of ariaRadioGroups) {
+      if (isNonApplicationField(rg)) continue;
+      const radios = Array.from(rg.querySelectorAll('[role="radio"]')).filter((r) => r.tagName !== "INPUT" && !isHoneypot(r));
+      if (!radios.length || radios.some((r) => r.getAttribute("aria-checked") === "true")) continue;
+      const qNorm = normalizeText(`${getGroupQuestionText(rg)} ${getAssociatedLabel(rg)}`);
+      let best = { entry: null, score: 0 };
+      for (const entry of bank) {
+        const s = scoreQAEntry(qNorm, "radio", entry);
+        if (s > best.score || (s === best.score && best.entry && (entry.priority || 0) > (best.entry.priority || 0))) best = { entry, score: s };
+      }
+      if (!best.entry || best.score < 0.65) continue;
+      const aliases = resolveChoiceAliases(best.entry, ep, jobCtx).map(normalizeText).filter(Boolean);
+      if (!aliases.length) continue;
+      for (const r of radios) {
+        const optLbl = normalizeText(`${r.innerText || r.textContent || ""} ${r.getAttribute("aria-label") || ""}`);
+        if (aliases.some((a) => optionMatchesAlias(optLbl, a))) {
+          r.click();
+          markFieldVisual(r, best.entry.autoFillAllowed !== false ? "filled" : "review");
+          if (best.entry.autoFillAllowed !== false) report.filled++;
+          else { report.review++; report.reviewElements.push(r); }
+          break;
         }
       }
     }
@@ -527,17 +739,18 @@
     // 5. Custom Comboboxes (Greenhouse React-Select / Workday / Ashby / Comeet)
     const combos = Array.from(document.querySelectorAll('[role="combobox"], button[aria-haspopup="listbox"][data-automation-id]'));
     for (const cb of combos) {
-      if (isHoneypot(cb)) continue;
+      if (isHoneypot(cb) || isNonApplicationField(cb)) continue;
+      if (cb.getAttribute("data-jr-status") === "filled") continue;
+      if (cb.tagName === "INPUT" && cb.value && cb.value.trim().length > 0) continue;
       const qNorm = extractQuestionText(cb);
       let best = { entry: null, score: 0 };
       for (const entry of bank) {
         const s = scoreQAEntry(qNorm, "combobox", entry);
-        if (s > best.score) best = { entry, score: s };
+        if (s > best.score || (s === best.score && best.entry && (entry.priority || 0) > (best.entry.priority || 0))) best = { entry, score: s };
       }
       if (best.entry && best.score >= 0.7 && best.entry.autoFillAllowed !== false) {
-        const aliases = (best.entry.answer?.selectAliases || [best.entry.answer?.text])
-          .map((a) => interpolateTemplate(a, p, jobCtx))
-          .filter(Boolean);
+        const aliases = resolveChoiceAliases(best.entry, ep, jobCtx);
+        if (!aliases.length) continue;
         const res = await fillCustomCombobox(cb, aliases);
         if (res.ok) {
           markFieldVisual(cb, "filled");
