@@ -820,9 +820,9 @@ async function handlePollerGeminiAck(env, body) {
     await env.DB.batch(stmts.slice(i, i + 30));
   }
   try {
-    await env.DB.prepare("INSERT OR REPLACE INTO kv_meta (k, v) VALUES ('last_gemini_ack_utc', ?)").bind(now).run();
-    await env.DB.prepare("INSERT OR REPLACE INTO kv_meta (k, v) VALUES ('last_gemini_ack_summary', ?)")
-      .bind(JSON.stringify({ ack_inbox: inboxUpdates.length, ack_archive: archiveUpdates.length, at: now })).run();
+    await env.DB.prepare("INSERT OR REPLACE INTO kv_meta (k, v, updated_at) VALUES ('last_gemini_ack_utc', ?, ?)").bind(now, now).run();
+    await env.DB.prepare("INSERT OR REPLACE INTO kv_meta (k, v, updated_at) VALUES ('last_gemini_ack_summary', ?, ?)")
+      .bind(JSON.stringify({ ack_inbox: inboxUpdates.length, ack_archive: archiveUpdates.length, at: now }), now).run();
   } catch {}
   return { ok: true, ack_inbox: inboxUpdates.length, ack_archive: archiveUpdates.length, ack_at_utc: now };
 }
@@ -4110,8 +4110,9 @@ export default {
             if (Number(u1?.c || 0) + Number(u2?.c || 0) + Number(u3?.c || 0) + Number(p1?.c || 0) > 0) {
               const syncRes = await callDriveBridgePost(env, { action: "sync_poller_staging" });
               if (syncRes && syncRes.ok) {
-                await env.DB.prepare("INSERT OR REPLACE INTO kv_meta (k, v) VALUES ('last_staging_sync_utc', ?)")
-                  .bind(new Date().toISOString()).run().catch(() => {});
+                const syncNow = new Date().toISOString();
+                await env.DB.prepare("INSERT OR REPLACE INTO kv_meta (k, v, updated_at) VALUES ('last_staging_sync_utc', ?, ?)")
+                  .bind(syncNow, syncNow).run().catch(() => {});
               }
             }
           } catch {}
