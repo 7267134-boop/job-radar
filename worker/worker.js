@@ -91,7 +91,7 @@ function isOriginAllowed(request, env) {
   return true;
 }
 
-const WORKER_VERSION = "16.4.1-il-hebrew-brands-bilingual-search";
+const WORKER_VERSION = "16.5.0-parallel-staging-telemetry";
 const PUBLIC_JOBS_TTL_SECONDS = 300;
 const MAX_VANISHED_PER_CALL = 500;
 const DRIVE_SQUARE_LOGOS_FOLDER_ID = "122oNpbnhuDuhAOIQudUuHOJhQw_bx1Z7";
@@ -255,6 +255,431 @@ async function isValidIngestAuth(request, env) {
     if (bearer && (await timingSafeEqualAsync(bearer, expected))) return true;
   }
   return false;
+}
+
+async function isValidBridgeOrIngestAuth(request, env) {
+  if (await isValidIngestAuth(request, env)) return true;
+  const bridgeSecret = typeof env?.BRIDGE_SECRET === "string" ? env.BRIDGE_SECRET : "";
+  if (!bridgeSecret) return false;
+  const xBridge = (request.headers.get("X-Bridge-Secret") || "").trim();
+  if (xBridge && (await timingSafeEqualAsync(xBridge, bridgeSecret))) return true;
+  try {
+    const qSecret = (new URL(request.url).searchParams.get("secret") || "").trim();
+    if (qSecret && (await timingSafeEqualAsync(qSecret, bridgeSecret))) return true;
+  } catch {}
+  return false;
+}
+
+let _stagingTablesReady = false;
+async function ensureStagingTables(env) {
+  if (_stagingTablesReady || !env?.DB) return;
+  try {
+    await env.DB.batch([
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS poller_raw_inbox (
+        id TEXT PRIMARY KEY, canonical_key TEXT UNIQUE NOT NULL, canonical_url TEXT NOT NULL DEFAULT '',
+        url TEXT NOT NULL, company TEXT NOT NULL, title TEXT NOT NULL, location TEXT DEFAULT 'Israel',
+        domain TEXT DEFAULT '', source_channel TEXT DEFAULT '', producer_workflow TEXT DEFAULT '',
+        runner_os TEXT DEFAULT '', browser_engine TEXT DEFAULT '', egress_asn TEXT DEFAULT '',
+        raw_snippet TEXT DEFAULT '', discovered_at TEXT NOT NULL,
+        first_seen_winner TEXT NOT NULL DEFAULT 'github_actions', collision_merged INTEGER NOT NULL DEFAULT 0,
+        gemini_status TEXT NOT NULL DEFAULT 'PENDING', promoted_at TEXT DEFAULT '',
+        synced_to_sheet_at TEXT DEFAULT '', updated_at TEXT NOT NULL
+      )`),
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS poller_pending_archive (
+        canonical_key TEXT PRIMARY KEY, job_id TEXT DEFAULT '', company TEXT DEFAULT '', title TEXT DEFAULT '',
+        url TEXT NOT NULL, final_url TEXT DEFAULT '', host TEXT DEFAULT '', in_gemini_sheet INTEGER NOT NULL DEFAULT 0,
+        verdict TEXT NOT NULL, confidence TEXT DEFAULT 'HIGH', evidence_quote TEXT DEFAULT '',
+        strike_count INTEGER NOT NULL DEFAULT 1, first_dead_at TEXT NOT NULL, last_dead_at TEXT NOT NULL,
+        runner_os TEXT DEFAULT '', browser_engine TEXT DEFAULT '', archive_status TEXT NOT NULL DEFAULT 'STRIKE_1',
+        synced_to_sheet_at TEXT DEFAULT '', updated_at TEXT NOT NULL
+      )`),
+      env.DB.prepare(`CREATE TABLE IF NOT EXISTS poller_telemetry_runs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT DEFAULT '', workflow_name TEXT NOT NULL,
+        stage TEXT NOT NULL DEFAULT 'discovery', runner_os TEXT DEFAULT '', browser_engine TEXT DEFAULT '',
+        egress_asn TEXT DEFAULT '', egress_region TEXT DEFAULT '', source_name TEXT NOT NULL,
+        status TEXT NOT NULL, http_status INTEGER DEFAULT 0, raw_count INTEGER DEFAULT 0,
+        passed_v16 INTEGER DEFAULT 0, net_new INTEGER DEFAULT 0, already_in_live INTEGER DEFAULT 0,
+        blocked_count INTEGER DEFAULT 0, dead_found INTEGER DEFAULT 0, suspect_count INTEGER DEFAULT 0,
+        elapsed_ms INTEGER DEFAULT 0, synced_to_sheet_at TEXT DEFAULT '', ran_at TEXT NOT NULL
+      )`),
+    ]);
+    _stagingTablesReady = true;
+  } catch (e) {
+    console.warn("[Staging] ensureStagingTables warning:", String(e?.message || e));
+  }
+}
+
+async function reconcileStagingWithGeminiSheet(env, activeSheetKeys, activeSheetUrls) {
+  if (!env?.DB) return { promoted: 0, archived_by_gemini: 0 };
+  await ensureStagingTables(env);
+  const now = new Date().toISOString();
+  let promoted = 0;
+  let archivedByGemini = 0;
+  try {
+    const pendingRows = await env.DB.prepare(
+      "SELECT id, canonical_key, canonical_url, url FROM poller_raw_inbox WHERE gemini_status = 'PENDING' LIMIT 400"
+    ).all();
+    const promoteIds = [];
+    for (const r of (pendingRows.results || [])) {
+      const ck = String(r.canonical_key || "").trim().toLowerCase();
+      const cu = String(r.canonical_url || "").trim();
+      const rawU = String(r.url || "").trim();
+      if ((ck && activeSheetKeys.has(ck)) || (cu && activeSheetUrls.has(cu)) || (rawU && activeSheetUrls.has(rawU))) {
+        promoteIds.push(r.id);
+      }
+    }
+    for (let i = 0; i < promoteIds.length; i += 30) {
+      const chunk = promoteIds.slice(i, i + 30);
+      await env.DB.batch(
+        chunk.map((id) =>
+          env.DB.prepare("UPDATE poller_raw_inbox SET gemini_status = 'PROMOTED', promoted_at = ?, updated_at = ? WHERE id = ?")
+            .bind(now, now, id)
+        )
+      );
+      promoted += chunk.length;
+    }
+
+    const readyArch = await env.DB.prepare(
+      "SELECT canonical_key, url FROM poller_pending_archive WHERE in_gemini_sheet = 1 AND archive_status IN ('READY_FOR_ARCHIVE', 'SYNCED_TO_GEMINI') LIMIT 300"
+    ).all();
+    const doneKeys = [];
+    for (const r of (readyArch.results || [])) {
+      const ck = String(r.canonical_key || "").trim().toLowerCase();
+      const rawU = String(r.url || "").trim();
+      const normU = normalizeUrl(rawU);
+      const stillInSheet = (ck && activeSheetKeys.has(ck)) || (rawU && activeSheetUrls.has(rawU)) || (normU && activeSheetUrls.has(normU));
+      if (!stillInSheet) doneKeys.push(r.canonical_key);
+    }
+    for (let i = 0; i < doneKeys.length; i += 30) {
+      const chunk = doneKeys.slice(i, i + 30);
+      await env.DB.batch(
+        chunk.map((ck) =>
+          env.DB.prepare("UPDATE poller_pending_archive SET archive_status = 'ARCHIVED_BY_GEMINI', updated_at = ? WHERE canonical_key = ?")
+            .bind(now, ck)
+        )
+      );
+      archivedByGemini += chunk.length;
+    }
+  } catch (e) {
+    console.warn("[Staging] reconcile warning:", String(e?.message || e));
+  }
+  return { promoted, archived_by_gemini: archivedByGemini };
+}
+
+async function handlePollerStageInbox(env, body) {
+  await ensureStagingTables(env);
+  const now = new Date().toISOString();
+  const candidates = Array.isArray(body?.candidates) ? body.candidates.slice(0, 400) : [];
+  const telemetry = Array.isArray(body?.telemetry) ? body.telemetry.slice(0, 200) : [];
+  const workflowName = String(body?.workflow_name || "gh_poller").slice(0, 100);
+  const runId = String(body?.run_id || "").slice(0, 64);
+  const runnerOs = String(body?.runner_os || "").slice(0, 40);
+  const browserEngine = String(body?.browser_engine || "").slice(0, 40);
+  const egressAsn = String(body?.egress_asn || "").slice(0, 120);
+  const egressRegion = String(body?.egress_region || "").slice(0, 80);
+
+  // Preload active jobs index for fast zero-collision attribution (who found it first!)
+  const existingRows = await env.DB.prepare(
+    "SELECT canonical_key, canonical_url, company, title, sources_json, publish_status FROM jobs"
+  ).all();
+  const byKey = new Map();
+  const byUrl = new Map();
+  const byCompTitle = new Map();
+  for (const r of (existingRows.results || [])) {
+    if (r.canonical_key) byKey.set(String(r.canonical_key).toLowerCase(), r);
+    if (r.canonical_url && !isMultiJobBoardUrl(r.canonical_url)) byUrl.set(String(r.canonical_url).toLowerCase(), r);
+    const ct = `${String(r.company || "").trim().toLowerCase()}|${String(r.title || "").trim().toLowerCase()}`;
+    if (ct !== "|") byCompTitle.set(ct, r);
+  }
+
+  let stagedNew = 0;
+  let alreadyLive = 0;
+  let rejectedFilter = 0;
+  const stmts = [];
+
+  for (const raw of candidates) {
+    const title = stripHtmlBasic(raw.title || "").trim().slice(0, 200);
+    const company = normalizeCanonicalCompanyName(stripHtmlBasic(raw.company || "").trim()).slice(0, 120);
+    const url = String(raw.url || "").trim().slice(0, 600);
+    if (!title || !company || !url || !/^https?:\/\//i.test(url)) continue;
+
+    if (detectDisqualifyingSeniorityOrYoe({ ...raw, title, company })) {
+      rejectedFilter++;
+      continue;
+    }
+
+    const cKey = await computeCanonicalKey({ ...raw, title, company });
+    const cUrl = normalizeUrl(url);
+    const ctKey = `${company.toLowerCase()}|${title.toLowerCase()}`;
+    const existing = byKey.get(cKey) || (cUrl && !isMultiJobBoardUrl(cUrl) ? byUrl.get(cUrl.toLowerCase()) : null) || byCompTitle.get(ctKey) || null;
+
+    let winner = "github_actions";
+    let collisionMerged = 0;
+    let geminiStatus = "PENDING";
+    if (existing) {
+      collisionMerged = 1;
+      const srcs = safeJsonParse(existing.sources_json, []);
+      const isGem = Array.isArray(srcs) && srcs.some((s) => /gemini|sheet/i.test(String(s)));
+      winner = isGem ? "gemini_sheet" : "existing_d1";
+      geminiStatus = existing.publish_status === "rejected" ? "REJECTED_EXISTING" : "ALREADY_LIVE";
+      alreadyLive++;
+    } else {
+      stagedNew++;
+    }
+
+    const domainVal = normalizeCanonicalDomain(raw.domain || "", title, raw.snippet || "", company);
+    const id = crypto.randomUUID();
+    const discAt = String(raw.discovered_at || now);
+    stmts.push(
+      env.DB.prepare(
+        `INSERT INTO poller_raw_inbox
+          (id, canonical_key, canonical_url, url, company, title, location, domain, source_channel, producer_workflow, runner_os, browser_engine, egress_asn, raw_snippet, discovered_at, first_seen_winner, collision_merged, gemini_status, synced_to_sheet_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
+         ON CONFLICT(canonical_key) DO UPDATE SET
+          updated_at = excluded.updated_at,
+          collision_merged = MAX(poller_raw_inbox.collision_merged, excluded.collision_merged),
+          gemini_status = CASE
+            WHEN poller_raw_inbox.gemini_status IN ('PROMOTED', 'REJECTED') THEN poller_raw_inbox.gemini_status
+            WHEN excluded.gemini_status = 'ALREADY_LIVE' THEN 'ALREADY_LIVE'
+            ELSE poller_raw_inbox.gemini_status
+          END`
+      ).bind(
+        id, cKey, cUrl, url, company, title,
+        String(raw.location || "Israel").slice(0, 120),
+        domainVal,
+        String(raw.source || raw.source_name || "").slice(0, 100),
+        workflowName, runnerOs, browserEngine, egressAsn,
+        String(raw.snippet || "").slice(0, 600),
+        discAt, winner, collisionMerged, geminiStatus, now
+      )
+    );
+  }
+
+  for (const t of telemetry) {
+    stmts.push(
+      env.DB.prepare(
+        `INSERT INTO poller_telemetry_runs
+          (run_id, workflow_name, stage, runner_os, browser_engine, egress_asn, egress_region, source_name, status, http_status, raw_count, passed_v16, net_new, already_in_live, blocked_count, dead_found, suspect_count, elapsed_ms, synced_to_sheet_at, ran_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)`
+      ).bind(
+        runId, workflowName, String(t.stage || "discovery").slice(0, 32),
+        String(t.runner_os || runnerOs).slice(0, 40),
+        String(t.browser_engine || browserEngine).slice(0, 40),
+        String(t.egress_asn || egressAsn).slice(0, 120),
+        String(t.egress_region || egressRegion).slice(0, 80),
+        String(t.source || t.source_name || "unknown").slice(0, 120),
+        String(t.status || "OK").slice(0, 60),
+        Number(t.http_status || 0),
+        Number(t.raw_found ?? t.raw ?? 0),
+        Number(t.passed_v16_filter ?? t.junior_matched ?? 0),
+        Number(t.net_new_count ?? 0),
+        Number(t.already_in_live ?? 0),
+        Number(t.blocked_count ?? (String(t.status || "").startsWith("BLOCKED") ? 1 : 0)),
+        Number(t.dead_found ?? 0),
+        Number(t.suspect_count ?? 0),
+        Number(t.elapsed_ms ?? Math.round(Number(t.elapsed_sec || 0) * 1000)),
+        now
+      )
+    );
+  }
+
+  for (let i = 0; i < stmts.length; i += 30) {
+    await env.DB.batch(stmts.slice(i, i + 30));
+  }
+  return { ok: true, staged_new: stagedNew, already_live: alreadyLive, rejected_filter: rejectedFilter, telemetry_logged: telemetry.length };
+}
+
+async function handlePollerLivenessReport(env, ctx, body) {
+  await ensureStagingTables(env);
+  const now = new Date().toISOString();
+  const results = Array.isArray(body?.results) ? body.results.slice(0, 300) : [];
+  const telemetry = Array.isArray(body?.telemetry) ? body.telemetry.slice(0, 120) : [];
+  const workflowName = String(body?.workflow_name || "wf_full_liveness_twostrike").slice(0, 100);
+  const runId = String(body?.run_id || "").slice(0, 64);
+  const runnerOs = String(body?.runner_os || "").slice(0, 40);
+  const browserEngine = String(body?.browser_engine || "chromium").slice(0, 40);
+  const egressAsn = String(body?.egress_asn || "").slice(0, 120);
+  const egressRegion = String(body?.egress_region || "").slice(0, 80);
+
+  const DEAD_SET = new Set(["DEAD_404", "DEAD_SOFT_404", "DEAD_REDIRECT"]);
+  let strikesRecorded = 0;
+  let clearedRecovered = 0;
+  const readyD1OnlyKeys = [];
+  const stmts = [];
+
+  // Load existing pending archive strikes for Two-Strike evaluation
+  const prevRows = await env.DB.prepare("SELECT canonical_key, strike_count, archive_status FROM poller_pending_archive").all();
+  const prevMap = new Map();
+  for (const r of (prevRows.results || [])) prevMap.set(String(r.canonical_key), r);
+
+  for (const item of results) {
+    const cKey = String(item.canonical_key || item.id || "").trim();
+    const url = String(item.url || "").trim();
+    if (!cKey || !url) continue;
+    const verdict = String(item.verdict || "");
+
+    if (verdict === "LIVE") {
+      if (prevMap.has(cKey)) {
+        stmts.push(
+          env.DB.prepare("UPDATE poller_pending_archive SET strike_count = 0, archive_status = 'FALSE_POSITIVE_CLEARED', updated_at = ? WHERE canonical_key = ?")
+            .bind(now, cKey)
+        );
+        clearedRecovered++;
+      }
+      continue;
+    }
+
+    if (!DEAD_SET.has(verdict)) continue;
+
+    const prev = prevMap.get(cKey);
+    const nextStrikes = (prev && prev.archive_status !== "FALSE_POSITIVE_CLEARED") ? Number(prev.strike_count || 0) + 1 : 1;
+    const inSheet = item.in_gemini_sheet ? 1 : 0;
+    const nextStatus = nextStrikes >= 2 ? "READY_FOR_ARCHIVE" : "STRIKE_1";
+
+    if (nextStrikes >= 2 && inSheet === 0 && (!prev || prev.archive_status !== "ARCHIVED_D1")) {
+      readyD1OnlyKeys.push(cKey);
+    }
+
+    stmts.push(
+      env.DB.prepare(
+        `INSERT INTO poller_pending_archive
+          (canonical_key, job_id, company, title, url, final_url, host, in_gemini_sheet, verdict, confidence, evidence_quote, strike_count, first_dead_at, last_dead_at, runner_os, browser_engine, archive_status, synced_to_sheet_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
+         ON CONFLICT(canonical_key) DO UPDATE SET
+          verdict = excluded.verdict,
+          final_url = excluded.final_url,
+          evidence_quote = excluded.evidence_quote,
+          strike_count = excluded.strike_count,
+          last_dead_at = excluded.last_dead_at,
+          archive_status = CASE
+            WHEN poller_pending_archive.archive_status IN ('ARCHIVED_D1', 'ARCHIVED_BY_GEMINI') THEN poller_pending_archive.archive_status
+            ELSE excluded.archive_status
+          END,
+          synced_to_sheet_at = CASE
+            WHEN excluded.archive_status = 'READY_FOR_ARCHIVE' AND poller_pending_archive.archive_status = 'STRIKE_1' THEN ''
+            ELSE poller_pending_archive.synced_to_sheet_at
+          END,
+          updated_at = excluded.updated_at`
+      ).bind(
+        cKey, String(item.id || "").slice(0, 80), String(item.company || "").slice(0, 120),
+        String(item.title || "").slice(0, 200), url.slice(0, 600), String(item.final_url || "").slice(0, 600),
+        String(item.host || "").slice(0, 120), inSheet, verdict, String(item.confidence || "HIGH").slice(0, 20),
+        String(item.evidence_quote || "").slice(0, 300), nextStrikes, now, now, runnerOs, browserEngine, nextStatus, now
+      )
+    );
+    strikesRecorded++;
+  }
+
+  for (const t of telemetry) {
+    stmts.push(
+      env.DB.prepare(
+        `INSERT INTO poller_telemetry_runs
+          (run_id, workflow_name, stage, runner_os, browser_engine, egress_asn, egress_region, source_name, status, http_status, raw_count, passed_v16, net_new, already_in_live, blocked_count, dead_found, suspect_count, elapsed_ms, synced_to_sheet_at, ran_at)
+         VALUES (?, ?, 'liveness', ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, '', ?)`
+      ).bind(
+        runId, workflowName, runnerOs, browserEngine, egressAsn, egressRegion,
+        String(t.host || t.source || "unknown").slice(0, 120),
+        String(t.status || "OK").slice(0, 60),
+        Number(t.http_status || 0),
+        Number(t.total || 0),
+        Number(t.live || 0),
+        Number(t.blocked_or_err || 0),
+        Number(t.dead || 0),
+        Number(t.suspect || 0),
+        Number(t.elapsed_ms || 0),
+        now
+      )
+    );
+  }
+
+  for (let i = 0; i < stmts.length; i += 30) {
+    await env.DB.batch(stmts.slice(i, i + 30));
+  }
+
+  // Safely archive confirmed Two-Strike D1-only jobs (50% Circuit Breaker enforced!)
+  let archivedD1Only = 0;
+  if (readyD1OnlyKeys.length > 0) {
+    const activeRow = await env.DB.prepare("SELECT COUNT(*) AS cnt FROM jobs WHERE publish_status = 'published'").first();
+    const activeCnt = Number(activeRow?.cnt || 0);
+    if (activeCnt < 20 || readyD1OnlyKeys.length / activeCnt < 0.5) {
+      const archStmts = [];
+      for (const ck of readyD1OnlyKeys.slice(0, 100)) {
+        archStmts.push(
+          env.DB.prepare(
+            "UPDATE jobs SET publish_status = 'archived', freshness = 'נסגרה/הוסרה', updated_at = ? WHERE (canonical_key = ? OR id = ?) AND publish_status IN ('published', 'pending_enrich')"
+          ).bind(now, ck.toLowerCase(), ck)
+        );
+        archStmts.push(
+          env.DB.prepare("UPDATE poller_pending_archive SET archive_status = 'ARCHIVED_D1', updated_at = ? WHERE canonical_key = ?").bind(now, ck)
+        );
+      }
+      for (let i = 0; i < archStmts.length; i += 30) {
+        await env.DB.batch(archStmts.slice(i, i + 30));
+      }
+      archivedD1Only = readyD1OnlyKeys.length;
+      if (ctx) await purgePublicEdgeCaches(ctx);
+    }
+  }
+
+  return { ok: true, strikes_recorded: strikesRecorded, cleared_recovered: clearedRecovered, archived_d1_only: archivedD1Only, telemetry_logged: telemetry.length };
+}
+
+async function handlePollerExportForGemini(env) {
+  await ensureStagingTables(env);
+  const [inbox, archive, telem, winners, statusAgg, osAgg] = await Promise.all([
+    env.DB.prepare(
+      "SELECT * FROM poller_raw_inbox WHERE gemini_status = 'PENDING' AND (synced_to_sheet_at = '' OR synced_to_sheet_at IS NULL) ORDER BY discovered_at DESC LIMIT 200"
+    ).all(),
+    env.DB.prepare(
+      "SELECT * FROM poller_pending_archive WHERE archive_status = 'READY_FOR_ARCHIVE' AND (synced_to_sheet_at = '' OR synced_to_sheet_at IS NULL) ORDER BY last_dead_at DESC LIMIT 200"
+    ).all(),
+    env.DB.prepare(
+      "SELECT * FROM poller_telemetry_runs WHERE (synced_to_sheet_at = '' OR synced_to_sheet_at IS NULL) ORDER BY id DESC LIMIT 250"
+    ).all(),
+    env.DB.prepare(
+      "SELECT first_seen_winner AS key_name, COUNT(*) AS total_count, SUM(CASE WHEN gemini_status='PROMOTED' THEN 1 ELSE 0 END) AS promoted_count, SUM(collision_merged) AS collision_count FROM poller_raw_inbox GROUP BY first_seen_winner"
+    ).all(),
+    env.DB.prepare(
+      "SELECT gemini_status AS key_name, COUNT(*) AS total_count FROM poller_raw_inbox GROUP BY gemini_status"
+    ).all(),
+    env.DB.prepare(
+      "SELECT (runner_os || ' / ' || browser_engine) AS key_name, COUNT(*) AS total_count, SUM(net_new) AS net_new_sum, SUM(blocked_count) AS blocked_sum FROM poller_telemetry_runs GROUP BY runner_os, browser_engine"
+    ).all(),
+  ]);
+  return {
+    ok: true,
+    generated_at_utc: new Date().toISOString(),
+    pending_inbox: inbox.results || [],
+    pending_archive: archive.results || [],
+    telemetry_runs: telem.results || [],
+    attribution_summary: {
+      winners: winners.results || [],
+      inbox_statuses: statusAgg.results || [],
+      by_runner_browser: osAgg.results || [],
+    },
+  };
+}
+
+async function handlePollerMarkSynced(env, body) {
+  await ensureStagingTables(env);
+  const now = new Date().toISOString();
+  const inboxIds = Array.isArray(body?.inbox_ids) ? body.inbox_ids.slice(0, 300) : [];
+  const archiveKeys = Array.isArray(body?.archive_keys) ? body.archive_keys.slice(0, 300) : [];
+  const telemetryIds = Array.isArray(body?.telemetry_ids) ? body.telemetry_ids.slice(0, 400) : [];
+  const stmts = [];
+  for (const id of inboxIds) {
+    stmts.push(env.DB.prepare("UPDATE poller_raw_inbox SET synced_to_sheet_at = ?, updated_at = ? WHERE id = ?").bind(now, now, String(id)));
+  }
+  for (const ck of archiveKeys) {
+    stmts.push(env.DB.prepare("UPDATE poller_pending_archive SET synced_to_sheet_at = ?, archive_status = CASE WHEN archive_status='READY_FOR_ARCHIVE' THEN 'SYNCED_TO_GEMINI' ELSE archive_status END, updated_at = ? WHERE canonical_key = ?").bind(now, now, String(ck)));
+  }
+  for (const tid of telemetryIds) {
+    stmts.push(env.DB.prepare("UPDATE poller_telemetry_runs SET synced_to_sheet_at = ? WHERE id = ?").bind(now, Number(tid)));
+  }
+  for (let i = 0; i < stmts.length; i += 30) {
+    await env.DB.batch(stmts.slice(i, i + 30));
+  }
+  return { ok: true, marked_inbox: inboxIds.length, marked_archive: archiveKeys.length, marked_telemetry: telemetryIds.length };
 }
 
 async function runScheduledD1Prune(env, ctx) {
@@ -2931,7 +3356,8 @@ async function syncFromGeminiSheet(env, opts = {}) {
 
     const stats = await upsertJobsBatch(env, rows, "Gemini AI Scan", activeSheetKeys);
     const prune = await pruneStaleSheetJobs(env, activeSheetKeys, activeSheetUrls);
-    console.log("[Sync] Gemini Live Sheet prune result:", JSON.stringify(prune));
+    const stagingReconcile = await reconcileStagingWithGeminiSheet(env, activeSheetKeys, activeSheetUrls);
+    console.log("[Sync] Gemini Live Sheet prune + staging reconcile:", JSON.stringify({ prune, stagingReconcile }));
 
     try {
       await env.DB.prepare(
@@ -3334,12 +3760,30 @@ export default {
         })()
       );
     }
-    // Keep sync_runs compact (~300 latest rows) & prune stale non-Sheet/email jobs once per hour
+    // Keep sync_runs & staging telemetry compact & trigger Drive Staging Hub sync when unsynced rows exist
     if (new Date().getUTCMinutes() < 15) {
       tasks.push(
         env.DB.prepare("DELETE FROM sync_runs WHERE id NOT IN (SELECT id FROM sync_runs ORDER BY id DESC LIMIT 300)").run().catch(() => {})
       );
+      tasks.push(
+        env.DB.prepare("DELETE FROM poller_telemetry_runs WHERE id NOT IN (SELECT id FROM poller_telemetry_runs ORDER BY id DESC LIMIT 2000)").run().catch(() => {})
+      );
       tasks.push(runScheduledD1Prune(env, ctx).catch(() => {}));
+      if (env.DRIVE_BRIDGE_URL && env.BRIDGE_SECRET) {
+        tasks.push(
+          (async () => {
+            try {
+              await ensureStagingTables(env);
+              const u1 = await env.DB.prepare("SELECT COUNT(*) AS c FROM poller_raw_inbox WHERE gemini_status='PENDING' AND (synced_to_sheet_at='' OR synced_to_sheet_at IS NULL)").first();
+              const u2 = await env.DB.prepare("SELECT COUNT(*) AS c FROM poller_pending_archive WHERE archive_status='READY_FOR_ARCHIVE' AND (synced_to_sheet_at='' OR synced_to_sheet_at IS NULL)").first();
+              const u3 = await env.DB.prepare("SELECT COUNT(*) AS c FROM poller_telemetry_runs WHERE (synced_to_sheet_at='' OR synced_to_sheet_at IS NULL)").first();
+              if (Number(u1?.c || 0) + Number(u2?.c || 0) + Number(u3?.c || 0) > 0) {
+                await callDriveBridgePost(env, { action: "sync_poller_staging" });
+              }
+            } catch {}
+          })()
+        );
+      }
     }
     ctx.waitUntil(Promise.all(tasks));
   },
@@ -4363,6 +4807,48 @@ export default {
         ).bind(src, stats.fetched, stats.inserted, stats.merged, new Date().toISOString()).run();
         if (stats.inserted > 0 || stats.merged > 0) await purgePublicEdgeCaches(ctx);
         return json({ ok: true, ...stats }, 200, request, env);
+      }
+
+      // STRICT ADMIN-ONLY STAGE INBOX (v16.5.0 — GitHub Actions -> Gemini Curation Staging + Attribution Ledger)
+      if (path === "/api/poller/stage-inbox" && request.method === "POST") {
+        if (!(await isValidIngestAuth(request, env))) {
+          return json({ ok: false, error: "Unauthorized" }, 401, request, env);
+        }
+        let body;
+        try { body = await readBoundedJson(request, 524288); } catch { return json({ ok: false, error: "Invalid JSON body" }, 400, request, env); }
+        const res = await handlePollerStageInbox(env, body);
+        return json(res, 200, request, env);
+      }
+
+      // STRICT ADMIN-ONLY LIVENESS REPORT (v16.5.0 — Two-Strike Zero-False-Positive Liveness & Soft-404 Queue)
+      if (path === "/api/poller/liveness-report" && request.method === "POST") {
+        if (!(await isValidIngestAuth(request, env))) {
+          return json({ ok: false, error: "Unauthorized" }, 401, request, env);
+        }
+        let body;
+        try { body = await readBoundedJson(request, 524288); } catch { return json({ ok: false, error: "Invalid JSON body" }, 400, request, env); }
+        const res = await handlePollerLivenessReport(env, ctx, body);
+        return json(res, 200, request, env);
+      }
+
+      // STRICT ADMIN/BRIDGE-ONLY EXPORT FOR GEMINI STAGING HUB (Apps Script / Diagnostics)
+      if (path === "/api/poller/export-for-gemini" && request.method === "GET") {
+        if (!(await isValidBridgeOrIngestAuth(request, env))) {
+          return json({ ok: false, error: "Unauthorized" }, 401, request, env);
+        }
+        const res = await handlePollerExportForGemini(env);
+        return json(res, 200, request, env);
+      }
+
+      // STRICT ADMIN/BRIDGE-ONLY MARK SYNCED (prevents duplicate rows in JobRadar_Poller_Staging_Hub)
+      if (path === "/api/poller/mark-synced" && request.method === "POST") {
+        if (!(await isValidBridgeOrIngestAuth(request, env))) {
+          return json({ ok: false, error: "Unauthorized" }, 401, request, env);
+        }
+        let body;
+        try { body = await readBoundedJson(request, 262144); } catch { return json({ ok: false, error: "Invalid JSON body" }, 400, request, env); }
+        const res = await handlePollerMarkSynced(env, body);
+        return json(res, 200, request, env);
       }
 
       // STRICT ADMIN-ONLY POLLER DIFF (marks vanished ATS/Board roles archived with relative >=50% Circuit Breaker)

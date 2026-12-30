@@ -15,7 +15,134 @@ function getCfg_() {
     secret: props.getProperty("BRIDGE_SECRET") || "",
     sheetId: props.getProperty("QUEUE_SHEET_ID") || "",
     vaultName: props.getProperty("VAULT_FOLDER_NAME") || "JobRadar_CV_Vault",
+    stagingSheetId: props.getProperty("STAGING_SHEET_ID") || "173jcmRebFveHxg1xOQ7UT1GTD36dW102NeDa6YqRNT0",
+    workerApiUrl: props.getProperty("WORKER_API_URL") || "https://job-radar-api.7267134.workers.dev",
   };
+}
+
+function getOrCreateStagingTab_(ss, name, headers) {
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.appendRow(headers);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function syncPollerStagingHub_() {
+  const cfg = getCfg_();
+  if (!cfg.secret || !cfg.stagingSheetId || !cfg.workerApiUrl) {
+    return { ok: false, error: "Missing BRIDGE_SECRET, STAGING_SHEET_ID, or WORKER_API_URL" };
+  }
+  const exportUrl = cfg.workerApiUrl.replace(/\/+$/, "") + "/api/poller/export-for-gemini";
+  const resp = UrlFetchApp.fetch(exportUrl, {
+    method: "get",
+    headers: { "X-Bridge-Secret": cfg.secret },
+    muteHttpExceptions: true,
+  });
+  if (resp.getResponseCode() !== 200) {
+    return { ok: false, status: resp.getResponseCode(), error: resp.getContentText().slice(0, 300) };
+  }
+  const data = JSON.parse(resp.getContentText() || "{}");
+  if (!data.ok) return { ok: false, error: data.error || "export failed" };
+
+  const ss = SpreadsheetApp.openById(cfg.stagingSheetId);
+  const inboxTab = getOrCreateStagingTab_(ss, "Raw_Poller_Inbox", [
+    "discovered_at_utc", "canonical_key", "company", "title", "location", "domain", "url",
+    "source_channel", "producer_workflow", "runner_os", "browser_engine", "egress_asn",
+    "first_seen_winner", "raw_snippet", "gemini_status", "gemini_notes"
+  ]);
+  const archTab = getOrCreateStagingTab_(ss, "Pending_Archive_TwoStrike", [
+    "last_dead_at_utc", "canonical_key", "company", "title", "host", "in_gemini_sheet",
+    "verdict", "strike_count", "evidence_quote", "url", "final_url", "archive_status", "gemini_action_notes"
+  ]);
+  const telTab = getOrCreateStagingTab_(ss, "Telemetry_Matrix", [
+    "ran_at_utc", "run_id", "workflow_name", "stage", "runner_os", "browser_engine",
+    "egress_asn", "egress_region", "source_name", "status", "http_status", "raw_count",
+    "passed_v16", "net_new", "already_in_live", "blocked_count", "dead_found", "suspect_count", "elapsed_ms"
+  ]);
+  const sumTab = getOrCreateStagingTab_(ss, "Attribution_Summary", [
+    "metric_group", "key_name", "total_count", "net_new_or_live", "blocked_or_dead", "updated_at_utc"
+  ]);
+
+  const inboxIds = [];
+  const inboxRows = (data.pending_inbox || []).map((r) => {
+    inboxIds.push(r.id);
+    return [
+      r.discovered_at || "", r.canonical_key || "", r.company || "", r.title || "", r.location || "",
+      r.domain || "", r.url || "", r.source_channel || "", r.producer_workflow || "",
+      r.runner_os || "", r.browser_engine || "", r.egress_asn || "",
+      r.first_seen_winner || "", r.raw_snippet || "", r.gemini_status || "PENDING", ""
+    ];
+  });
+  if (inboxRows.length > 0) {
+    inboxTab.getRange(inboxTab.getLastRow() + 1, 1, inboxRows.length, inboxRows[0].length).setValues(inboxRows);
+  }
+
+  const archKeys = [];
+  const archRows = (data.pending_archive || []).map((r) => {
+    archKeys.push(r.canonical_key);
+    return [
+      r.last_dead_at || "", r.canonical_key || "", r.company || "", r.title || "", r.host || "",
+      r.in_gemini_sheet ? "TRUE" : "FALSE", r.verdict || "", r.strike_count || 2,
+      r.evidence_quote || "", r.url || "", r.final_url || "", r.archive_status || "READY_FOR_ARCHIVE", ""
+    ];
+  });
+  if (archRows.length > 0) {
+    archTab.getRange(archTab.getLastRow() + 1, 1, archRows.length, archRows[0].length).setValues(archRows);
+  }
+
+  const telIds = [];
+  const telRows = (data.telemetry_runs || []).map((r) => {
+    telIds.push(r.id);
+    return [
+      r.ran_at || "", r.run_id || "", r.workflow_name || "", r.stage || "", r.runner_os || "",
+      r.browser_engine || "", r.egress_asn || "", r.egress_region || "", r.source_name || "",
+      r.status || "", r.http_status || 0, r.raw_count || 0, r.passed_v16 || 0,
+      r.net_new || 0, r.already_in_live || 0, r.blocked_count || 0, r.dead_found || 0,
+      r.suspect_count || 0, r.elapsed_ms || 0
+    ];
+  });
+  if (telRows.length > 0) {
+    telTab.getRange(telTab.getLastRow() + 1, 1, telRows.length, telRows[0].length).setValues(telRows);
+  }
+
+  // Refresh Attribution_Summary tab atomically
+  const nowIso = data.generated_at_utc || new Date().toISOString();
+  const sum = data.attribution_summary || {};
+  const sumRows = [];
+  (sum.winners || []).forEach((w) => sumRows.push(["first_seen_winner", w.key_name, w.total_count || 0, w.promoted_count || 0, w.collision_count || 0, nowIso]));
+  (sum.inbox_statuses || []).forEach((s) => sumRows.push(["inbox_status", s.key_name, s.total_count || 0, 0, 0, nowIso]));
+  (sum.by_runner_browser || []).forEach((rb) => sumRows.push(["runner_browser", rb.key_name, rb.total_count || 0, rb.net_new_sum || 0, rb.blocked_sum || 0, nowIso]));
+  if (sumRows.length > 0) {
+    if (sumTab.getLastRow() > 1) sumTab.getRange(2, 1, sumTab.getLastRow() - 1, 6).clearContent();
+    sumTab.getRange(2, 1, sumRows.length, 6).setValues(sumRows);
+  }
+
+  if (inboxIds.length > 0 || archKeys.length > 0 || telIds.length > 0) {
+    const markUrl = cfg.workerApiUrl.replace(/\/+$/, "") + "/api/poller/mark-synced";
+    UrlFetchApp.fetch(markUrl, {
+      method: "post",
+      contentType: "application/json",
+      headers: { "X-Bridge-Secret": cfg.secret },
+      payload: JSON.stringify({ inbox_ids: inboxIds, archive_keys: archKeys, telemetry_ids: telIds }),
+      muteHttpExceptions: true,
+    });
+  }
+  return { ok: true, synced_inbox: inboxIds.length, synced_archive: archKeys.length, synced_telemetry: telIds.length };
+}
+
+function syncPollerStagingHub() {
+  return syncPollerStagingHub_();
+}
+
+function installStagingSyncTrigger() {
+  const existing = ScriptApp.getProjectTriggers();
+  existing.forEach((t) => {
+    if (t.getHandlerFunction() === "syncPollerStagingHub") ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger("syncPollerStagingHub").timeBased().everyMinutes(30).create();
 }
 
 function jsonOut_(obj) {
@@ -318,6 +445,10 @@ function doPost(e) {
       });
 
       return jsonOut_({ ok: true, sent_to: to });
+    }
+
+    if (action === "sync_poller_staging") {
+      return jsonOut_(syncPollerStagingHub_());
     }
 
     return jsonOut_({ ok: false, error: "Unknown POST action: " + action });
