@@ -91,7 +91,7 @@ function isOriginAllowed(request, env) {
   return true;
 }
 
-const WORKER_VERSION = "16.4.0-bilingual-company-noncs-eng";
+const WORKER_VERSION = "16.4.1-il-hebrew-brands-bilingual-search";
 const PUBLIC_JOBS_TTL_SECONDS = 300;
 const MAX_VANISHED_PER_CALL = 500;
 const DRIVE_SQUARE_LOGOS_FOLDER_ID = "122oNpbnhuDuhAOIQudUuHOJhQw_bx1Z7";
@@ -784,10 +784,90 @@ function detectDisqualifyingSeniorityOrYoe(raw) {
   return "";
 }
 
-// Canonical English company name map (v16.4.0 — enforces single uniform English spelling across D1/Sheet/UI;
-// covers all 28 Live_Site_Mapping_Audit mismatches + major global/Israeli Hebrew & variant spellings)
+// Canonical company name map (v16.4.1 — Dual-Origin Canonical Standard):
+// 1. Israeli domestic companies (Israeli origin, local brand & Israeli emblem) -> Single clean canonical HEBREW name (zero prefixes/בע"מ/!/branches).
+// 2. Global multinationals & international-brand tech/startups -> Single clean canonical ENGLISH name.
+// Both directions remain 100% searchable in Hebrew & English in the UI.
 const CANONICAL_COMPANY_MAP = new Map([
-  // Global tech giants
+  // === 1. Israeli Domestic Brands -> Single Clean Canonical HEBREW ===
+  // Telecom, Retail, Industry & Infrastructure
+  ["בזק", "בזק"], ["בזק בינלאומי", "בזק"], ["bezeq", "בזק"], ["bezeq international", "בזק"],
+  ["הוט", "הוט"], ["קבוצת hot", "הוט"], ["hot", "הוט"], ["hot mobile", "הוט"], ["הוט מובייל", "הוט"],
+  ["סלקום", "סלקום"], ["cellcom", "סלקום"],
+  ["פרטנר", "פרטנר"], ["partner", "פרטנר"],
+  ["פנגו", "פנגו"], ["pango", "פנגו"],
+  ["אלקטרה", "אלקטרה"], ["אלקטרה קמעונאות חשמל", "אלקטרה"], ["אלקטרה קמעונאות", "אלקטרה"], ["electra", "אלקטרה"],
+  ["ישקר", "ישקר"], ["iscar", "ישקר"],
+  ["צים", "צים"], ["zim", "צים"],
+  ["איתוראן", "איתוראן"], ["ituran", "איתוראן"],
+  ["איסתא", "איסתא"], ["issta", "איסתא"],
+  ["חברת החשמל", "חברת החשמל"], ["חברת חשמל", "חברת החשמל"], ["israel electric corporation", "חברת החשמל"],
+  ["אל על", "אל על"], ["el al", "אל על"],
+  ["שופרסל", "שופרסל"], ["shufersal", "שופרסל"],
+  // Defense, Aerospace & Government
+  ["רפאל", "רפאל"], ["rafael", "רפאל"], ["rafael advanced defense systems", "רפאל"],
+  ["אלביט", "אלביט"], ["אלביט מערכות", "אלביט"], ["elbit", "אלביט"], ["elbit systems", "אלביט"], ["elbit systems israel", "אלביט"],
+  ["התעשייה האווירית", "התעשייה האווירית"], ["תעשייה אווירית", "התעשייה האווירית"], ["אלתא", "התעשייה האווירית"], ["iai", "התעשייה האווירית"], ["elta", "התעשייה האווירית"], ["iai elta", "התעשייה האווירית"],
+  ["מערך הדיגיטל", "מערך הדיגיטל הלאומי"], ["מערך הדיגיטל הלאומי", "מערך הדיגיטל הלאומי"], ["israel digital", "מערך הדיגיטל הלאומי"],
+  ["משרד התחבורה", "משרד התחבורה"], ["ministry of transport", "משרד התחבורה"],
+  ["הלשכה המרכזית לסטטיסטיקה", "הלמ\"ס"], ["cbs israel", "הלמ\"ס"], ["cbs", "הלמ\"ס"],
+  // Academia, Healthcare & NGOs
+  ["טכניון", "הטכניון"], ["הטכניון", "הטכניון"], ["technion", "הטכניון"],
+  ["אוניברסיטת תל אביב", "אוניברסיטת תל אביב"], ["tel aviv university", "אוניברסיטת תל אביב"],
+  ["האוניברסיטה העברית", "האוניברסיטה העברית"], ["hebrew university", "האוניברסיטה העברית"],
+  ["האוניברסיטה הפתוחה", "האוניברסיטה הפתוחה"], ["open university of israel", "האוניברסיטה הפתוחה"],
+  ["מכללת אורנים", "מכללת אורנים"], ["oranim college", "מכללת אורנים"],
+  ["המכללה למינהל", "המכללה למינהל"], ["colman", "המכללה למינהל"],
+  ["איכילוב", "איכילוב"], ["ichilov", "איכילוב"],
+  ["שיבא", "שיבא"], ["sheba", "שיבא"],
+  ["כללית", "כללית"], ["clalit", "כללית"],
+  ["מכבי", "מכבי"], ["maccabi", "מכבי"],
+  ["טבע", "טבע"], ["teva", "טבע"],
+  ["גוינט ישראל", "ג'וינט ישראל"], ["jdc israel", "ג'וינט ישראל"], ["jdc", "ג'וינט ישראל"],
+  // Israeli Banks, Credit & Insurance
+  ["בנק לאומי", "בנק לאומי"], ["לאומי", "בנק לאומי"], ["bank leumi", "בנק לאומי"], ["leumi", "בנק לאומי"],
+  ["בנק הפועלים", "בנק הפועלים"], ["הפועלים", "בנק הפועלים"], ["bank hapoalim", "בנק הפועלים"], ["hapoalim", "בנק הפועלים"],
+  ["בנק דיסקונט", "בנק דיסקונט"], ["דיסקונט", "בנק דיסקונט"], ["discount bank", "בנק דיסקונט"],
+  ["מזרחי טפחות", "מזרחי טפחות"], ["mizrahi tefahot", "מזרחי טפחות"],
+  ["הראל", "הראל"], ["הראל ביטוח", "הראל"], ["הראל ביטוח ופיננסים", "הראל"], ["harel insurance", "הראל"], ["harel insurance & finance", "הראל"],
+  ["מנורה", "מנורה מבטחים"], ["מנורה מבטחים", "מנורה מבטחים"], ["מנורה מבטחים בעמ", "מנורה מבטחים"], ["menora mivtachim", "מנורה מבטחים"],
+  ["הפניקס", "הפניקס"], ["פניקס", "הפניקס"], ["phoenix", "הפניקס"],
+  ["כלל ביטוח", "כלל ביטוח"], ["clal", "כלל ביטוח"],
+  ["מגדל", "מגדל"], ["migdal", "מגדל"],
+  ["שלמה ביטוח", "שלמה ביטוח"], ["שלמה חברה לביטוח", "שלמה ביטוח"], ["shlomo insurance", "שלמה ביטוח"],
+  ["מימון ישיר", "מימון ישיר"], ["mimun yashir", "מימון ישיר"],
+  ["כאל", "כאל"], ["cal", "כאל"],
+  ["ישראכרט", "ישראכרט"], ["isracard", "ישראכרט"],
+  // Israeli Local IT Integrators, Software Houses & Domestic Firms
+  ["נס", "נס"], ["נס טכנולוגיות", "נס"], ["ness", "נס"], ["ness tech", "נס"], ["ness technologies", "נס"], ["g ness", "נס"], ["g-ness", "נס"],
+  ["מטריקס", "מטריקס"], ["matrix", "מטריקס"], ["matrix מטריקס", "מטריקס"], ["צפון matrix", "מטריקס"], ["matrix פינטק", "מטריקס"], ["matrix מרכז ps", "מטריקס"],
+  ["מלם תים", "מלם תים"], ["מלם", "מלם תים"], ["malamteam", "מלם תים"], ["malam team", "מלם תים"], ["mertens malam team", "מלם תים"], ["malamteam malam מערכות", "מלם תים"], ["מרטנס הופמן", "מלם תים"],
+  ["אלעד", "אלעד מערכות"], ["אלעד מערכות", "אלעד מערכות"], ["אלעד תוכנה", "אלעד מערכות"], ["elad", "אלעד מערכות"], ["elad systems", "אלעד מערכות"], ["elad software", "אלעד מערכות"],
+  ["אברא", "אברא"], ["abra", "אברא"], ["abra r d", "אברא"], ["abra r&d", "אברא"], ["abra it", "אברא"],
+  ["קבוצת יעל", "יעל"], ["יעל", "יעל"], ["יעל תוכנה", "יעל"], ["yael group", "יעל"],
+  ["אמן", "אמן"], ["קבוצת אמן", "אמן"], ["aman group", "אמן"],
+  ["בינת", "בינת"], ["בינת סמך", "בינת"], ["bynet", "בינת"], ["bynet semech", "בינת"], ["bynet software systems", "בינת"],
+  ["חילן", "חילן"], ["hilan", "חילן"],
+  ["תגבור", "תגבור"], ["tigbur", "תגבור"],
+  ["גב מערכות", "גב מערכות"], ["gav systems", "גב מערכות"],
+  ["אמרל", "אמרל"], ["אמרל בעמ", "אמרל"], ["amarel", "אמרל"],
+  ["עוז תוכנה", "עוז תוכנה"], ["עוז תוכנה בעמ", "עוז תוכנה"], ["oz software", "עוז תוכנה"],
+  ["יוטרון", "יוטרון"], ["יוטרון בעמ", "יוטרון"], ["utron", "יוטרון"],
+  ["אדמטק", "אדמטק"], ["admetec", "אדמטק"],
+  ["אפרא", "אפרא"], ["afra", "אפרא"],
+  ["אינטרספייס", "אינטרספייס"], ["interspace", "אינטרספייס"],
+  ["וובס", "וובס"], ["וובס בעמ", "וובס"], ["webs", "וובס"],
+  ["א ש בינה", "א.ש בינה"], ["אש בינה", "א.ש בינה"], ["as bina", "א.ש בינה"],
+  ["ש ב שמירה וביטחון", "ש.ב שמירה וביטחון"], ["שב שמירה וביטחון", "ש.ב שמירה וביטחון"], ["sb security", "ש.ב שמירה וביטחון"],
+  ["עודכנית", "עודכנית"], ["odkhanit", "עודכנית"],
+  ["שביט תוכנה", "שביט תוכנה"], ["shavit software", "שביט תוכנה"],
+  ["אידור מחשבים", "אידור מחשבים"], ["idor computers", "אידור מחשבים"],
+  ["יסוד", "יסוד"], ["yesod", "יסוד"],
+  ["צעדים", "צעדים"], ["tzaadim placement", "צעדים"],
+  ["סלע", "סלע"], ["sela", "סלע"],
+  ["חברה חסויה", "מעסיק חסוי"], ["מעסיק חסוי", "מעסיק חסוי"], ["חסוי", "מעסיק חסוי"], ["confidential", "מעסיק חסוי"], ["confidential employer", "מעסיק חסוי"], ["confidential financial organization", "מעסיק חסוי"],
+
+  // === 2. Global Tech Giants & International-Brand Startups -> Single Clean Canonical ENGLISH ===
   ["אמזון", "Amazon"], ["אמאזון", "Amazon"], ["amazon israel", "Amazon"], ["amazon.com", "Amazon"],
   ["annapurna labs", "Annapurna Labs (AWS)"], ["annapurna labs aws", "Annapurna Labs (AWS)"], ["אנפורנה", "Annapurna Labs (AWS)"],
   ["מיקרוסופט", "Microsoft"], ["מייקרוסופט", "Microsoft"], ["microsoft israel", "Microsoft"],
@@ -810,8 +890,12 @@ const CANONICAL_COMPANY_MAP = new Map([
   ["אינטואיט", "Intuit"], ["פייפאל", "PayPal"], ["איביי", "eBay"],
   ["רד האט", "Red Hat"], ["רדהאט", "Red Hat"],
   ["סנדיסק", "Sandisk"], ["ווסטרן דיגיטל", "Western Digital"],
-  ["פיליפס", "Philips"], ["מדטרוניק", "Medtronic"], ["טבע", "Teva"],
-  // Israeli cybersecurity & hi-tech unicorns
+  ["פיליפס", "Philips"], ["מדטרוניק", "Medtronic"],
+  ["sony semiconductor israel altair semiconductor", "Sony Semiconductor"],
+  ["samsung research and development center israel sirc", "Samsung"],
+  ["tata consultancy services tcs", "TCS"],
+  ["kpmg israel", "KPMG"],
+  ["skechers israel", "Skechers"],
   ["צק פוינט", "Check Point"], ["צ'ק פוינט", "Check Point"], ["צ׳ק פוינט", "Check Point"], ["checkpoint", "Check Point"],
   ["פאלו אלטו", "Palo Alto Networks"], ["palo alto", "Palo Alto Networks"],
   ["סייברארק", "CyberArk"], ["סייבר ארק", "CyberArk"],
@@ -820,66 +904,22 @@ const CANONICAL_COMPANY_MAP = new Map([
   ["ארמיס", "Armis"], ["קלרוטי", "Claroty"], ["סניק", "Snyk"],
   ["וויקס", "Wix"], ["ויקס", "Wix"],
   ["מאנדיי", "monday.com"], ["מנדיי", "monday.com"], ["monday", "monday.com"],
-  ["אמדוקס", "Amdocs"], ["נייס", "NICE"], ["פייבר", "Fiverr"],
+  ["אמדוקס", "Amdocs"], ["נייס", "NICE"], ["nice", "NICE"], ["פייבר", "Fiverr"],
   ["סולאראדג", "SolarEdge"], ["סולאראדג'", "SolarEdge"], ["סולאר אדג", "SolarEdge"],
   ["קורנית", "Kornit Digital"], ["קמטק", "Camtek"], ["נובה", "Nova"], ["ולנס", "Valens Semiconductor"],
   ["דרייבנטס", "DriveNets"], ["יוניטרוניקס", "Unitronics"], ["אינסייטק", "Insightec"],
   ["אלמה לייזרס", "Alma Lasers"], ["פלייטיקה", "Playtika"], ["מון אקטיב", "Moon Active"],
   ["טאבולה", "Taboola"], ["אאוטבריין", "Outbrain"], ["וולט", "Wolt"], ["רדיס", "Redis"], ["ווקמי", "WalkMe"],
-  // Israeli IT integrators, consulting & staffing (including all 28 Live_Site_Mapping_Audit entries!)
-  ["נס", "Ness"], ["נס טכנולוגיות", "Ness"], ["ness tech", "Ness"], ["ness technologies", "Ness"], ["g ness", "Ness"], ["g-ness", "Ness"],
-  ["מטריקס", "Matrix"], ["matrix מטריקס", "Matrix"], ["צפון matrix", "Matrix"], ["matrix פינטק", "Matrix"], ["matrix מרכז ps", "Matrix"],
-  ["מלם תים", "MalamTeam"], ["מלם", "MalamTeam"], ["malam team", "MalamTeam"], ["mertens malam team", "MalamTeam"], ["malamteam malam מערכות", "MalamTeam"], ["מרטנס הופמן", "MalamTeam"],
   ["וואן", "ONE Technologies"], ["וואן טכנולוגיות", "ONE Technologies"], ["וואן שילוב מערכות", "ONE Technologies"], ["one1", "ONE Technologies"], ["one systems", "ONE Technologies"], ["one technologies", "ONE Technologies"],
-  ["אברא", "abra"], ["abra r d", "abra"], ["abra r&d", "abra"], ["abra it", "abra"],
-  ["אלעד", "Elad Systems"], ["אלעד מערכות", "Elad Systems"], ["אלעד תוכנה", "Elad Systems"], ["elad software", "Elad Systems"], ["elad", "Elad Systems"],
-  ["קבוצת יעל", "Yael Group"], ["יעל", "Yael Group"], ["יעל תוכנה", "Yael Group"],
-  ["אמן", "Aman Group"], ["קבוצת אמן", "Aman Group"],
-  ["אמנט", "AMANET Group"], ["קבוצת amanet", "AMANET Group"], ["amanet", "AMANET Group"],
-  ["בינת", "Bynet"], ["בינת סמך", "Bynet"], ["bynet semech", "Bynet"],
+  ["אמנט", "AMANET"], ["קבוצת amanet", "AMANET"], ["amanet group", "AMANET"], ["amanet", "AMANET"],
   ["קווליטסט", "QualityAI"], ["qualityai qualitest", "QualityAI"],
-  ["אמרל", "Amarel"], ["אמרל בעמ", "Amarel"],
-  ["ישקר", "Iscar"],
-  ["אלקטרה", "Electra"], ["אלקטרה קמעונאות חשמל", "Electra"], ["אלקטרה קמעונאות", "Electra"],
-  ["עוז תוכנה", "Oz Software"], ["עוז תוכנה בעמ", "Oz Software"],
-  ["בזק", "Bezeq"], ["בזק בינלאומי", "Bezeq"],
-  ["הראל", "Harel Insurance"], ["הראל ביטוח", "Harel Insurance"], ["הראל ביטוח ופיננסים", "Harel Insurance"], ["harel insurance & finance", "Harel Insurance"],
-  ["א ש בינה", "AS Bina"], ["אש בינה", "AS Bina"],
-  ["צים", "ZIM"],
-  ["רפאל", "Rafael"], ["rafael advanced defense systems", "Rafael"],
-  ["אלביט", "Elbit Systems"], ["אלביט מערכות", "Elbit Systems"], ["elbit", "Elbit Systems"], ["elbit systems israel", "Elbit Systems"],
-  ["תעשייה אווירית", "IAI"], ["התעשייה האווירית", "IAI"], ["אלתא", "IAI"], ["elta", "IAI"], ["iai elta", "IAI"],
-  ["יוטרון", "Utron"], ["יוטרון בעמ", "Utron"],
-  ["ש ב שמירה וביטחון", "SB Security"], ["שב שמירה וביטחון", "SB Security"],
-  ["וובס", "Webs"], ["וובס בעמ", "Webs"],
-  ["סלקום", "Cellcom"],
-  ["פרטנר", "Partner"],
-  ["הוט", "HOT"], ["קבוצת hot", "HOT"], ["hot mobile", "HOT mobile"],
-  ["אדמטק", "Admetec"],
-  ["אפרא", "Afra"],
-  ["אינטרספייס", "Interspace"],
-  ["מנורה", "Menora Mivtachim"], ["מנורה מבטחים", "Menora Mivtachim"], ["מנורה מבטחים בעמ", "Menora Mivtachim"],
-  ["איתוראן", "Ituran"],
   ["pcb", "PCB Technologies"],
-  ["מימון ישיר", "Mimun Yashir"],
   ["cellact תקשורת", "Cellact"], ["cellact", "Cellact"],
   ["youcc טכנולוגיות", "YouCC"], ["youcc", "YouCC"],
   ["טוטאלי", "ToTali"], ["totali", "ToTali"],
   ["אסקיולינק", "SQLink"], ["sqlink careers", "SQLink"],
   ["אתוסיה", "Ethosia"], ["גוטפרינדס", "GotFriends"], ["got friends", "GotFriends"],
-  ["אקספריס", "Experis Israel"], ["experis", "Experis Israel"],
-  ["בנק לאומי", "Bank Leumi"], ["לאומי", "Bank Leumi"],
-  ["בנק הפועלים", "Bank Hapoalim"], ["הפועלים", "Bank Hapoalim"],
-  ["בנק דיסקונט", "Discount Bank"], ["דיסקונט", "Discount Bank"],
-  ["מזרחי טפחות", "Mizrahi Tefahot"],
-  ["הפניקס", "Phoenix"], ["כלל ביטוח", "Clal"], ["מגדל", "Migdal"],
-  ["חברת החשמל", "Israel Electric Corporation"], ["חברת חשמל", "Israel Electric Corporation"],
-  ["טכניון", "Technion"], ["הטכניון", "Technion"],
-  ["אוניברסיטת תל אביב", "Tel Aviv University"],
-  ["האוניברסיטה העברית", "Hebrew University"],
-  ["איכילוב", "Ichilov"],
-  ["מערך הדיגיטל", "Israel Digital"], ["מערך הדיגיטל הלאומי", "Israel Digital"],
-  ["חברה חסויה", "Confidential Employer"], ["מעסיק חסוי", "Confidential Employer"], ["חסוי", "Confidential Employer"], ["confidential", "Confidential Employer"],
+  ["אקספריס", "Experis"], ["experis israel", "Experis"], ["experis", "Experis"],
 ]);
 
 function normalizeCompanyLookupKey(s) {
@@ -3155,11 +3195,24 @@ async function syncCompanyLogosCatalog(env, ctx, opts = {}) {
         if (rec.name) normSet.add(normCompanyKeyForAudit(rec.name));
       }
     }
+    // Extra bilingual aliases so Hebrew canonical Israeli company names map 1:1 to their ASCII slugs in logo coverage audit
     const extraAliasPairs = [
-      ["mertensmalamteam", "malamteam"],
-      ["abrard", "abra"],
-      ["צפוןmatrix", "matrix"],
-      ["eladsystems", "eladsoftware"],
+      ["בזק", "bezeq"], ["הוט", "hot"], ["סלקום", "cellcom"], ["פרטנר", "partner"], ["פנגו", "pango"],
+      ["אלקטרה", "electra"], ["ישקר", "iscar"], ["צים", "zim"], ["איתוראן", "ituran"], ["איסתא", "issta"],
+      ["חברתהחשמל", "israelelectriccorporation"], ["רפאל", "rafael"], ["אלביט", "elbitsystems"],
+      ["התעשייההאווירית", "iai"], ["מערךהדיגיטלהלאומי", "israeldigital"], ["משרדהתחבורה", "ministryoftransport"],
+      ["הטכניון", "technion"], ["אוניברסיטתתלאביב", "telavivuniversity"], ["האוניברסיטההעברית", "hebrewuniversity"],
+      ["האוניברסיטההפתוחה", "openuniversityofisrael"], ["מכללתאורנים", "oranimcollege"], ["המכללהלמינהל", "colman"],
+      ["איכילוב", "ichilov"], ["טבע", "teva"], ["בנקלאומי", "bankleumi"], ["בנקהפועלים", "bankhapoalim"],
+      ["בנקדיסקונט", "discountbank"], ["מזרחיטפחות", "mizrahitefahot"], ["הראל", "harelinsurance"],
+      ["מנורהמבטחים", "menoramivtachim"], ["הפניקס", "phoenix"], ["כללביטוח", "clal"], ["מגדל", "migdal"],
+      ["מימוןישיר", "mimunyashir"], ["כאל", "cal"], ["נס", "ness"], ["מטריקס", "matrix"], ["מלםתים", "malamteam"],
+      ["אלעדמערכות", "eladsystems"], ["אברא", "abra"], ["יעל", "yaelgroup"], ["אמן", "amangroup"], ["בינת", "bynet"],
+      ["חילן", "hilan"], ["תגבור", "tigbur"], ["גבמערכות", "gavsystems"], ["אמרל", "amarel"],
+      ["עוזתוכנה", "ozsoftware"], ["יוטרון", "utron"], ["אדמטק", "admetec"], ["אינטרספייס", "interspace"],
+      ["וובס", "webs"], ["אשבינה", "asbina"], ["שבשמירהוביטחון", "sbsecurity"], ["עודכנית", "odkhanit"],
+      ["שביטתוכנה", "shavitsoftware"], ["אידורמחשבים", "idorcomputers"], ["יסוד", "yesod"],
+      ["mertensmalamteam", "malamteam"], ["abrard", "abra"], ["eladsystems", "eladsoftware"],
     ];
     for (const [al, tgt] of extraAliasPairs) {
       if (normSet.has(tgt)) normSet.add(al);

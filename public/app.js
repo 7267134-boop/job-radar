@@ -479,58 +479,98 @@
     "amdocs": ["אמדוקס"],
     "nice": ["נייס"],
     "solaredge": ["סולאראדג'", "סולאראדג", "סולאר אדג"],
-    "ness": ["נס", "נס טכנולוגיות"],
-    "matrix": ["מטריקס"],
+    "ness": ["נס", "נס טכנולוגיות", "ness"],
+    "נס": ["ness", "ness technologies", "נס טכנולוגיות"],
+    "matrix": ["מטריקס", "matrix"],
+    "מטריקס": ["matrix"],
     "malamteam": ["מלם תים", "מלם", "מרטנס"],
+    "מלם תים": ["malamteam", "malam team", "mertens"],
     "one technologies": ["וואן", "וואן טכנולוגיות", "one1"],
     "abra": ["אברא"],
+    "אברא": ["abra", "abra it"],
     "elad systems": ["אלעד", "אלעד מערכות", "אלעד תוכנה"],
+    "אלעד מערכות": ["elad", "elad systems", "elad software"],
     "yael group": ["יעל", "קבוצת יעל"],
+    "יעל": ["yael", "yael group"],
     "aman group": ["אמן", "קבוצת אמן"],
-    "amanet group": ["אמנט", "קבוצת אמנט"],
+    "אמן": ["aman", "aman group"],
+    "amanet": ["אמנט", "קבוצת אמנט", "amanet group"],
     "bynet": ["בינת", "בינת סמך"],
+    "בינת": ["bynet", "bynet semech"],
+    "חילן": ["hilan"],
+    "תגבור": ["tigbur"],
+    "גב מערכות": ["gav", "gav systems"],
     "rafael": ["רפאל"],
+    "רפאל": ["rafael"],
     "elbit systems": ["אלביט", "אלביט מערכות"],
+    "אלביט": ["elbit", "elbit systems"],
     "iai": ["תעשייה אווירית", "התעשייה האווירית", "אלתא", "תע\"א"],
+    "התעשייה האווירית": ["iai", "elta", "אלתא", "תעשייה אווירית"],
+    "מערך הדיגיטל הלאומי": ["israel digital", "digijob", "מערך הדיגיטל"],
+    "משרד התחבורה": ["ministry of transport"],
+    "הלמ\"ס": ["cbs", "cbs israel", "הלשכה המרכזית לסטטיסטיקה"],
     "bezeq": ["בזק", "בזק בינלאומי"],
+    "בזק": ["bezeq", "bezeq international", "בזק בינלאומי"],
     "cellcom": ["סלקום"],
+    "סלקום": ["cellcom"],
     "partner": ["פרטנר"],
-    "hot": ["הוט"],
-    "hot mobile": ["הוט מובייל", "הוט"],
+    "פרטנר": ["partner"],
+    "פנגו": ["pango"],
+    "hot": ["הוט", "הוט מובייל", "hot mobile"],
+    "הוט": ["hot", "hot mobile", "קבוצת הוט", "הוט מובייל"],
     "electra": ["אלקטרה"],
+    "אלקטרה": ["electra"],
     "iscar": ["ישקר"],
+    "ישקר": ["iscar"],
     "zim": ["צים"],
+    "צים": ["zim"],
     "ituran": ["איתוראן"],
-    "amarel": ["אמרל"],
-    "admetec": ["אדמטק"],
-    "utron": ["יוטרון"],
-    "interspace": ["אינטרספייס"],
-    "oz software": ["עוז תוכנה"],
-    "webs": ["וובס"],
-    "harel insurance": ["הראל", "הראל ביטוח"],
-    "menora mivtachim": ["מנורה", "מנורה מבטחים"],
-    "phoenix": ["הפניקס", "פניקס"],
-    "clal": ["כלל", "כלל ביטוח"],
-    "migdal": ["מגדל"],
-    "mimun yashir": ["מימון ישיר"],
-    "bank leumi": ["לאומי", "בנק לאומי"],
-    "bank hapoalim": ["הפועלים", "בנק הפועלים"],
-    "discount bank": ["דיסקונט", "בנק דיסקונט"],
-    "mizrahi tefahot": ["מזרחי", "מזרחי טפחות"],
-    "technion": ["טכניון", "הטכניון"],
-    "tel aviv university": ["אוניברסיטת תל אביב"],
-    "hebrew university": ["האוניברסיטה העברית"],
-    "ichilov": ["איכילוב"],
+    "איתוראן": ["ituran"],
+    "איסתא": ["issta"],
+    "אמרל": ["amarel"],
+    "אדמטק": ["admetec"],
+    "יוטרון": ["utron"],
+    "אינטרספייס": ["interspace"],
+    "עוז תוכנה": ["oz software"],
+    "וובס": ["webs"],
+    "א.ש בינה": ["as bina"],
+    "ש.ב שמירה וביטחון": ["sb security"],
+    "עודכנית": ["odkhanit"],
+    "שביט תוכנה": ["shavit software"],
+    "אידור מחשבים": ["idor computers"],
+    "יסוד": ["yesod"],
+    "הראל": ["harel", "harel insurance", "הראל ביטוח"],
+    "מנורה מבטחים": ["menora", "menora mivtachim", "מנורה"],
+    "הפניקס": ["phoenix", "פניקס"],
+    "כלל ביטוח": ["clal", "כלל"],
+    "מגדל": ["migdal"],
+    "שלמה ביטוח": ["shlomo", "shlomo insurance"],
+    "מימון ישיר": ["mimun yashir"],
+    "כאל": ["cal"],
+    "בנק לאומי": ["leumi", "bank leumi", "לאומי"],
+    "בנק הפועלים": ["hapoalim", "bank hapoalim", "הפועלים"],
+    "בנק דיסקונט": ["discount", "discount bank", "דיסקונט"],
+    "מזרחי טפחות": ["mizrahi", "mizrahi tefahot", "מזרחי"],
+    "חברת החשמל": ["iec", "israel electric", "israel electric corporation", "חברת חשמל"],
+    "הטכניון": ["technion", "טכניון"],
+    "אוניברסיטת תל אביב": ["tau", "tel aviv university"],
+    "האוניברסיטה העברית": ["huji", "hebrew university"],
+    "האוניברסיטה הפתוחה": ["open university", "openu"],
+    "מכללת אורנים": ["oranim", "oranim college"],
+    "המכללה למינהל": ["colman"],
+    "איכילוב": ["ichilov"],
+    "טבע": ["teva"],
+    "ג'וינט ישראל": ["jdc", "jdc israel"],
     "medtronic": ["מדטרוניק"],
     "ge healthcare": ["ג'י אי", "ג'י אי הלת'קר"],
     "philips": ["פיליפס"],
-    "teva": ["טבע"],
     "insightec": ["אינסייטק"],
     "alma lasers": ["אלמה", "אלמה לייזרס"],
     "edwards lifesciences": ["אדוארדס"],
     "sqlink": ["אסקיולינק"],
     "ethosia": ["אתוסיה"],
     "gotfriends": ["גוטפרינדס"],
+    "מעסיק חסוי": ["confidential", "confidential employer", "חברה חסויה", "חסוי"],
     "confidential employer": ["מעסיק חסוי", "חברה חסויה", "חסוי"],
   };
 
@@ -590,9 +630,10 @@
     }
     const aliases = Array.from(aliasSet);
     const heAliases = aliases.filter((a) => /[\u0590-\u05ff]/.test(a));
+    const enAliases = aliases.filter((a) => /[a-zA-Z]/.test(a) && !/[\u0590-\u05ff]/.test(a));
     const searchBlob = aliases.join(" ").toLowerCase().replace(/['"״׳]/g, "");
-    const skeleton = latinToSkeleton(name);
-    const meta = { aliases, heAliases, searchBlob, skeleton };
+    const skeleton = latinToSkeleton(enAliases[0] || name);
+    const meta = { aliases, heAliases, enAliases, searchBlob, skeleton };
     COMPANY_SEARCH_CACHE.set(name, meta);
     return meta;
   }
@@ -623,15 +664,31 @@
     if (!rec) {
       const low = rawName.toLowerCase();
       const stripName = low.replace(/\s*\([^)]*\)/g, "").replace(/בע["״]מ|ltd\.?|inc\.?|israel|ישראל/gi, "").trim();
+      // Pass 1: exact alias / exact name match first (prefer READY_BOTH / asset-backed entries over empty legacy stubs)
+      const hasAsset = (v) => Boolean(v && ((v.square_url && /^https:\/\//i.test(v.square_url)) || (v.cartoon_logo_url && /^https:\/\//i.test(v.cartoon_logo_url)) || (v.logo_url && /^https:\/\//i.test(v.logo_url)) || v.is_agency || v.asset_status === "MASCOT"));
       for (const [k, v] of Object.entries(COMPANY_LOGOS)) {
         const nm = String(v?.name || v?.company_name || "").toLowerCase();
-        const aliasHit = Array.isArray(v?.aliases) && v.aliases.some((a) => {
-          const al = String(a || "").toLowerCase();
-          return al && (low === al || low.includes(al) || (stripName && stripName === al));
+        const exactAlias = Array.isArray(v?.aliases) && v.aliases.some((a) => {
+          const al = String(a || "").toLowerCase().trim();
+          return al && (low === al || (stripName && stripName === al));
         });
-        if (aliasHit || (k && k.length >= 3 && (slug === k || slug.includes(k) || k.includes(slug))) || (nm && (nm === low || (nm.length >= 4 && low.includes(nm))))) {
-          rec = v;
-          break;
+        if (exactAlias || (nm && (nm === low || (stripName && nm === stripName))) || (k && k === slug)) {
+          if (!rec || (!hasAsset(rec) && hasAsset(v))) rec = v;
+          if (hasAsset(rec)) break;
+        }
+      }
+      // Pass 2: safe substring fallback (only for >= 4-char keys/aliases)
+      if (!rec) {
+        for (const [k, v] of Object.entries(COMPANY_LOGOS)) {
+          const nm = String(v?.name || v?.company_name || "").toLowerCase();
+          const subAlias = Array.isArray(v?.aliases) && v.aliases.some((a) => {
+            const al = String(a || "").toLowerCase().trim();
+            return al.length >= 4 && low.includes(al);
+          });
+          if (subAlias || (k && k.length >= 4 && (slug.includes(k) || k.includes(slug))) || (nm && nm.length >= 4 && low.includes(nm))) {
+            rec = v;
+            break;
+          }
         }
       }
     }
@@ -1224,13 +1281,17 @@
       const br = resolveCompanyBrand({ company: name });
       const logoSrc = br.squareUrl || br.cartoonUrl || br.logo;
       const meta = getCompanySearchMeta(name);
-      const heHint = (qHasHe && meta.heAliases.length && !/[\u0590-\u05ff]/.test(name))
+      const qHasEn = /[a-z]/i.test(q);
+      const nameIsHe = /[\u0590-\u05ff]/.test(name);
+      const aliasHint = (qHasHe && !nameIsHe && meta.heAliases.length)
         ? ` <span style="opacity:.68;font-size:.86em">(${esc(meta.heAliases[0])})</span>`
-        : "";
+        : ((qHasEn && nameIsHe && meta.enAliases && meta.enAliases.length)
+          ? ` <span style="opacity:.68;font-size:.86em">(${esc(meta.enAliases[0])})</span>`
+          : "");
       return `<button type="button" class="company-opt-btn${act ? " active" : ""}" data-comp="${esc(name)}">
         <span class="company-opt-main">
           <img class="company-opt-logo" src="${esc(logoSrc)}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" />
-          <span class="company-opt-name">${act ? "✓ " : ""}<bdi dir="auto">${esc(name)}</bdi>${heHint}</span>
+          <span class="company-opt-name">${act ? "✓ " : ""}<bdi dir="auto">${esc(name)}</bdi>${aliasHint}</span>
         </span>
         <span class="company-opt-cnt">${cnt}</span>
       </button>`;
@@ -5052,7 +5113,7 @@
   // Always load pre-bundled company_logos.json immediately + merge live 05:45-synced /api/company-logos!
   async function loadCompanyLogos() {
     try {
-      const r = await fetch("company_logos.json?v=16.4");
+      const r = await fetch("company_logos.json?v=16.4.1");
       if (r.ok) {
         COMPANY_LOGOS = { ...COMPANY_LOGOS, ...(await r.json()) };
         clearCompanySearchCache();

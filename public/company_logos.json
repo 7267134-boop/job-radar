@@ -2659,7 +2659,8 @@
     "asset_status": "READY_BOTH",
     "is_agency": false,
     "aliases": [
-      "Pango"
+      "Pango",
+      "פנגו"
     ]
   },
   "qualitest": {
@@ -2858,13 +2859,6 @@
     "cartoon_logo_url": "https://drive.google.com/thumbnail?id=1CJwQ-cNlBZx001yh1ZPqe0_rnZeSO2Ar&sz=w640",
     "asset_status": "READY_BOTH",
     "is_agency": false
-  },
-  "national-digital-agency": {
-    "name": "מערך הדיגיטל הלאומי (יה\"ב - הגנת הסייבר בממשלה)",
-    "domain": "gov.il",
-    "logo_url": "",
-    "brand_color": "#0038B8",
-    "category": "Defense/Gov"
   },
   "yael-group": {
     "name": "Yael Group",
@@ -3170,13 +3164,6 @@
     "asset_status": "READY_BOTH",
     "is_agency": false
   },
-  "cal": {
-    "name": "Cal (כאל)",
-    "domain": "cal-online.co.il",
-    "logo_url": "",
-    "brand_color": "#00A651",
-    "category": "Fintech"
-  },
   "seeka-technology": {
     "name": "Seeka Technology",
     "domain": "",
@@ -3433,7 +3420,8 @@
       "הוט",
       "HOT",
       "HOT mobile",
-      "קבוצת HOT!"
+      "קבוצת HOT!",
+      "הוט מובייל"
     ],
     "logo_url": "https://drive.google.com/thumbnail?id=1oUb_q1an3ga1Ag9OBEj4GrV1zwDsrhvp&sz=w640",
     "square_url": "https://drive.google.com/thumbnail?id=1oUb_q1an3ga1Ag9OBEj4GrV1zwDsrhvp&sz=w640",
@@ -3494,16 +3482,6 @@
       "אמנת"
     ]
   },
-  "menora": {
-    "name": "מנורה מבטחים",
-    "domain": "menoramivt.co.il",
-    "brand_color": "#003366",
-    "category": "Finance/Insurance",
-    "aliases": [
-      "מנורה מבטחים",
-      "מנורה"
-    ]
-  },
   "gav-systems": {
     "name": "Gav Systems",
     "domain": "gav-sys.co.il",
@@ -3512,7 +3490,8 @@
     "aliases": [
       "gav",
       "גב מערכות",
-      "Gav Systems"
+      "Gav Systems",
+      "Gav systems"
     ],
     "logo_url": "https://drive.google.com/thumbnail?id=1errN-REXPDSsUJ2xXyhTh0BCGNnevImh&sz=w640",
     "square_url": "https://drive.google.com/thumbnail?id=1errN-REXPDSsUJ2xXyhTh0BCGNnevImh&sz=w640",
@@ -3680,15 +3659,6 @@
     "asset_status": "READY_BOTH",
     "is_agency": false
   },
-  "shav-security": {
-    "name": "ש.ב שמירה וביטחון",
-    "domain": "shav.co.il",
-    "brand_color": "#1e293b",
-    "category": "Security",
-    "aliases": [
-      "ש.ב שמירה וביטחון"
-    ]
-  },
   "lubinski": {
     "name": "קבוצת לובינסקי",
     "domain": "lubinski.co.il",
@@ -3847,7 +3817,8 @@
       "כאל",
       "cal",
       "Cal (כאל)",
-      "Cal"
+      "Cal",
+      "CAL"
     ],
     "logo_url": "https://drive.google.com/thumbnail?id=1LD5jUet3EHQrROwSz4SX6Tsmf272GDuP&sz=w640",
     "square_url": "https://drive.google.com/thumbnail?id=1LD5jUet3EHQrROwSz4SX6Tsmf272GDuP&sz=w640",
@@ -3885,7 +3856,8 @@
       "bezeq",
       "Bezeq (בזק)",
       "Bezeq",
-      "בזק בינלאומי"
+      "בזק בינלאומי",
+      "Bezeq International"
     ],
     "logo_url": "https://drive.google.com/thumbnail?id=1fIT8mu05Ru9Pvq0zlyF5tXEQ7_1MOh4x&sz=w640",
     "square_url": "https://drive.google.com/thumbnail?id=1fIT8mu05Ru9Pvq0zlyF5tXEQ7_1MOh4x&sz=w640",
@@ -4086,7 +4058,9 @@
     "is_agency": false,
     "aliases": [
       "הלשכה המרכזית לסטטיסטיקה (CBS / Gov.il)",
-      "CBS Israel"
+      "CBS Israel",
+      "הלמ\"ס",
+      "הלשכה המרכזית לסטטיסטיקה"
     ]
   },
   "comax": {
@@ -4367,7 +4341,8 @@
     "is_agency": false,
     "aliases": [
       "JDC (ג'וינט ישראל)",
-      "JDC Israel"
+      "JDC Israel",
+      "ג'וינט ישראל"
     ]
   },
   "lsports": {
@@ -4481,7 +4456,8 @@
     "is_agency": false,
     "aliases": [
       "מכללת אורנים (Oranim College)",
-      "Oranim College"
+      "Oranim College",
+      "מכללת אורנים"
     ]
   },
   "priority-software": {
@@ -5180,7 +5156,8 @@
     "asset_status": "READY_BOTH",
     "is_agency": false,
     "aliases": [
-      "Yesod"
+      "Yesod",
+      "יסוד"
     ]
   },
   "confidential-employer": {
@@ -5211,7 +5188,8 @@
     "asset_status": "MASCOT",
     "is_agency": true,
     "aliases": [
-      "Tigbur"
+      "Tigbur",
+      "תגבור"
     ]
   },
   "iec": {
@@ -5225,7 +5203,9 @@
     "asset_status": "READY_BOTH",
     "is_agency": false,
     "aliases": [
-      "Israel Electric Corporation"
+      "Israel Electric Corporation",
+      "חברת החשמל",
+      "חברת חשמל"
     ]
   },
   "kornit-digital": {
@@ -5473,7 +5453,8 @@
     "asset_status": "READY_BOTH",
     "is_agency": false,
     "aliases": [
-      "Colman"
+      "Colman",
+      "המכללה למינהל"
     ]
   },
   "credo": {
@@ -5545,7 +5526,8 @@
     "aliases": [
       "AMANET Group",
       "קבוצת AMANET",
-      "אמנט"
+      "אמנט",
+      "AMANET"
     ]
   },
   "experis-academy": {
@@ -5729,7 +5711,8 @@
     "asset_status": "READY_BOTH",
     "is_agency": false,
     "aliases": [
-      "Idor Computers"
+      "Idor Computers",
+      "אידור מחשבים"
     ]
   },
   "adamtech": {
@@ -5913,7 +5896,8 @@
     "asset_status": "READY_BOTH",
     "is_agency": false,
     "aliases": [
-      "Ministry of Transport"
+      "Ministry of Transport",
+      "משרד התחבורה"
     ]
   },
   "sb-security": {
@@ -7476,7 +7460,8 @@
     "asset_status": "READY_BOTH",
     "is_agency": false,
     "aliases": [
-      "Odkhanit"
+      "Odkhanit",
+      "עודכנית"
     ]
   },
   "oz-software": {
@@ -7538,7 +7523,8 @@
     "asset_status": "MASCOT",
     "is_agency": true,
     "aliases": [
-      "Tzaadim Placement"
+      "Tzaadim Placement",
+      "צעדים"
     ]
   },
   "docker": {

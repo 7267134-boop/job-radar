@@ -298,32 +298,51 @@ test('detectDisqualifyingSeniorityOrYoe rejects mid-level II, procurement, and n
   assert.equal(detectDisqualifyingSeniorityOrYoe({ title: 'Android Student Developer', company: 'Moon Active' }), '');
 });
 
-test('normalizeCanonicalCompanyName enforces uniform canonical English names across Hebrew & variant inputs', () => {
+test('normalizeCanonicalCompanyName enforces Dual-Origin Canonical Standard (Israeli Hebrew brands & global English brands)', () => {
+  // Global & international-brand tech -> clean canonical English
   assert.equal(normalizeCanonicalCompanyName('אמזון'), 'Amazon');
-  assert.equal(normalizeCanonicalCompanyName('נס טכנולוגיות'), 'Ness');
-  assert.equal(normalizeCanonicalCompanyName('G-NESS'), 'Ness');
-  assert.equal(normalizeCanonicalCompanyName('צפון matrix'), 'Matrix');
-  assert.equal(normalizeCanonicalCompanyName('matrix (מרכז PS)'), 'Matrix');
-  assert.equal(normalizeCanonicalCompanyName('matrix (פינטק)'), 'Matrix');
-  assert.equal(normalizeCanonicalCompanyName('abra R&D'), 'abra');
-  assert.equal(normalizeCanonicalCompanyName('Bynet Semech'), 'Bynet');
-  assert.equal(normalizeCanonicalCompanyName('Elad Software'), 'Elad Systems');
-  assert.equal(normalizeCanonicalCompanyName('אמרל בע"מ'), 'Amarel');
-  assert.equal(normalizeCanonicalCompanyName('ישקר'), 'Iscar');
-  assert.equal(normalizeCanonicalCompanyName('רפאל'), 'Rafael');
-  assert.equal(normalizeCanonicalCompanyName('בזק בינלאומי'), 'Bezeq');
-  assert.equal(normalizeCanonicalCompanyName('קבוצת AMANET'), 'AMANET Group');
-  assert.equal(normalizeCanonicalCompanyName('הראל ביטוח ופיננסים'), 'Harel Insurance');
-  assert.equal(normalizeCanonicalCompanyName('צים'), 'ZIM');
-  assert.equal(normalizeCanonicalCompanyName('סלקום'), 'Cellcom');
-  assert.equal(normalizeCanonicalCompanyName('מנורה מבטחים בע"מ'), 'Menora Mivtachim');
-  assert.equal(normalizeCanonicalCompanyName('איתוראן'), 'Ituran');
+  assert.equal(normalizeCanonicalCompanyName('מיקרוסופט'), 'Microsoft');
   assert.equal(normalizeCanonicalCompanyName('PCB'), 'PCB Technologies');
-  assert.equal(normalizeCanonicalCompanyName('מימון ישיר'), 'Mimun Yashir');
-  assert.equal(normalizeCanonicalCompanyName('קבוצת HOT!'), 'HOT');
-  assert.equal(normalizeCanonicalCompanyName('וובס בעמ'), 'Webs');
-  assert.equal(normalizeCanonicalCompanyName('אלקטרה קמעונאות חשמל'), 'Electra');
   assert.equal(normalizeCanonicalCompanyName('one systems'), 'ONE Technologies');
+  assert.equal(normalizeCanonicalCompanyName('קבוצת AMANET'), 'AMANET');
+  assert.equal(normalizeCanonicalCompanyName('NiCE'), 'NICE');
+  // Israeli domestic brands -> single clean canonical Hebrew (zero prefixes/בע"מ/!/English duplicates)
+  assert.equal(normalizeCanonicalCompanyName('Bezeq'), 'בזק');
+  assert.equal(normalizeCanonicalCompanyName('Bezeq International'), 'בזק');
+  assert.equal(normalizeCanonicalCompanyName('בזק בינלאומי'), 'בזק');
+  assert.equal(normalizeCanonicalCompanyName('קבוצת HOT!'), 'הוט');
+  assert.equal(normalizeCanonicalCompanyName('HOT'), 'הוט');
+  assert.equal(normalizeCanonicalCompanyName('HOT mobile'), 'הוט');
+  assert.equal(normalizeCanonicalCompanyName('Rafael'), 'רפאל');
+  assert.equal(normalizeCanonicalCompanyName('רפאל'), 'רפאל');
+  assert.equal(normalizeCanonicalCompanyName('Elbit Systems'), 'אלביט');
+  assert.equal(normalizeCanonicalCompanyName('אלביט מערכות'), 'אלביט');
+  assert.equal(normalizeCanonicalCompanyName('IAI'), 'התעשייה האווירית');
+  assert.equal(normalizeCanonicalCompanyName('נס טכנולוגיות'), 'נס');
+  assert.equal(normalizeCanonicalCompanyName('Ness'), 'נס');
+  assert.equal(normalizeCanonicalCompanyName('G-NESS'), 'נס');
+  assert.equal(normalizeCanonicalCompanyName('Matrix'), 'מטריקס');
+  assert.equal(normalizeCanonicalCompanyName('צפון matrix'), 'מטריקס');
+  assert.equal(normalizeCanonicalCompanyName('matrix (מרכז PS)'), 'מטריקס');
+  assert.equal(normalizeCanonicalCompanyName('matrix (פינטק)'), 'מטריקס');
+  assert.equal(normalizeCanonicalCompanyName('MalamTeam'), 'מלם תים');
+  assert.equal(normalizeCanonicalCompanyName('abra R&D'), 'אברא');
+  assert.equal(normalizeCanonicalCompanyName('Bynet Semech'), 'בינת');
+  assert.equal(normalizeCanonicalCompanyName('Bynet Software Systems'), 'בינת');
+  assert.equal(normalizeCanonicalCompanyName('Elad Software'), 'אלעד מערכות');
+  assert.equal(normalizeCanonicalCompanyName('אמרל בע"מ'), 'אמרל');
+  assert.equal(normalizeCanonicalCompanyName('Iscar'), 'ישקר');
+  assert.equal(normalizeCanonicalCompanyName('הראל ביטוח ופיננסים'), 'הראל');
+  assert.equal(normalizeCanonicalCompanyName('Harel Insurance'), 'הראל');
+  assert.equal(normalizeCanonicalCompanyName('ZIM'), 'צים');
+  assert.equal(normalizeCanonicalCompanyName('Cellcom'), 'סלקום');
+  assert.equal(normalizeCanonicalCompanyName('מנורה מבטחים בע"מ'), 'מנורה מבטחים');
+  assert.equal(normalizeCanonicalCompanyName('Ituran'), 'איתוראן');
+  assert.equal(normalizeCanonicalCompanyName('Mimun Yashir'), 'מימון ישיר');
+  assert.equal(normalizeCanonicalCompanyName('וובס בעמ'), 'וובס');
+  assert.equal(normalizeCanonicalCompanyName('אלקטרה קמעונאות חשמל'), 'אלקטרה');
+  assert.equal(normalizeCanonicalCompanyName('Hilan'), 'חילן');
+  assert.equal(normalizeCanonicalCompanyName('שלמה חברה לביטוח'), 'שלמה ביטוח');
 });
 
 test('Non-CS Engineering roles are strictly isolated from CS/Software while pure CS devs at MedTech/HW stay in CS', () => {
