@@ -91,7 +91,7 @@ function isOriginAllowed(request, env) {
   return true;
 }
 
-const WORKER_VERSION = "16.5.1-parallel-staging-hardened";
+const WORKER_VERSION = "16.5.2-twostrike-hardened-ack";
 const PUBLIC_JOBS_TTL_SECONDS = 300;
 const MAX_VANISHED_PER_CALL = 500;
 const DRIVE_SQUARE_LOGOS_FOLDER_ID = "122oNpbnhuDuhAOIQudUuHOJhQw_bx1Z7";
@@ -270,6 +270,98 @@ async function isValidBridgeOrIngestAuth(request, env) {
   return false;
 }
 
+export function normalizeGeminiInboxStatus(rawStatus) {
+  const s = String(rawStatus || "").trim().toUpperCase();
+  if (s === "PROMOTED" || s === "APPROVED" || s === "APPROVED_PROMOTED") return "APPROVED_PROMOTED";
+  if (s === "ALREADY_LIVE" || s === "DUPLICATE_LIVE" || s === "DUPLICATE") return "DUPLICATE_LIVE";
+  if (s === "REJECTED" || s === "REJECTED_EXISTING") return "REJECTED";
+  return "PENDING";
+}
+
+export function extractLinkedInJobId(url) {
+  const m = String(url || "").match(/linkedin\.com\/jobs\/view\/(?:[^/?]*-)?(\d{7,14})/i);
+  return m ? m[1] : "";
+}
+
+export function extractAmazonJobId(url) {
+  const m = String(url || "").match(/amazon\.jobs\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?jobs\/(\d{6,10})/i);
+  return m ? m[1] : "";
+}
+
+const TWO_STRIKE_MIN_GAP_MS = 6 * 60 * 60 * 1000;
+
+export function evaluateTwoStrikeTransition(prev, incomingRunId, incomingQuote, nowMs) {
+  const cleanRunId = String(incomingRunId || "").trim();
+  const cleanQuote = String(incomingQuote || "").trim().slice(0, 220);
+  if (!prev || prev.archive_status === "FALSE_POSITIVE_CLEARED" || Number(prev.strike_count || 0) <= 0) {
+    return {
+      strike_count: 1,
+      archive_status: "STRIKE_1",
+      strike_1_run_id: cleanRunId,
+      strike_1_evidence_quote: cleanQuote,
+      strike_2_evidence_quote: "",
+      evidence_quote: `[S1] ${cleanQuote}`,
+      promoted_to_strike2: false,
+      blocked_reason: null,
+    };
+  }
+  const prevStrikes = Number(prev.strike_count || 1);
+  const prevRunId = String(prev.strike_1_run_id || "").trim();
+  const firstMs = Date.parse(String(prev.first_dead_at || ""));
+  const elapsedMs = Number.isNaN(firstMs) ? 0 : (nowMs - firstMs);
+  const s1Quote = String(prev.strike_1_evidence_quote || prev.evidence_quote || "").replace(/^\[S1\]\s*/i, "").slice(0, 220);
+
+  if (prevStrikes >= 2) {
+    const s2Quote = String(prev.strike_2_evidence_quote || cleanQuote).slice(0, 220);
+    return {
+      strike_count: prevStrikes,
+      archive_status: prev.archive_status || "READY_FOR_ARCHIVE",
+      strike_1_run_id: prevRunId,
+      strike_1_evidence_quote: s1Quote,
+      strike_2_evidence_quote: s2Quote,
+      evidence_quote: `[S1] ${s1Quote} || [S2] ${s2Quote}`.slice(0, 480),
+      promoted_to_strike2: false,
+      blocked_reason: null,
+    };
+  }
+
+  // Enforce strict Two-Strike gate: MUST be a different run_id AND >= 6 hours after Strike 1
+  if (prevRunId && cleanRunId && prevRunId === cleanRunId) {
+    return {
+      strike_count: 1,
+      archive_status: "STRIKE_1",
+      strike_1_run_id: prevRunId,
+      strike_1_evidence_quote: s1Quote,
+      strike_2_evidence_quote: "",
+      evidence_quote: `[S1] ${s1Quote}`,
+      promoted_to_strike2: false,
+      blocked_reason: "SAME_RUN_ID",
+    };
+  }
+  if (elapsedMs < TWO_STRIKE_MIN_GAP_MS) {
+    return {
+      strike_count: 1,
+      archive_status: "STRIKE_1",
+      strike_1_run_id: prevRunId,
+      strike_1_evidence_quote: s1Quote,
+      strike_2_evidence_quote: "",
+      evidence_quote: `[S1] ${s1Quote}`,
+      promoted_to_strike2: false,
+      blocked_reason: "UNDER_6H_COOLDOWN",
+    };
+  }
+  return {
+    strike_count: 2,
+    archive_status: "READY_FOR_ARCHIVE",
+    strike_1_run_id: prevRunId,
+    strike_1_evidence_quote: s1Quote,
+    strike_2_evidence_quote: cleanQuote,
+    evidence_quote: `[S1] ${s1Quote} || [S2] ${cleanQuote}`.slice(0, 480),
+    promoted_to_strike2: true,
+    blocked_reason: null,
+  };
+}
+
 let _stagingTablesReady = false;
 async function ensureStagingTables(env) {
   if (_stagingTablesReady || !env?.DB) return;
@@ -282,14 +374,16 @@ async function ensureStagingTables(env) {
         runner_os TEXT DEFAULT '', browser_engine TEXT DEFAULT '', egress_asn TEXT DEFAULT '',
         raw_snippet TEXT DEFAULT '', discovered_at TEXT NOT NULL,
         first_seen_winner TEXT NOT NULL DEFAULT 'github_actions', collision_merged INTEGER NOT NULL DEFAULT 0,
-        gemini_status TEXT NOT NULL DEFAULT 'PENDING', promoted_at TEXT DEFAULT '',
+        gemini_status TEXT NOT NULL DEFAULT 'PENDING', gemini_notes TEXT DEFAULT '', promoted_at TEXT DEFAULT '',
         synced_to_sheet_at TEXT DEFAULT '', updated_at TEXT NOT NULL
       )`),
       env.DB.prepare(`CREATE TABLE IF NOT EXISTS poller_pending_archive (
         canonical_key TEXT PRIMARY KEY, job_id TEXT DEFAULT '', company TEXT DEFAULT '', title TEXT DEFAULT '',
         url TEXT NOT NULL, final_url TEXT DEFAULT '', host TEXT DEFAULT '', in_gemini_sheet INTEGER NOT NULL DEFAULT 0,
         verdict TEXT NOT NULL, confidence TEXT DEFAULT 'HIGH', evidence_quote TEXT DEFAULT '',
-        strike_count INTEGER NOT NULL DEFAULT 1, first_dead_at TEXT NOT NULL, last_dead_at TEXT NOT NULL,
+        strike_count INTEGER NOT NULL DEFAULT 1, strike_1_run_id TEXT DEFAULT '',
+        strike_1_evidence_quote TEXT DEFAULT '', strike_2_evidence_quote TEXT DEFAULT '',
+        first_dead_at TEXT NOT NULL, last_dead_at TEXT NOT NULL,
         runner_os TEXT DEFAULT '', browser_engine TEXT DEFAULT '', archive_status TEXT NOT NULL DEFAULT 'STRIKE_1',
         synced_to_sheet_at TEXT DEFAULT '', updated_at TEXT NOT NULL
       )`),
@@ -332,7 +426,7 @@ async function reconcileStagingWithGeminiSheet(env, activeSheetKeys, activeSheet
       const chunk = promoteIds.slice(i, i + 30);
       await env.DB.batch(
         chunk.map((id) =>
-          env.DB.prepare("UPDATE poller_raw_inbox SET gemini_status = 'PROMOTED', promoted_at = ?, updated_at = ? WHERE id = ?")
+          env.DB.prepare("UPDATE poller_raw_inbox SET gemini_status = 'APPROVED_PROMOTED', promoted_at = ?, updated_at = ? WHERE id = ?")
             .bind(now, now, id)
         )
       );
@@ -387,15 +481,14 @@ async function handlePollerStageInbox(env, body) {
   const byUrl = new Map();
   const byCompTitle = new Map();
   const byLiId = new Map();
-  const extractLiId = (u) => {
-    const m = String(u || "").match(/linkedin\.com\/jobs\/view\/(?:[^/?]*-)?(\d{7,14})/i);
-    return m ? m[1] : "";
-  };
+  const byAmzId = new Map();
   for (const r of (existingRows.results || [])) {
     if (r.canonical_key) byKey.set(String(r.canonical_key).toLowerCase(), r);
     if (r.canonical_url && !isMultiJobBoardUrl(r.canonical_url)) byUrl.set(String(r.canonical_url).toLowerCase(), r);
-    const li = extractLiId(r.canonical_url);
+    const li = extractLinkedInJobId(r.canonical_url);
     if (li) byLiId.set(li, r);
+    const amz = extractAmazonJobId(r.canonical_url);
+    if (amz) byAmzId.set(amz, r);
     const ct = `${String(r.company || "").trim().toLowerCase()}|${String(r.title || "").trim().toLowerCase()}`;
     if (ct !== "|") byCompTitle.set(ct, r);
   }
@@ -403,11 +496,14 @@ async function handlePollerStageInbox(env, body) {
   const inboxUrls = new Set();
   const inboxCompTitles = new Set();
   const inboxLiIds = new Set();
+  const inboxAmzIds = new Set();
   for (const r of (existingInboxRows.results || [])) {
     if (r.canonical_key) inboxKeys.add(String(r.canonical_key).toLowerCase());
     if (r.canonical_url) inboxUrls.add(String(r.canonical_url).toLowerCase());
-    const li = extractLiId(r.canonical_url);
+    const li = extractLinkedInJobId(r.canonical_url);
     if (li) inboxLiIds.add(li);
+    const amz = extractAmazonJobId(r.canonical_url);
+    if (amz) inboxAmzIds.add(amz);
     const ct = `${String(r.company || "").trim().toLowerCase()}|${String(r.title || "").trim().toLowerCase()}`;
     if (ct !== "|") inboxCompTitles.add(ct);
   }
@@ -440,16 +536,18 @@ async function handlePollerStageInbox(env, body) {
     const cUrl = normalizeUrl(url);
     const cUrlLow = cUrl.toLowerCase();
     const ctKey = `${company.toLowerCase()}|${title.toLowerCase()}`;
-    const liId = extractLiId(url);
+    const liId = extractLinkedInJobId(url);
+    const amzId = extractAmazonJobId(url);
     const existing =
       byKey.get(cKey) ||
       (cUrl && !isMultiJobBoardUrl(cUrl) ? byUrl.get(cUrlLow) : null) ||
       (liId ? byLiId.get(liId) : null) ||
+      (amzId ? byAmzId.get(amzId) : null) ||
       byCompTitle.get(ctKey) ||
       null;
 
-    // Cross-source dedup against poller_raw_inbox (prevents LinkedIn + Telegram or 2 runners staging same role twice)
-    if (!existing && (inboxKeys.has(cKey) || (cUrlLow && inboxUrls.has(cUrlLow)) || (liId && inboxLiIds.has(liId)) || inboxCompTitles.has(ctKey))) {
+    // Cross-source dedup against poller_raw_inbox (LinkedIn ID, Amazon ID, URL, company|title)
+    if (!existing && (inboxKeys.has(cKey) || (cUrlLow && inboxUrls.has(cUrlLow)) || (liId && inboxLiIds.has(liId)) || (amzId && inboxAmzIds.has(amzId)) || inboxCompTitles.has(ctKey))) {
       alreadyInInbox++;
       continue;
     }
@@ -462,7 +560,7 @@ async function handlePollerStageInbox(env, body) {
       const srcs = safeJsonParse(existing.sources_json, []);
       const isGem = Array.isArray(srcs) && srcs.some((s) => /gemini|sheet/i.test(String(s)));
       winner = isGem ? "gemini_sheet" : "existing_d1";
-      geminiStatus = existing.publish_status === "rejected" ? "REJECTED_EXISTING" : "ALREADY_LIVE";
+      geminiStatus = existing.publish_status === "rejected" ? "REJECTED" : "DUPLICATE_LIVE";
       alreadyLive++;
       alreadyLiveBySource.set(srcKey, (alreadyLiveBySource.get(srcKey) || 0) + 1);
     } else {
@@ -471,12 +569,14 @@ async function handlePollerStageInbox(env, body) {
       inboxKeys.add(cKey);
       if (cUrlLow) inboxUrls.add(cUrlLow);
       if (liId) inboxLiIds.add(liId);
+      if (amzId) inboxAmzIds.add(amzId);
       inboxCompTitles.add(ctKey);
     }
 
     const domainVal = normalizeCanonicalDomain(raw.domain || "", title, raw.snippet || "", company);
     const id = crypto.randomUUID();
     const discAt = String(raw.discovered_at || now);
+    const cleanSnippet = stripHtmlBasic(String(raw.snippet || "")).replace(/\s+/g, " ").trim().slice(0, 600);
     stmts.push(
       env.DB.prepare(
         `INSERT INTO poller_raw_inbox
@@ -486,8 +586,8 @@ async function handlePollerStageInbox(env, body) {
           updated_at = excluded.updated_at,
           collision_merged = MAX(poller_raw_inbox.collision_merged, excluded.collision_merged),
           gemini_status = CASE
-            WHEN poller_raw_inbox.gemini_status IN ('PROMOTED', 'REJECTED') THEN poller_raw_inbox.gemini_status
-            WHEN excluded.gemini_status = 'ALREADY_LIVE' THEN 'ALREADY_LIVE'
+            WHEN poller_raw_inbox.gemini_status IN ('APPROVED_PROMOTED', 'PROMOTED', 'REJECTED') THEN poller_raw_inbox.gemini_status
+            WHEN excluded.gemini_status IN ('DUPLICATE_LIVE', 'ALREADY_LIVE') THEN 'DUPLICATE_LIVE'
             ELSE poller_raw_inbox.gemini_status
           END`
       ).bind(
@@ -496,7 +596,7 @@ async function handlePollerStageInbox(env, body) {
         domainVal,
         srcKey,
         workflowName, runnerOs, browserEngine, egressAsn,
-        String(raw.snippet || "").slice(0, 600),
+        cleanSnippet,
         discAt, winner, collisionMerged, geminiStatus, now
       )
     );
@@ -557,10 +657,14 @@ async function handlePollerLivenessReport(env, ctx, body) {
   const readyD1OnlyKeys = [];
   const stmts = [];
 
-  // Load existing pending archive strikes for Two-Strike evaluation
-  const prevRows = await env.DB.prepare("SELECT canonical_key, strike_count, archive_status FROM poller_pending_archive").all();
+  // Load existing pending archive strikes for strict Two-Strike (distinct run_id + >=6h cooldown)
+  const prevRows = await env.DB.prepare(
+    "SELECT canonical_key, strike_count, archive_status, first_dead_at, evidence_quote, strike_1_run_id, strike_1_evidence_quote, strike_2_evidence_quote FROM poller_pending_archive"
+  ).all();
   const prevMap = new Map();
   for (const r of (prevRows.results || [])) prevMap.set(String(r.canonical_key), r);
+  const nowMs = Date.now();
+  let blockedCooldown = 0;
 
   for (const item of results) {
     const cKey = String(item.canonical_key || item.id || "").trim();
@@ -582,24 +686,27 @@ async function handlePollerLivenessReport(env, ctx, body) {
     if (!DEAD_SET.has(verdict)) continue;
 
     const prev = prevMap.get(cKey);
-    const nextStrikes = (prev && prev.archive_status !== "FALSE_POSITIVE_CLEARED") ? Number(prev.strike_count || 0) + 1 : 1;
+    const tr = evaluateTwoStrikeTransition(prev, runId, item.evidence_quote || verdict, nowMs);
+    if (tr.blocked_reason) blockedCooldown++;
     const inSheet = item.in_gemini_sheet ? 1 : 0;
-    const nextStatus = nextStrikes >= 2 ? "READY_FOR_ARCHIVE" : "STRIKE_1";
 
-    if (nextStrikes >= 2 && inSheet === 0 && (!prev || prev.archive_status !== "ARCHIVED_D1")) {
+    if (tr.strike_count >= 2 && inSheet === 0 && (!prev || prev.archive_status !== "ARCHIVED_D1")) {
       readyD1OnlyKeys.push(cKey);
     }
 
     stmts.push(
       env.DB.prepare(
         `INSERT INTO poller_pending_archive
-          (canonical_key, job_id, company, title, url, final_url, host, in_gemini_sheet, verdict, confidence, evidence_quote, strike_count, first_dead_at, last_dead_at, runner_os, browser_engine, archive_status, synced_to_sheet_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
+          (canonical_key, job_id, company, title, url, final_url, host, in_gemini_sheet, verdict, confidence, evidence_quote, strike_count, strike_1_run_id, strike_1_evidence_quote, strike_2_evidence_quote, first_dead_at, last_dead_at, runner_os, browser_engine, archive_status, synced_to_sheet_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
          ON CONFLICT(canonical_key) DO UPDATE SET
           verdict = excluded.verdict,
           final_url = excluded.final_url,
           evidence_quote = excluded.evidence_quote,
           strike_count = excluded.strike_count,
+          strike_1_run_id = excluded.strike_1_run_id,
+          strike_1_evidence_quote = excluded.strike_1_evidence_quote,
+          strike_2_evidence_quote = excluded.strike_2_evidence_quote,
           last_dead_at = excluded.last_dead_at,
           archive_status = CASE
             WHEN poller_pending_archive.archive_status IN ('ARCHIVED_D1', 'ARCHIVED_BY_GEMINI') THEN poller_pending_archive.archive_status
@@ -614,7 +721,8 @@ async function handlePollerLivenessReport(env, ctx, body) {
         cKey, String(item.id || "").slice(0, 80), String(item.company || "").slice(0, 120),
         String(item.title || "").slice(0, 200), url.slice(0, 600), String(item.final_url || "").slice(0, 600),
         String(item.host || "").slice(0, 120), inSheet, verdict, String(item.confidence || "HIGH").slice(0, 20),
-        String(item.evidence_quote || "").slice(0, 300), nextStrikes, now, now, runnerOs, browserEngine, nextStatus, now
+        tr.evidence_quote, tr.strike_count, tr.strike_1_run_id, tr.strike_1_evidence_quote, tr.strike_2_evidence_quote,
+        prev?.first_dead_at || now, now, runnerOs, browserEngine, tr.archive_status, now
       )
     );
     strikesRecorded++;
@@ -671,7 +779,46 @@ async function handlePollerLivenessReport(env, ctx, body) {
     }
   }
 
-  return { ok: true, strikes_recorded: strikesRecorded, cleared_recovered: clearedRecovered, archived_d1_only: archivedD1Only, telemetry_logged: telemetry.length };
+  return { ok: true, strikes_recorded: strikesRecorded, blocked_cooldown: blockedCooldown, cleared_recovered: clearedRecovered, archived_d1_only: archivedD1Only, telemetry_logged: telemetry.length };
+}
+
+async function handlePollerGeminiAck(env, body) {
+  await ensureStagingTables(env);
+  const now = new Date().toISOString();
+  const inboxUpdates = Array.isArray(body?.inbox_updates) ? body.inbox_updates.slice(0, 400) : [];
+  const archiveUpdates = Array.isArray(body?.archive_updates) ? body.archive_updates.slice(0, 300) : [];
+  const stmts = [];
+
+  for (const u of inboxUpdates) {
+    const ck = String(u?.canonical_key || "").trim();
+    if (!ck) continue;
+    const normSt = normalizeGeminiInboxStatus(u?.gemini_status);
+    if (normSt === "PENDING") continue;
+    const notes = String(u?.gemini_notes || "").trim().slice(0, 300);
+    const promotedAt = normSt === "APPROVED_PROMOTED" ? now : "";
+    stmts.push(
+      env.DB.prepare(
+        `UPDATE poller_raw_inbox
+         SET gemini_status = ?, gemini_notes = ?, promoted_at = CASE WHEN ? != '' THEN ? ELSE promoted_at END, updated_at = ?
+         WHERE LOWER(canonical_key) = LOWER(?)`
+      ).bind(normSt, notes, promotedAt, promotedAt, now, ck)
+    );
+  }
+
+  for (const a of archiveUpdates) {
+    const ck = String(a?.canonical_key || "").trim();
+    const st = String(a?.archive_status || "").trim().toUpperCase();
+    if (!ck || !["ARCHIVED_BY_GEMINI", "FALSE_POSITIVE_CLEARED", "ARCHIVED_D1"].includes(st)) continue;
+    stmts.push(
+      env.DB.prepare("UPDATE poller_pending_archive SET archive_status = ?, updated_at = ? WHERE LOWER(canonical_key) = LOWER(?)")
+        .bind(st, now, ck)
+    );
+  }
+
+  for (let i = 0; i < stmts.length; i += 30) {
+    await env.DB.batch(stmts.slice(i, i + 30));
+  }
+  return { ok: true, ack_inbox: inboxUpdates.length, ack_archive: archiveUpdates.length };
 }
 
 async function handlePollerExportForGemini(env) {
@@ -687,10 +834,10 @@ async function handlePollerExportForGemini(env) {
       "SELECT * FROM poller_telemetry_runs WHERE (synced_to_sheet_at = '' OR synced_to_sheet_at IS NULL) ORDER BY id DESC LIMIT 250"
     ).all(),
     env.DB.prepare(
-      "SELECT first_seen_winner AS key_name, COUNT(*) AS total_count, SUM(CASE WHEN gemini_status='PROMOTED' THEN 1 ELSE 0 END) AS promoted_count, SUM(collision_merged) AS collision_count FROM poller_raw_inbox GROUP BY first_seen_winner"
+      "SELECT first_seen_winner AS key_name, COUNT(*) AS total_count, SUM(CASE WHEN gemini_status IN ('APPROVED_PROMOTED','PROMOTED') THEN 1 ELSE 0 END) AS promoted_count, SUM(collision_merged) AS collision_count FROM poller_raw_inbox GROUP BY first_seen_winner"
     ).all(),
     env.DB.prepare(
-      "SELECT gemini_status AS key_name, COUNT(*) AS total_count FROM poller_raw_inbox GROUP BY gemini_status"
+      "SELECT CASE WHEN gemini_status IN ('APPROVED_PROMOTED','PROMOTED') THEN 'APPROVED_PROMOTED' WHEN gemini_status IN ('DUPLICATE_LIVE','ALREADY_LIVE') THEN 'DUPLICATE_LIVE' WHEN gemini_status IN ('REJECTED','REJECTED_EXISTING') THEN 'REJECTED' ELSE 'PENDING' END AS key_name, COUNT(*) AS total_count FROM poller_raw_inbox GROUP BY key_name"
     ).all(),
     env.DB.prepare(
       "SELECT (runner_os || ' / ' || browser_engine) AS key_name, COUNT(*) AS total_count, SUM(net_new) AS net_new_sum, SUM(blocked_count) AS blocked_sum FROM poller_telemetry_runs GROUP BY runner_os, browser_engine"
@@ -927,16 +1074,27 @@ function hostMatches(host, list) {
 
 function normalizePrimarySource(rawSource, url = "") {
   const s = String(rawSource || "").trim();
-  if (/^drushim(?:\s+il)?$/i.test(s)) return "Drushim IL";
+  if (/^(?:pw:)?drushim(?:http)?(?:\s+il|[:_].*)?$/i.test(s)) return "Drushim IL";
   if (/comeet/i.test(s)) return "Comeet";
-  if (/^sqlink(?:\s+careers)?$/i.test(s)) return "SQLink";
-  if (/^amazon\s+jobs\b/i.test(s)) return "Amazon Jobs";
+  if (/^(?:pw:)?sqlink(?:\s+careers|_.*)?$/i.test(s)) return "SQLink";
+  if (/^(?:amazon\s+jobs\b|amazon_il_api)/i.test(s)) return "Amazon Jobs";
+  if (/^microsoft_il_api/i.test(s)) return "Microsoft Careers";
   if (/^ashby\b/i.test(s)) return "Ashby";
   if (/greenhouse/i.test(s)) return "Greenhouse";
-  if (/^(?:linkedin\s*\(muse\)|gmail\s+alert\s*\(linkedin\))$/i.test(s)) return "LinkedIn";
+  if (/^lever:/i.test(s)) return "Lever";
+  if (/^smartrecruiters:/i.test(s)) return "SmartRecruiters";
+  if (/^workable:/i.test(s)) return "Workable";
+  if (/^teamtailor:/i.test(s)) return "Teamtailor";
+  if (/^workdaypw:/i.test(s)) return "Workday";
+  if (/^(?:linkedinguest:|li_s\d+:|linkedin\s*\(muse\)|gmail\s+alert\s*\(linkedin\))/i.test(s)) return "LinkedIn";
+  if (/^vc:/i.test(s)) return "VC Getro";
+  if (/^pw:matrix$/i.test(s)) return "Matrix";
+  if (/^pw:nesstech$/i.test(s)) return "Ness";
+  if (/^pw:elbit$/i.test(s)) return "Elbit";
+  if (/^pw:sahbak$/i.test(s)) return "Sahbak";
   if (/^apple\s+careers\b/i.test(s)) return "Apple Careers";
-  if (/^got\s*friends\b/i.test(s)) return "GotFriends";
-  if (/^telegram\s*\(/i.test(s)) return s.replace(/\s+/g, " ");
+  if (/^(?:pw:)?got\s*friends\b/i.test(s)) return "GotFriends";
+  if (/^telegram\s*[:(]/i.test(s)) return s.replace(/\s+/g, " ");
   if (!s && url) return normalizePrimarySource(inferPublisherName(url, ""), "");
   return s || "Direct";
 }
@@ -1925,8 +2083,10 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
         ? "published"
         : "pending_enrich";
       const discRaw = String(raw.discovered_at || raw.first_seen_at || "").trim();
-      const firstSeenIso = (discRaw && !Number.isNaN(Date.parse(discRaw.replace(" ", "T"))))
-        ? new Date(Date.parse(discRaw.replace(" ", "T"))).toISOString()
+      const parsedDiscMs = discRaw ? Date.parse(discRaw.replace(" ", "T")) : NaN;
+      // Clamp future timestamps (e.g., IST local strings parsed as UTC +2h ahead) to `now`
+      const firstSeenIso = (!Number.isNaN(parsedDiscMs) && parsedDiscMs <= Date.now() + 5 * 60 * 1000)
+        ? new Date(parsedDiscMs).toISOString()
         : now;
       const insSourcesJson = JSON.stringify(initSources);
       const insSourceUrlsJson = JSON.stringify(sourceUrls);
@@ -3304,7 +3464,7 @@ export async function pruneStaleSheetJobs(
     const sources = Array.isArray(parsedSources) ? parsedSources : [];
     const isSheetManaged =
       sources.includes("Gemini Sheet") ||
-      !sources.includes("Direct ATS Harvester");
+      sources.includes("Gemini AI Scan");
 
     if (isSheetManaged) {
       let stillInSheet =
@@ -4901,6 +5061,17 @@ export default {
         let body;
         try { body = await readBoundedJson(request, 262144); } catch { return json({ ok: false, error: "Invalid JSON body" }, 400, request, env); }
         const res = await handlePollerMarkSynced(env, body);
+        return json(res, 200, request, env);
+      }
+
+      // STRICT ADMIN/BRIDGE-ONLY GEMINI ACK (v16.5.2 — Bidirectional Staging Sync keyed by canonical_key)
+      if (path === "/api/poller/gemini-ack" && request.method === "POST") {
+        if (!(await isValidBridgeOrIngestAuth(request, env))) {
+          return json({ ok: false, error: "Unauthorized" }, 401, request, env);
+        }
+        let body;
+        try { body = await readBoundedJson(request, 262144); } catch { return json({ ok: false, error: "Invalid JSON body" }, 400, request, env); }
+        const res = await handlePollerGeminiAck(env, body);
         return json(res, 200, request, env);
       }
 

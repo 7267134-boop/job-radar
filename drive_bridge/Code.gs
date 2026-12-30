@@ -35,18 +35,6 @@ function syncPollerStagingHub_() {
   if (!cfg.secret || !cfg.stagingSheetId || !cfg.workerApiUrl) {
     return { ok: false, error: "Missing BRIDGE_SECRET, STAGING_SHEET_ID, or WORKER_API_URL" };
   }
-  const exportUrl = cfg.workerApiUrl.replace(/\/+$/, "") + "/api/poller/export-for-gemini";
-  const resp = UrlFetchApp.fetch(exportUrl, {
-    method: "get",
-    headers: { "X-Bridge-Secret": cfg.secret },
-    muteHttpExceptions: true,
-  });
-  if (resp.getResponseCode() !== 200) {
-    return { ok: false, status: resp.getResponseCode(), error: resp.getContentText().slice(0, 300) };
-  }
-  const data = JSON.parse(resp.getContentText() || "{}");
-  if (!data.ok) return { ok: false, error: data.error || "export failed" };
-
   const ss = SpreadsheetApp.openById(cfg.stagingSheetId);
   const inboxTab = getOrCreateStagingTab_(ss, "Raw_Poller_Inbox", [
     "discovered_at_utc", "canonical_key", "company", "title", "location", "domain", "url",
@@ -65,6 +53,55 @@ function syncPollerStagingHub_() {
   const sumTab = getOrCreateStagingTab_(ss, "Attribution_Summary", [
     "metric_group", "key_name", "total_count", "net_new_or_live", "blocked_or_dead", "updated_at_utc"
   ]);
+
+  // Step 1 (Bidirectional Ack by canonical_key — ZERO row-shift risk!):
+  // Push Gemini's Sheet decisions (APPROVED_PROMOTED / DUPLICATE_LIVE / REJECTED / ARCHIVED_BY_GEMINI) back to D1 BEFORE exporting summary
+  const inboxUpdates = [];
+  if (inboxTab.getLastRow() > 1) {
+    const vals = inboxTab.getRange(2, 1, inboxTab.getLastRow() - 1, 16).getValues();
+    vals.forEach((row) => {
+      const ck = String(row[1] || "").trim();
+      const st = String(row[14] || "").trim().toUpperCase();
+      const notes = String(row[15] || "").trim();
+      if (ck && st && st !== "PENDING") {
+        inboxUpdates.push({ canonical_key: ck, gemini_status: st, gemini_notes: notes });
+      }
+    });
+  }
+  const archiveUpdates = [];
+  if (archTab.getLastRow() > 1) {
+    const aVals = archTab.getRange(2, 1, archTab.getLastRow() - 1, 13).getValues();
+    aVals.forEach((row) => {
+      const ck = String(row[1] || "").trim();
+      const st = String(row[11] || "").trim().toUpperCase();
+      if (ck && (st === "ARCHIVED_BY_GEMINI" || st === "FALSE_POSITIVE_CLEARED")) {
+        archiveUpdates.push({ canonical_key: ck, archive_status: st });
+      }
+    });
+  }
+  if (inboxUpdates.length > 0 || archiveUpdates.length > 0) {
+    const ackUrl = cfg.workerApiUrl.replace(/\/+$/, "") + "/api/poller/gemini-ack";
+    UrlFetchApp.fetch(ackUrl, {
+      method: "post",
+      contentType: "application/json",
+      headers: { "X-Bridge-Secret": cfg.secret },
+      payload: JSON.stringify({ inbox_updates: inboxUpdates, archive_updates: archiveUpdates }),
+      muteHttpExceptions: true,
+    });
+  }
+
+  // Step 2: Now export fresh unsynced rows & updated cumulative Attribution_Summary from Worker
+  const exportUrl = cfg.workerApiUrl.replace(/\/+$/, "") + "/api/poller/export-for-gemini";
+  const resp = UrlFetchApp.fetch(exportUrl, {
+    method: "get",
+    headers: { "X-Bridge-Secret": cfg.secret },
+    muteHttpExceptions: true,
+  });
+  if (resp.getResponseCode() !== 200) {
+    return { ok: false, status: resp.getResponseCode(), error: resp.getContentText().slice(0, 300) };
+  }
+  const data = JSON.parse(resp.getContentText() || "{}");
+  if (!data.ok) return { ok: false, error: data.error || "export failed" };
 
   const inboxIds = [];
   const inboxRows = (data.pending_inbox || []).map((r) => {
@@ -111,15 +148,17 @@ function syncPollerStagingHub_() {
     if (excess > 0) telTab.deleteRows(2, excess);
   }
 
-  // Refresh Attribution_Summary tab atomically
+  // Refresh Attribution_Summary tab atomically (clear ALL previous rows including stale tails)
   const nowIso = data.generated_at_utc || new Date().toISOString();
   const sum = data.attribution_summary || {};
   const sumRows = [];
-  (sum.winners || []).forEach((w) => sumRows.push(["first_seen_winner", w.key_name, w.total_count || 0, w.promoted_count || 0, w.collision_count || 0, nowIso]));
-  (sum.inbox_statuses || []).forEach((s) => sumRows.push(["inbox_status", s.key_name, s.total_count || 0, 0, 0, nowIso]));
-  (sum.by_runner_browser || []).forEach((rb) => sumRows.push(["runner_browser", rb.key_name, rb.total_count || 0, rb.net_new_sum || 0, rb.blocked_sum || 0, nowIso]));
+  (sum.winners || []).forEach((w) => sumRows.push(["first_seen_winner_cumulative", w.key_name, w.total_count || 0, w.promoted_count || 0, w.collision_count || 0, nowIso]));
+  (sum.inbox_statuses || []).forEach((s) => sumRows.push(["inbox_status_cumulative", s.key_name, s.total_count || 0, 0, 0, nowIso]));
+  (sum.by_runner_browser || []).forEach((rb) => sumRows.push(["runner_browser_cumulative", rb.key_name, rb.total_count || 0, rb.net_new_sum || 0, rb.blocked_sum || 0, nowIso]));
+  if (sumTab.getLastRow() > 1) {
+    sumTab.getRange(2, 1, sumTab.getLastRow() - 1, 6).clearContent();
+  }
   if (sumRows.length > 0) {
-    if (sumTab.getLastRow() > 1) sumTab.getRange(2, 1, sumTab.getLastRow() - 1, 6).clearContent();
     sumTab.getRange(2, 1, sumRows.length, 6).setValues(sumRows);
   }
 

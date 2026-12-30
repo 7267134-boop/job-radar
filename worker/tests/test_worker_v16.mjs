@@ -22,6 +22,10 @@ import {
   parseDrushimHebrewJob,
   isCompleteHebrewJob,
   detectDisqualifyingSeniorityOrYoe,
+  normalizeGeminiInboxStatus,
+  extractLinkedInJobId,
+  extractAmazonJobId,
+  evaluateTwoStrikeTransition,
 } from '../worker.js';
 
 function makeMockCache() {
@@ -423,4 +427,92 @@ test('Non-CS Engineering roles are strictly isolated from CS/Software while pure
   assert.equal(normalizeCanonicalDomain('Software Student / General SWE', 'תומכ/ת IT לארגון גדול ויציב', '', 'ONE Technologies'), 'IT & Helpdesk / NOC');
   assert.equal(normalizeCanonicalDomain('Software Student / General SWE', 'מפתח/ת BI', '', 'Iscar'), 'Data & BI');
   assert.equal(normalizeCanonicalDomain('Software Student / General SWE', 'Dynamics 365 CRM Deployment Specialist', '', 'abra'), 'Product / Tech Ops');
+});
+
+test('v16.5.2 Two-Strike rejects same run_id or <6h cooldown and preserves both evidence quotes', () => {
+  const existing = {
+    strike_count: 1,
+    first_dead_at: '2026-12-30T01:00:00.000Z',
+    strike_1_run_id: 'run-100',
+    strike_1_evidence_quote: 'המשרה אינה זמינה עוד',
+    evidence_quote: '[S1] המשרה אינה זמינה עוד',
+    archive_status: 'STRIKE_1',
+  };
+
+  // 1. Same run_id MUST NOT promote to Strike 2 (even if >= 6h)
+  const sameRun = evaluateTwoStrikeTransition(
+    existing,
+    'run-100',
+    '404 Not Found',
+    Date.parse('2026-12-30T09:00:00.000Z')
+  );
+  assert.equal(sameRun.promoted_to_strike2, false);
+  assert.equal(sameRun.strike_count, 1);
+  assert.equal(sameRun.archive_status, 'STRIKE_1');
+  assert.equal(sameRun.blocked_reason, 'SAME_RUN_ID');
+
+  // 2. Different run_id but < 6h gap MUST NOT promote to Strike 2
+  const tooSoon = evaluateTwoStrikeTransition(
+    existing,
+    'run-101',
+    'Position closed',
+    Date.parse('2026-12-30T05:30:00.000Z')
+  );
+  assert.equal(tooSoon.promoted_to_strike2, false);
+  assert.equal(tooSoon.strike_count, 1);
+  assert.equal(tooSoon.archive_status, 'STRIKE_1');
+  assert.equal(tooSoon.blocked_reason, 'UNDER_6H_COOLDOWN');
+
+  // 3. Different run_id AND >= 6h gap promotes to Strike 2 and preserves BOTH quotes
+  const promoted = evaluateTwoStrikeTransition(
+    existing,
+    'run-102',
+    'No longer accepting applications',
+    Date.parse('2026-12-30T07:15:00.000Z')
+  );
+  assert.equal(promoted.promoted_to_strike2, true);
+  assert.equal(promoted.strike_count, 2);
+  assert.equal(promoted.archive_status, 'READY_FOR_ARCHIVE');
+  assert.equal(promoted.strike_1_evidence_quote, 'המשרה אינה זמינה עוד');
+  assert.equal(promoted.strike_2_evidence_quote, 'No longer accepting applications');
+  assert.match(promoted.evidence_quote, /\[S1\] המשרה אינה זמינה עוד \|\| \[S2\] No longer accepting applications/);
+});
+
+test('v16.5.2 LinkedIn & Amazon numeric ID extraction catches cross-locale duplicates', () => {
+  assert.equal(
+    extractLinkedInJobId('https://il.linkedin.com/jobs/view/junior-swe-at-wiz-4505865468?trk=public'),
+    '4505865468'
+  );
+  assert.equal(
+    extractLinkedInJobId('https://www.linkedin.com/jobs/view/4505865468/'),
+    '4505865468'
+  );
+  assert.equal(
+    extractAmazonJobId('https://www.amazon.jobs/en/jobs/10594018/software-dev-intern'),
+    '10594018'
+  );
+  assert.equal(
+    extractAmazonJobId('https://www.amazon.jobs/en-gb/jobs/10594018'),
+    '10594018'
+  );
+});
+
+test('v16.5.2 Status enum normalization and v16.5 source prefix mapping', () => {
+  assert.equal(normalizeGeminiInboxStatus('PROMOTED'), 'APPROVED_PROMOTED');
+  assert.equal(normalizeGeminiInboxStatus('APPROVED_PROMOTED'), 'APPROVED_PROMOTED');
+  assert.equal(normalizeGeminiInboxStatus('ALREADY_LIVE'), 'DUPLICATE_LIVE');
+  assert.equal(normalizeGeminiInboxStatus('DUPLICATE_LIVE'), 'DUPLICATE_LIVE');
+  assert.equal(normalizeGeminiInboxStatus('REJECTED_EXISTING'), 'REJECTED');
+  assert.equal(normalizeGeminiInboxStatus('REJECTED'), 'REJECTED');
+  assert.equal(normalizeGeminiInboxStatus('PENDING'), 'PENDING');
+
+  assert.equal(normalizePrimarySource('LinkedInGuest:IL_Junior'), 'LinkedIn');
+  assert.equal(normalizePrimarySource('LI_S0:IL_Junior_SWE'), 'LinkedIn');
+  assert.equal(normalizePrimarySource('WorkdayPW:NVIDIA'), 'Workday');
+  assert.equal(normalizePrimarySource('PW:SQLink_Cyber'), 'SQLink');
+  assert.equal(normalizePrimarySource('PW:Drushim_Software'), 'Drushim IL');
+  assert.equal(normalizePrimarySource('DrushimHTTP:cat6'), 'Drushim IL');
+  assert.equal(normalizePrimarySource('VC:TLV Partners'), 'VC Getro');
+  assert.equal(normalizePrimarySource('Amazon_IL_API'), 'Amazon Jobs');
+  assert.equal(normalizePrimarySource('Microsoft_IL_API'), 'Microsoft Careers');
 });
