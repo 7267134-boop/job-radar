@@ -13,6 +13,7 @@ const STORAGE_KEYS = [
   "jr_search_presets_v10",
   "jr_seen_jobs_v10",
   "jr_unread_alerts_v10",
+  "jr_unseen_badge_ids_v10",
   "jr_last_ack_at_v10",
   "jr_notif_stats_v10",
   "jr_batch_v10",
@@ -515,23 +516,25 @@ function isQuietHours(cfg) {
 }
 
 async function updateBadge() {
-  const st = await getStore(["jr_unread_alerts_v10", "jr_batch_v10"]);
+  const st = await getStore(["jr_unseen_badge_ids_v10", "jr_batch_v10"]);
   const batch = st.jr_batch_v10;
   if (batch && batch.status === "RUNNING" && Array.isArray(batch.jobs) && batch.jobs.length) {
     chrome.action.setBadgeText({ text: `${batch.current_index + 1}/${batch.jobs.length}` });
     chrome.action.setBadgeBackgroundColor({ color: "#0284c7" });
     return;
   }
-  const unread = Array.isArray(st.jr_unread_alerts_v10) ? st.jr_unread_alerts_v10.length : 0;
-  chrome.action.setBadgeText({ text: unread > 0 ? String(Math.min(unread, 99)) : "" });
+  const unseenCount = Array.isArray(st.jr_unseen_badge_ids_v10) ? st.jr_unseen_badge_ids_v10.length : 0;
+  chrome.action.setBadgeText({ text: unseenCount > 0 ? String(Math.min(unseenCount, 99)) : "" });
   chrome.action.setBadgeBackgroundColor({ color: "#f97316" });
 }
 
 // Real-Time Job Alerts Polling (Cloudflare API ONLY — Zero Browser Scraping — Strictly Since Last Ack!)
-async function pollJobsForAlerts(manual = false) {
+async function pollJobsForAlerts(manual = false, opts = {}) {
+  const suppressNotif = Boolean(opts && opts.suppressNotif);
+  const markSeen = Boolean(opts && opts.markSeen);
   const st = await getStore([
     "jr_profile_v98", "jr_settings_v10", "jr_auth_v10", "jr_seen_jobs_v10",
-    "jr_unread_alerts_v10", "jr_applied_v10", "jr_hide_rules_v10",
+    "jr_unread_alerts_v10", "jr_unseen_badge_ids_v10", "jr_applied_v10", "jr_hide_rules_v10",
     "jr_last_ack_at_v10", "jr_notif_stats_v10"
   ]);
   const cfg = { ...S.DEFAULT_SETTINGS, ...(st.jr_settings_v10 || {}) };
@@ -644,6 +647,16 @@ async function pollJobsForAlerts(manual = false) {
     if (unread.length >= 80) break;
   }
 
+  // Track unseen badge IDs separately from the visible popup list so opening the popup clears the count without emptying the list!
+  const existingUnseenIds = Array.isArray(st.jr_unseen_badge_ids_v10) ? st.jr_unseen_badge_ids_v10 : [];
+  const nextUnseenSet = markSeen ? new Set() : new Set(existingUnseenIds);
+  if (!markSeen) {
+    for (const item of freshMatches) {
+      if (item && item.id) nextUnseenSet.add(item.id);
+    }
+  }
+  const nextUnseenIds = Array.from(nextUnseenSet).slice(-80);
+
   // Track daily reminder quota (Israel date) + minJobsPerNotif + maxJobsPerDigest
   const todayKey = getIsraelDateKey();
   const prevStats = st.jr_notif_stats_v10 || { dateKey: todayKey, count: 0 };
@@ -654,17 +667,17 @@ async function pollJobsForAlerts(manual = false) {
   const underDailyQuota = maxPerDay === 0 || notifStats.count < maxPerDay;
 
   let notified = false;
-  if (freshMatches.length && unread.length >= minJobsTrigger && underDailyQuota && !isQuietHours(cfg)) {
-    const shownCount = Math.min(unread.length, maxDigest);
+  if (!suppressNotif && freshMatches.length && nextUnseenIds.length >= minJobsTrigger && underDailyQuota && !isQuietHours(cfg)) {
+    const shownCount = Math.min(nextUnseenIds.length, maxDigest);
     const top = freshMatches[0];
     const extraNames = freshMatches.slice(1, Math.min(3, shownCount)).map((x) => x.company).filter(Boolean).join(", ");
     chrome.notifications.create(`jr_job::${top.id}`, {
       type: "basic",
       iconUrl: chrome.runtime.getURL("icons/icon128.png"),
-      title: unread.length === 1
+      title: nextUnseenIds.length === 1
         ? `🎯 ${top.score}% התאמה • ${top.company}`
-        : `🎯 ${unread.length} משרות חדשות מאז העדכון האחרון!`,
-      message: unread.length === 1
+        : `🎯 ${nextUnseenIds.length} משרות חדשות מאז העדכון האחרון!`,
+      message: nextUnseenIds.length === 1
         ? `${top.title} (${top.location}${top.distKm != null ? ` • ~${top.distKm} ק"מ` : ""})`
         : `${top.title} (${top.company})${extraNames ? ` + ${extraNames}` : ""} • לחץ בתוסף לצפייה בפרטים`,
       buttons: [{ title: "פתח אתר Job Radar" }, { title: "התעלם" }],
@@ -674,15 +687,29 @@ async function pollJobsForAlerts(manual = false) {
     notified = true;
   }
 
-  await setStore({
+  const nextStore = {
     jr_seen_jobs_v10: seenArr,
     jr_unread_alerts_v10: unread,
+    jr_unseen_badge_ids_v10: nextUnseenIds,
     jr_notif_stats_v10: notifStats,
     jr_last_poll_v10: Date.now()
-  });
+  };
+  if (markSeen) {
+    nextStore.jr_last_ack_at_v10 = Date.now();
+  }
+  await setStore(nextStore);
   await updateBadge();
 
-  return { ok: true, found: freshMatches.length, unreadTotal: unread.length, totalChecked: jobs.length, notified, notifsToday: notifStats.count };
+  return {
+    ok: true,
+    found: freshMatches.length,
+    unreadTotal: unread.length,
+    unseenCount: nextUnseenIds.length,
+    lastAckAt: nextStore.jr_last_ack_at_v10 || lastAckAt,
+    totalChecked: jobs.length,
+    notified,
+    notifsToday: notifStats.count
+  };
 }
 
 chrome.alarms.onAlarm.addListener((alarm) => {
@@ -696,11 +723,12 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 chrome.notifications.onButtonClicked.addListener(async (notifId, btnIdx) => {
   if (!notifId.startsWith("jr_job::")) return;
   const jid = notifId.slice("jr_job::".length);
-  const st = await getStore(["jr_unread_alerts_v10"]);
+  const st = await getStore(["jr_unread_alerts_v10", "jr_unseen_badge_ids_v10"]);
   const list = Array.isArray(st.jr_unread_alerts_v10) ? st.jr_unread_alerts_v10 : [];
+  const unseen = Array.isArray(st.jr_unseen_badge_ids_v10) ? st.jr_unseen_badge_ids_v10 : [];
   const item = list.find((x) => x.id === jid);
   const next = list.filter((x) => x.id !== jid);
-  await setStore({ jr_unread_alerts_v10: next });
+  await setStore({ jr_unread_alerts_v10: next, jr_unseen_badge_ids_v10: unseen.filter((id) => id !== jid) });
   await updateBadge();
   chrome.notifications.clear(notifId);
 
@@ -712,10 +740,11 @@ chrome.notifications.onButtonClicked.addListener(async (notifId, btnIdx) => {
 chrome.notifications.onClicked.addListener(async (notifId) => {
   if (!notifId.startsWith("jr_job::")) return;
   const jid = notifId.slice("jr_job::".length);
-  const st = await getStore(["jr_unread_alerts_v10"]);
+  const st = await getStore(["jr_unread_alerts_v10", "jr_unseen_badge_ids_v10"]);
   const list = Array.isArray(st.jr_unread_alerts_v10) ? st.jr_unread_alerts_v10 : [];
+  const unseen = Array.isArray(st.jr_unseen_badge_ids_v10) ? st.jr_unseen_badge_ids_v10 : [];
   const item = list.find((x) => x.id === jid);
-  await setStore({ jr_unread_alerts_v10: list.filter((x) => x.id !== jid) });
+  await setStore({ jr_unread_alerts_v10: list.filter((x) => x.id !== jid), jr_unseen_badge_ids_v10: unseen.filter((id) => id !== jid) });
   await updateBadge();
   chrome.notifications.clear(notifId);
   if (item && item.url) chrome.tabs.create({ url: item.url, active: true });
@@ -1239,9 +1268,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
 
+  if (msg.type === "JR_CLEAR_BADGE_ONLY") {
+    const patch = { jr_unseen_badge_ids_v10: [] };
+    if (msg.bumpAckAt) patch.jr_last_ack_at_v10 = Date.now();
+    setStore(patch).then(async () => {
+      await updateBadge();
+      sendResponse({ ok: true, lastAckAt: patch.jr_last_ack_at_v10 || null });
+    });
+    return true;
+  }
+
   if (msg.type === "JR_ACK_ALERTS") {
     const ackAt = Date.now();
-    setStore({ jr_last_ack_at_v10: ackAt, jr_unread_alerts_v10: [] }).then(async () => {
+    setStore({ jr_last_ack_at_v10: ackAt, jr_unread_alerts_v10: [], jr_unseen_badge_ids_v10: [] }).then(async () => {
       await updateBadge();
       sendResponse({ ok: true, lastAckAt: ackAt });
     });
@@ -1249,12 +1288,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === "JR_HIDE_JOB_FROM_EXT" && msg.job) {
-    getStore(["jr_hide_rules_v10", "jr_unread_alerts_v10"]).then(async (st) => {
+    getStore(["jr_hide_rules_v10", "jr_unread_alerts_v10", "jr_unseen_badge_ids_v10"]).then(async (st) => {
       const rules = Array.isArray(st.jr_hide_rules_v10) ? st.jr_hide_rules_v10 : [];
       const fp = `${msg.job.company || ""}||${msg.job.title || ""}||${S.cleanJobUrl(msg.job.url || "")}`;
       rules.unshift({ id: "ext_" + Date.now(), rule_type: "job_fingerprint", value: fp, created_at: new Date().toISOString() });
       const unread = (Array.isArray(st.jr_unread_alerts_v10) ? st.jr_unread_alerts_v10 : []).filter((x) => x.id !== msg.job.id);
-      await setStore({ jr_hide_rules_v10: rules.slice(0, 300), jr_unread_alerts_v10: unread });
+      const unseen = (Array.isArray(st.jr_unseen_badge_ids_v10) ? st.jr_unseen_badge_ids_v10 : []).filter((id) => id !== msg.job.id);
+      await setStore({ jr_hide_rules_v10: rules.slice(0, 300), jr_unread_alerts_v10: unread, jr_unseen_badge_ids_v10: unseen });
       await updateBadge();
       sendResponse({ ok: true, hide_count: rules.length });
     });
@@ -1287,7 +1327,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === "JR_POLL_NOW") {
-    Promise.all([pollJobsForAlerts(true), syncCompanyLogosCache(false)]).then(([res]) => sendResponse(res));
+    Promise.all([
+      pollJobsForAlerts(true, { suppressNotif: Boolean(msg.suppressNotif), markSeen: Boolean(msg.markSeen) }),
+      syncCompanyLogosCache(false)
+    ]).then(([res]) => sendResponse(res));
     return true;
   }
 
@@ -1297,7 +1340,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === "JR_UPDATE_SETTINGS") {
-    getStore(["jr_settings_v10", "jr_unread_alerts_v10", "jr_profile_v98", "jr_hide_rules_v10", "jr_applied_v10"]).then(async (st) => {
+    getStore(["jr_settings_v10", "jr_unread_alerts_v10", "jr_unseen_badge_ids_v10", "jr_profile_v98", "jr_hide_rules_v10", "jr_applied_v10"]).then(async (st) => {
       const merged = { ...S.DEFAULT_SETTINGS, ...(st.jr_settings_v10 || {}), ...(msg.settings || {}) };
       const patch = { jr_settings_v10: merged };
       // When requested (e.g. saving watchlist preferences), immediately purge irrelevant jobs from current unread list!
@@ -1307,6 +1350,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const hideRules = Array.isArray(st.jr_hide_rules_v10) ? st.jr_hide_rules_v10 : [];
         const appliedUrls = new Set((Array.isArray(st.jr_applied_v10) ? st.jr_applied_v10 : []).map((a) => S.cleanJobUrl(a.url)));
         patch.jr_unread_alerts_v10 = st.jr_unread_alerts_v10.filter((item) => jobMatchesPreferences(item, merged, originInput, hideRules, appliedUrls).ok);
+        const keptIds = new Set(patch.jr_unread_alerts_v10.map((x) => x.id));
+        if (Array.isArray(st.jr_unseen_badge_ids_v10)) {
+          patch.jr_unseen_badge_ids_v10 = st.jr_unseen_badge_ids_v10.filter((id) => keptIds.has(id));
+        }
       }
       await setStore(patch);
       await scheduleAlarms();

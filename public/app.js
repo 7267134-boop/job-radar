@@ -140,17 +140,40 @@
   let TOP_MATCH_ACTIVE = false;
   let PREV_SORT_BEFORE_TOP_MATCH = "";
 
+  const MAX_SAVED_SLOTS = 12;
+  function normalizeSavedSlots(rawSlots) {
+    const out = Array.isArray(rawSlots)
+      ? rawSlots.slice(0, MAX_SAVED_SLOTS).map((s) => (s && typeof s === "object" ? s : null))
+      : [];
+    while (out.length < 2) out.push(null);
+    return out;
+  }
   let SAVED_SEARCH_SLOTS = [null, null];
   try {
     const rawSlots = JSON.parse(localStorage.getItem("jr_saved_search_slots_v148") || "null");
     if (Array.isArray(rawSlots)) {
-      SAVED_SEARCH_SLOTS = [rawSlots[0] || null, rawSlots[1] || null];
+      SAVED_SEARCH_SLOTS = normalizeSavedSlots(rawSlots);
     }
   } catch {}
   let ACTIVE_SAVED_SLOT_IDX = -1;
   let EDITING_SLOT_IDX = 0;
   let SLOT_EDIT_EXTRAS = { companies: [], subcats: [], city: "" };
   let __cloudSearchPrefsTimer = null;
+
+  function getVisibleSlotCount() {
+    let lastFilled = -1;
+    for (let i = 0; i < SAVED_SEARCH_SLOTS.length; i++) {
+      if (SAVED_SEARCH_SLOTS[i]) lastFilled = i;
+    }
+    let count = 2;
+    while (count < MAX_SAVED_SLOTS) {
+      const rowEndFilled = Boolean(SAVED_SEARCH_SLOTS[count - 1]);
+      const hasMoreBeyond = lastFilled >= count;
+      if (rowEndFilled || hasMoreBeyond) count += 2;
+      else break;
+    }
+    return Math.min(count, MAX_SAVED_SLOTS);
+  }
 
   function applyGridDensity(density) {
     const val = ["compact", "balanced", "spacious", "list"].includes(density) ? density : "compact";
@@ -1319,7 +1342,11 @@
     chip.addEventListener("click", () => {
       SIMPLE_TRACK_GROUP = chip.dataset.trackGroup || "";
       SELECTED_SUBCATS.clear();
+      ACTIVE_SAVED_SLOT_IDX = -1;
+      ACTIVE_PRESET_ID = "";
       document.querySelectorAll("#simpleTrackChips .track-chip").forEach((c) => c.classList.toggle("active", c === chip));
+      if (typeof renderSearchPresetsUI === "function") renderSearchPresetsUI();
+      if (typeof renderSavedSlotsUI === "function") renderSavedSlotsUI();
       renderJobs();
     });
   });
@@ -1610,7 +1637,7 @@
       try { localStorage.setItem("jr_top_match_threshold_v14", String(cloudTm)); } catch {}
     }
     if (Array.isArray(USER.profile?.saved_search_slots)) {
-      SAVED_SEARCH_SLOTS = [USER.profile.saved_search_slots[0] || null, USER.profile.saved_search_slots[1] || null];
+      SAVED_SEARCH_SLOTS = normalizeSavedSlots(USER.profile.saved_search_slots);
       try { localStorage.setItem("jr_saved_search_slots_v148", JSON.stringify(SAVED_SEARCH_SLOTS)); } catch {}
     } else if (SAVED_SEARCH_SLOTS.some(Boolean)) {
       syncUserSearchPrefsToCloud(true);
@@ -1959,26 +1986,32 @@
     if (typeof window.__jrAutoSyncExt === "function") window.__jrAutoSyncExt(true);
   };
 
-  window.resetAllFilters = () => {
-    document.getElementById("fSearch").value = "";
-    document.getElementById("fSort").value = "first_seen_desc";
-    document.getElementById("fMinScore").value = "0";
-    document.getElementById("fDomain").value = "";
-    document.getElementById("fLevel").value = "";
-    document.getElementById("fStage").value = "todo";
-    document.getElementById("fLocation").value = "";
-    document.getElementById("fWorkMode").value = "";
-    document.getElementById("fSource").value = "";
-    document.getElementById("tDirectOnly").checked = false;
-    document.getElementById("tHideAgency").checked = false;
-    document.getElementById("tHideGhosts").checked = false;
-    if (document.getElementById("fCompany")) document.getElementById("fCompany").value = "";
-    if (document.getElementById("fRadiusKm")) document.getElementById("fRadiusKm").value = "0";
-    if (document.getElementById("fScope")) document.getElementById("fScope").value = "";
-    if (document.getElementById("fMaxAge")) document.getElementById("fMaxAge").value = "0";
-    if (document.getElementById("fLang")) document.getElementById("fLang").value = "";
-    if (document.getElementById("tSearchFullText")) document.getElementById("tSearchFullText").checked = true;
-    if (document.getElementById("tNoGpaGate")) document.getElementById("tNoGpaGate").checked = false;
+  function resetFilterControlsState(skipUiSync = false) {
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = v; };
+    setVal("fSearch", "");
+    setVal("fSort", "first_seen_desc");
+    setVal("fMinScore", "0");
+    setVal("fDomain", "");
+    setVal("fLevel", "");
+    setVal("fStage", "todo");
+    setVal("fLocation", "");
+    setVal("fWorkMode", "");
+    setVal("fSource", "");
+    setVal("fCompany", "");
+    setVal("fRadiusKm", "0");
+    setVal("fScope", "");
+    setVal("fMaxAge", "0");
+    setVal("fLang", "");
+    setVal("fAddedFrom", "");
+    setVal("fAddedTo", "");
+    setChk("tDirectOnly", false);
+    setChk("tHideAgency", false);
+    setChk("tHideGhosts", false);
+    setChk("tGlobalIl", false);
+    setChk("tSearchFullText", true);
+    setChk("tNoGpaGate", false);
+    setChk("locIncludeRemote", true);
     SIMPLE_TRACK_GROUP = "";
     SELECTED_COMPANIES.clear();
     SELECTED_SUBCATS.clear();
@@ -1988,23 +2021,25 @@
     FIRST_SEEN_DAYS = 0;
     ADDED_FROM = "";
     ADDED_TO = "";
-    if (document.getElementById("fAddedFrom")) document.getElementById("fAddedFrom").value = "";
-    if (document.getElementById("fAddedTo")) document.getElementById("fAddedTo").value = "";
     LOC_INCLUDE_REMOTE = true;
     ACTIVE_PRESET_ID = "";
     TOP_MATCH_ACTIVE = false;
     PREV_SORT_BEFORE_TOP_MATCH = "";
     ACTIVE_SAVED_SLOT_IDX = -1;
-    const incRem = document.getElementById("locIncludeRemote");
-    if (incRem) incRem.checked = true;
-    document.querySelectorAll("#simpleTrackChips .track-chip").forEach((c) => c.classList.toggle("active", (c.dataset.trackGroup || "") === ""));
-    updateCompanyTriggerUI();
-    if (typeof syncMultiPillUI === "function") syncMultiPillUI();
-    if (typeof updateLocTriggerUI === "function") updateLocTriggerUI();
-    if (typeof renderSearchPresetsUI === "function") renderSearchPresetsUI();
-    if (typeof updateTopMatchUI === "function") updateTopMatchUI();
-    if (typeof renderSavedSlotsUI === "function") renderSavedSlotsUI();
-    if (window.v98SyncAllCustomSelects) window.v98SyncAllCustomSelects();
+    if (!skipUiSync) {
+      document.querySelectorAll("#simpleTrackChips .track-chip").forEach((c) => c.classList.toggle("active", (c.dataset.trackGroup || "") === ""));
+      updateCompanyTriggerUI();
+      if (typeof syncMultiPillUI === "function") syncMultiPillUI();
+      if (typeof updateLocTriggerUI === "function") updateLocTriggerUI();
+      if (typeof renderSearchPresetsUI === "function") renderSearchPresetsUI();
+      if (typeof updateTopMatchUI === "function") updateTopMatchUI();
+      if (typeof renderSavedSlotsUI === "function") renderSavedSlotsUI();
+      if (window.v98SyncAllCustomSelects) window.v98SyncAllCustomSelects();
+    }
+  }
+
+  window.resetAllFilters = () => {
+    resetFilterControlsState(false);
     renderJobs();
   };
   document.getElementById("resetFiltersBtn").onclick = window.resetAllFilters;
@@ -2054,6 +2089,11 @@
     const noGpaGate = document.getElementById("tNoGpaGate")?.checked || false;
 
     const hasCustomFilter = Boolean(q || SIMPLE_TRACK_GROUP || SELECTED_COMPANIES.size > 0 || SELECTED_SUBCATS.size > 0 || FIRST_SEEN_DAYS > 0 || ADDED_FROM || ADDED_TO || sortBy !== "first_seen_desc" || effectiveMinScore > 0 || TOP_MATCH_ACTIVE || ACTIVE_SAVED_SLOT_IDX >= 0 || dom || lvl || locFilter || radiusKm > 0 || scopeFilter || workModeFilter || stageF !== "todo" || src || compFilter || maxAgeDays > 0 || langFilter || directOnly || hideAgency || hideGhosts || !searchFullText || noGpaGate);
+    const heroTotalBtn = document.getElementById("heroTotalWrap");
+    if (heroTotalBtn) {
+      const isShowingAllOpen = !hasCustomFilter && !TOP_MATCH_ACTIVE && ACTIVE_SAVED_SLOT_IDX < 0 && !ACTIVE_PRESET_ID;
+      heroTotalBtn.classList.toggle("active", isShowingAllOpen);
+    }
     document.getElementById("resetFiltersBtn").style.display = hasCustomFilter ? "inline-flex" : "none";
     const rsb = document.getElementById("resetFiltersSimpleBtn");
     if (rsb) rsb.style.display = (q || SIMPLE_TRACK_GROUP || SELECTED_COMPANIES.size > 0 || SELECTED_SUBCATS.size > 0 || FIRST_SEEN_DAYS > 0 || dom || radiusKm > 0 || workModeFilter) ? "inline-flex" : "none";
@@ -4979,6 +5019,7 @@
   }
   function applyPreset(pre) {
     if (!pre) return;
+    resetFilterControlsState(true);
     ACTIVE_PRESET_ID = pre.id;
     const set = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.value = String(v); };
     set("fSearch", pre.q || "");
@@ -5001,9 +5042,13 @@
     set("fMinScore", pre.minScore || "0");
     set("fMaxAge", pre.maxAge || "0");
     set("fSort", pre.sort || "first_seen_desc");
+    updateCompanyTriggerUI();
     syncMultiPillUI();
     updateLocTriggerUI();
+    updateTopMatchUI();
+    renderSavedSlotsUI();
     renderSearchPresetsUI();
+    if (window.v98SyncAllCustomSelects) window.v98SyncAllCustomSelects();
     renderJobs();
   }
   function renderSearchPresetsUI() {
@@ -5366,18 +5411,20 @@
 
   function toggleTopMatchFilter(forceState) {
     const next = typeof forceState === "boolean" ? forceState : !TOP_MATCH_ACTIVE;
-    const sortEl = document.getElementById("fSort");
-    if (next && !TOP_MATCH_ACTIVE) {
-      PREV_SORT_BEFORE_TOP_MATCH = sortEl ? sortEl.value : "";
+    if (next) {
+      // Clear any previous saved search, preset, category or filters so Top Match runs cleanly on ALL open jobs
+      resetFilterControlsState(true);
+      const sortEl = document.getElementById("fSort");
       if (sortEl) sortEl.value = "score";
-    } else if (!next && TOP_MATCH_ACTIVE) {
-      if (sortEl && PREV_SORT_BEFORE_TOP_MATCH && sortEl.value === "score") {
-        sortEl.value = PREV_SORT_BEFORE_TOP_MATCH;
-      }
-      PREV_SORT_BEFORE_TOP_MATCH = "";
+      TOP_MATCH_ACTIVE = true;
+    } else {
+      resetFilterControlsState(true);
     }
-    TOP_MATCH_ACTIVE = next;
-    ACTIVE_SAVED_SLOT_IDX = -1;
+    document.querySelectorAll("#simpleTrackChips .track-chip").forEach((c) => c.classList.toggle("active", (c.dataset.trackGroup || "") === ""));
+    updateCompanyTriggerUI();
+    if (typeof syncMultiPillUI === "function") syncMultiPillUI();
+    if (typeof updateLocTriggerUI === "function") updateLocTriggerUI();
+    if (typeof renderSearchPresetsUI === "function") renderSearchPresetsUI();
     if (window.v98SyncAllCustomSelects) window.v98SyncAllCustomSelects();
     updateTopMatchUI();
     renderSavedSlotsUI();
@@ -5396,17 +5443,8 @@
 
   document.getElementById("heroTotalWrap")?.addEventListener("click", () => {
     setTopMatchPopoverOpen(false);
-    if (TOP_MATCH_ACTIVE || ACTIVE_SAVED_SLOT_IDX >= 0 || parseInt(document.getElementById("fMinScore")?.value || "0", 10) > 0) {
-      TOP_MATCH_ACTIVE = false;
-      ACTIVE_SAVED_SLOT_IDX = -1;
-      const ms = document.getElementById("fMinScore");
-      if (ms) ms.value = "0";
-      if (window.v98SyncAllCustomSelects) window.v98SyncAllCustomSelects();
-      updateTopMatchUI();
-      renderSavedSlotsUI();
-      renderJobs();
-      toast(isEn() ? "Showing all open jobs" : "מציג את כל המשרות הפתוחות");
-    }
+    window.resetAllFilters();
+    toast(isEn() ? "Showing all open jobs" : "מציג את כל המשרות הפתוחות");
   });
 
   document.getElementById("heroTopCfgBtn")?.addEventListener("click", (e) => {
@@ -5523,7 +5561,9 @@
   function renderSavedSlotsUI() {
     const row = document.getElementById("savedSearchSlotsRow");
     if (!row) return;
-    row.innerHTML = [0, 1].map((idx) => {
+    const visibleCount = getVisibleSlotCount();
+    const indices = Array.from({ length: visibleCount }, (_, i) => i);
+    row.innerHTML = indices.map((idx) => {
       const slot = SAVED_SEARCH_SLOTS[idx];
       const isConfigured = Boolean(slot);
       const isActive = isConfigured && ACTIVE_SAVED_SLOT_IDX === idx;
@@ -5640,7 +5680,7 @@
   }
 
   function openSavedSlotModal(idx) {
-    EDITING_SLOT_IDX = idx === 1 ? 1 : 0;
+    EDITING_SLOT_IDX = Math.max(0, Math.min(MAX_SAVED_SLOTS - 1, Number(idx) || 0));
     const existing = SAVED_SEARCH_SLOTS[EDITING_SLOT_IDX];
     const titleEl = document.getElementById("savedSlotModalTitle");
     if (titleEl) {
@@ -5660,6 +5700,9 @@
   function applySavedSlot(idx) {
     const slot = SAVED_SEARCH_SLOTS[idx];
     if (!slot) { openSavedSlotModal(idx); return; }
+
+    // Always start from a completely clean slate so previous searches never bleed into or mix with this saved search!
+    resetFilterControlsState(true);
 
     const set = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.value = String(v); };
     const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
@@ -5681,6 +5724,9 @@
     if (slot.city) setUserCity(slot.city, true);
     set("fRadiusKm", slot.radiusKm || 0);
     set("fDomain", "");
+    set("fLevel", "");
+    set("fLocation", "");
+    set("fWorkMode", "");
     set("fMaxAge", "0");
     set("fScope", "");
     set("fLang", "");
@@ -5699,6 +5745,7 @@
     setChk("tDirectOnly", Boolean(slot.directOnly));
     setChk("tHideAgency", Boolean(slot.hideAgency));
     setChk("tHideGhosts", Boolean(slot.hideGhosts));
+    setChk("tGlobalIl", false);
     setChk("tNoGpaGate", Boolean(slot.noGpaGate));
     set("fSort", slot.sort || "first_seen_desc");
 
@@ -5710,6 +5757,7 @@
     if (typeof syncMultiPillUI === "function") syncMultiPillUI();
     if (typeof updateLocTriggerUI === "function") updateLocTriggerUI();
     if (typeof updateTopMatchUI === "function") updateTopMatchUI();
+    if (typeof renderSearchPresetsUI === "function") renderSearchPresetsUI();
     renderSavedSlotsUI();
     renderJobs();
     toast(isEn() ? `⭐ Applied "${slot.name}"` : `⭐ הופעל חיפוש שמור: "${slot.name}"`);
@@ -5763,7 +5811,9 @@
       noGpaGate: Boolean(document.getElementById("slotNoGpaGate")?.checked),
       sort: document.getElementById("slotSortSelect")?.value || "first_seen_desc"
     };
+    while (SAVED_SEARCH_SLOTS.length <= idx) SAVED_SEARCH_SLOTS.push(null);
     SAVED_SEARCH_SLOTS[idx] = slotObj;
+    SAVED_SEARCH_SLOTS = normalizeSavedSlots(SAVED_SEARCH_SLOTS);
     persistSavedSlots();
     window.closeModal("savedSlotModal");
     applySavedSlot(idx);

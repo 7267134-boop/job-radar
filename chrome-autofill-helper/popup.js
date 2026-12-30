@@ -176,6 +176,8 @@ function initPopup() {
   ];
 
   let allAlerts = [];
+  let unseenBadgeIds = new Set();
+  let badgeClearedThisSession = false;
   let savedPresets = [];
   let companyLogosMap = {};
   let selectedDomain = "";
@@ -898,7 +900,10 @@ function initPopup() {
     const visCntEl = document.getElementById("alertsVisibleCnt");
     if (visCntEl) visCntEl.textContent = filtered.length === allAlerts.length ? String(allAlerts.length) : `${filtered.length} / ${allAlerts.length}`;
     const navBadge = document.getElementById("navUnreadBadge");
-    if (navBadge) { navBadge.textContent = String(allAlerts.length); navBadge.hidden = allAlerts.length === 0; }
+    if (navBadge) {
+      navBadge.textContent = String(unseenBadgeIds.size);
+      navBadge.hidden = unseenBadgeIds.size === 0;
+    }
     if (!filtered.length) {
       const em = document.createElement("div"); em.className = "muted"; em.style.cssText = "grid-column:1 / -1;text-align:center;padding:20px 10px;";
       em.textContent = allAlerts.length ? "אין משרות שתואמות לסינון כרגע." : "נקי! אין כרגע משרות חדשות מאז האיפוס האחרון. לחץ '🔄 בדוק חדשות' למעלה.";
@@ -1095,21 +1100,40 @@ function initPopup() {
     }
   }
 
-  function runPollNow() {
+  function runPollNow(isAutoOpen = false) {
     const hdrBtn = document.getElementById("hdrPollBtn"); hdrBtn?.classList.add("spinning");
-    toast("⏳ בודק משרות חדשות...");
-    chrome.runtime.sendMessage({ type: "JR_POLL_NOW" }, (res) => {
-      hdrBtn?.classList.remove("spinning"); loadAll();
-      toast(res?.ok ? `✅ נמצאו ${res.found || 0} חדשות (${res.unreadTotal || 0} ברשימה)` : "⚠️ שגיאת תקשורת");
+    if (!isAutoOpen) toast("⏳ בודק משרות חדשות...");
+    chrome.runtime.sendMessage({ type: "JR_POLL_NOW", suppressNotif: true, markSeen: true }, (res) => {
+      hdrBtn?.classList.remove("spinning");
+      unseenBadgeIds.clear();
+      loadAll();
+      if (isAutoOpen) {
+        if (res?.ok && (res.found || 0) > 0) {
+          toast(`🔄 עודכן אוטומטית — ${res.found} משרות חדשות! מעכשיו ייספרו רק חדשות.`);
+        }
+      } else {
+        toast(res?.ok ? `✅ עודכן! נמצאו ${res.found || 0} חדשות (${res.unreadTotal || 0} ברשימה)` : "⚠️ שגיאת תקשורת");
+      }
     });
+  }
+
+  function clearBadgeSilently(bumpAckAt = false) {
+    badgeClearedThisSession = true;
+    unseenBadgeIds.clear();
+    const navBadge = document.getElementById("navUnreadBadge");
+    if (navBadge) { navBadge.textContent = "0"; navBadge.hidden = true; }
+    try {
+      if (chrome?.action?.setBadgeText) chrome.action.setBadgeText({ text: "" });
+    } catch {}
+    chrome.runtime.sendMessage({ type: "JR_CLEAR_BADGE_ONLY", bumpAckAt });
   }
 
   function loadAll() {
     chrome.storage.local.get([
-      "jr_profile_v98", "jr_qa_bank_v10", "jr_qa_bank_ver_v10", "jr_settings_v10", "jr_unread_alerts_v10",
+      "jr_profile_v98", "jr_qa_bank_v10", "jr_qa_bank_ver_v10", "jr_settings_v10", "jr_unread_alerts_v10", "jr_unseen_badge_ids_v10",
       "jr_batch_v10", "jr_rate_limit_v10", "jr_cv_cache_v10", "jr_cv_vault_meta_v10",
       "jr_synced_cvs_v10", "jr_search_presets_v10", "jr_last_sync_v10", "jr_last_poll_v10",
-      "jr_last_ack_at_v10", "jr_notif_stats_v10", "jr_active_job_v10", "jr_company_logos_v10", "jr_company_logos_v10"
+      "jr_last_ack_at_v10", "jr_notif_stats_v10", "jr_active_job_v10", "jr_company_logos_v10"
     ], (st) => {
       companyLogosMap = st.jr_company_logos_v10?.logos || {};
       if (!Object.keys(companyLogosMap).length) {
@@ -1162,6 +1186,9 @@ function initPopup() {
       document.getElementById("dailyCapBar").style.width = `${Math.min(100, Math.round((todayUsed / Math.max(1, cap)) * 100))}%`;
 
       allAlerts = Array.isArray(st.jr_unread_alerts_v10) ? st.jr_unread_alerts_v10 : [];
+      unseenBadgeIds = badgeClearedThisSession
+        ? new Set()
+        : new Set(Array.isArray(st.jr_unseen_badge_ids_v10) ? st.jr_unseen_badge_ids_v10 : []);
       const pollMinActive = Math.max(1, Number(cfg.pollIntervalMin ?? 15));
       document.getElementById("lastAckTitle").textContent = `מאז: ${st.jr_last_ack_at_v10 ? fmtDateTime(st.jr_last_ack_at_v10) : "טרם אופס"} • ⏱️ כל ${pollMinActive} דק׳`;
       const pollStEl = document.getElementById("pollStatusLine");
@@ -1431,8 +1458,8 @@ function initPopup() {
     });
   });
 
-  document.getElementById("hdrPollBtn").addEventListener("click", runPollNow);
-  document.getElementById("pollNowBtn").addEventListener("click", runPollNow);
+  document.getElementById("hdrPollBtn").addEventListener("click", () => runPollNow(false));
+  document.getElementById("pollNowBtn").addEventListener("click", () => runPollNow(false));
   document.getElementById("goToPrefsTip").addEventListener("click", () => switchTab("prefs"));
   document.getElementById("ackAlertsBtn").addEventListener("click", () => {
     chrome.runtime.sendMessage({ type: "JR_ACK_ALERTS" }, () => { closeJobDetail(); loadAll(); toast("🧹 אופס! מעכשיו רק משרות חדשות."); });
@@ -1643,7 +1670,24 @@ function initPopup() {
     }, () => { loadAll(); toast("💾 כל ההגדרות נשמרו!"); });
   });
 
+  // Extra safeguard: the moment the user scrolls even slightly inside the popup, ensure the unseen badge is cleared.
+  const mainScrollEl = document.querySelector(".cm-main");
+  if (mainScrollEl) {
+    let scrollCleared = false;
+    mainScrollEl.addEventListener("scroll", () => {
+      if (scrollCleared) return;
+      if (mainScrollEl.scrollTop > 0) {
+        scrollCleared = true;
+        clearBadgeSilently(false);
+      }
+    }, { passive: true });
+  }
+
+  // On every popup open: render cached list immediately, clear the visual unread badge count,
+  // and automatically refresh in the background while advancing the "since last seen" timestamp.
   loadAll();
+  clearBadgeSilently(false);
+  runPollNow(true);
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initPopup);
