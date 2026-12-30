@@ -15,6 +15,10 @@ import {
 } from '../worker_v16_d1_optimization_patch.mjs';
 import {
   normalizePrimarySource,
+  normalizeCanonicalCompanyName,
+  detectNonCsEngineeringDomain,
+  classifyOfficialDomain,
+  normalizeCanonicalDomain,
   parseDrushimHebrewJob,
   isCompleteHebrewJob,
   detectDisqualifyingSeniorityOrYoe,
@@ -292,4 +296,112 @@ test('detectDisqualifyingSeniorityOrYoe rejects mid-level II, procurement, and n
   assert.equal(detectDisqualifyingSeniorityOrYoe({ title: 'Junior Software Engineer', company: 'Wiz' }), '');
   assert.equal(detectDisqualifyingSeniorityOrYoe({ title: 'SOC Analyst Tier 1', company: 'Cato' }), '');
   assert.equal(detectDisqualifyingSeniorityOrYoe({ title: 'Android Student Developer', company: 'Moon Active' }), '');
+});
+
+test('normalizeCanonicalCompanyName enforces uniform canonical English names across Hebrew & variant inputs', () => {
+  assert.equal(normalizeCanonicalCompanyName('אמזון'), 'Amazon');
+  assert.equal(normalizeCanonicalCompanyName('נס טכנולוגיות'), 'Ness');
+  assert.equal(normalizeCanonicalCompanyName('G-NESS'), 'Ness');
+  assert.equal(normalizeCanonicalCompanyName('צפון matrix'), 'Matrix');
+  assert.equal(normalizeCanonicalCompanyName('matrix (מרכז PS)'), 'Matrix');
+  assert.equal(normalizeCanonicalCompanyName('matrix (פינטק)'), 'Matrix');
+  assert.equal(normalizeCanonicalCompanyName('abra R&D'), 'abra');
+  assert.equal(normalizeCanonicalCompanyName('Bynet Semech'), 'Bynet');
+  assert.equal(normalizeCanonicalCompanyName('Elad Software'), 'Elad Systems');
+  assert.equal(normalizeCanonicalCompanyName('אמרל בע"מ'), 'Amarel');
+  assert.equal(normalizeCanonicalCompanyName('ישקר'), 'Iscar');
+  assert.equal(normalizeCanonicalCompanyName('רפאל'), 'Rafael');
+  assert.equal(normalizeCanonicalCompanyName('בזק בינלאומי'), 'Bezeq');
+  assert.equal(normalizeCanonicalCompanyName('קבוצת AMANET'), 'AMANET Group');
+  assert.equal(normalizeCanonicalCompanyName('הראל ביטוח ופיננסים'), 'Harel Insurance');
+  assert.equal(normalizeCanonicalCompanyName('צים'), 'ZIM');
+  assert.equal(normalizeCanonicalCompanyName('סלקום'), 'Cellcom');
+  assert.equal(normalizeCanonicalCompanyName('מנורה מבטחים בע"מ'), 'Menora Mivtachim');
+  assert.equal(normalizeCanonicalCompanyName('איתוראן'), 'Ituran');
+  assert.equal(normalizeCanonicalCompanyName('PCB'), 'PCB Technologies');
+  assert.equal(normalizeCanonicalCompanyName('מימון ישיר'), 'Mimun Yashir');
+  assert.equal(normalizeCanonicalCompanyName('קבוצת HOT!'), 'HOT');
+  assert.equal(normalizeCanonicalCompanyName('וובס בעמ'), 'Webs');
+  assert.equal(normalizeCanonicalCompanyName('אלקטרה קמעונאות חשמל'), 'Electra');
+  assert.equal(normalizeCanonicalCompanyName('one systems'), 'ONE Technologies');
+});
+
+test('Non-CS Engineering roles are strictly isolated from CS/Software while pure CS devs at MedTech/HW stay in CS', () => {
+  // Biomedical & MedTech Engineering
+  assert.equal(
+    normalizeCanonicalDomain('QA Manual', 'מתמחה בדיקות אימות וולידציה (V&V)', 'מכשור רפואי', 'GE HealthCare'),
+    'Biomedical & MedTech Engineering'
+  );
+  assert.equal(
+    normalizeCanonicalDomain('Data & BI', 'סטודנט/ית להדמיה רפואית ועיבוד נתונים', '', 'Edwards Lifesciences'),
+    'Biomedical & MedTech Engineering'
+  );
+  assert.equal(
+    normalizeCanonicalDomain('Data & BI', 'Clinical Data Operations Specialist', '', 'Immunai'),
+    'Biomedical & MedTech Engineering'
+  );
+  assert.equal(
+    classifyOfficialDomain('סטודנט/ית להנדסה רפואית', '', 'Medtronic'),
+    'Biomedical & MedTech Engineering'
+  );
+
+  // Hardware, Electrical & Chips
+  assert.equal(
+    normalizeCanonicalDomain('Defense / Gov Tech', 'סטודנט/ית להנדסת חשמל / אלקטרוניקה (חומרה, FPGA ו-RF)', '', 'Rafael'),
+    'Hardware, Electrical & Chips'
+  );
+  assert.equal(
+    normalizeCanonicalDomain('Software Student / General SWE', 'Junior SI/PI and Packaging Engineer', '', 'Amazon'),
+    'Hardware, Electrical & Chips'
+  );
+  assert.equal(
+    normalizeCanonicalDomain('Software Student / General SWE', 'טכנאי/הנדסאי אלקטרוניקה', '', 'Panda tech'),
+    'Hardware, Electrical & Chips'
+  );
+  assert.equal(
+    normalizeCanonicalDomain('Embedded / C / C++ / Low-Level', 'Analog Chip Designer - Student Position', '', 'SolarEdge'),
+    'Hardware, Electrical & Chips'
+  );
+  assert.equal(
+    normalizeCanonicalDomain('Embedded / C / C++ / Low-Level', 'Hardware Engineering Student', '', 'Apple'),
+    'Hardware, Electrical & Chips'
+  );
+
+  // Mechanical, Industrial & Optics Engineering
+  assert.equal(
+    normalizeCanonicalDomain('Product / Tech Ops', 'Industrial Engineer - Student', '', 'Applied Materials'),
+    'Mechanical, Industrial & Optics Engineering'
+  );
+  assert.equal(
+    normalizeCanonicalDomain('Defense / Gov Tech', 'Avionics Systems Engineering Student', '', 'Elbit Systems'),
+    'Mechanical, Industrial & Optics Engineering'
+  );
+  assert.equal(
+    normalizeCanonicalDomain('Software Student / General SWE', 'הנדסאי.ת אינטגרציה לייצור', '', 'Rafael'),
+    'Mechanical, Industrial & Optics Engineering'
+  );
+
+  // Pure CS/Software developers at MedTech / Semiconductor companies MUST stay in CS!
+  assert.equal(
+    normalizeCanonicalDomain('Mobile (Android/iOS)', 'מהנדס/ת פיתוח Android ג\'וניור', '', 'Alma Lasers'),
+    'Mobile (Android/iOS)'
+  );
+  assert.equal(
+    normalizeCanonicalDomain('Backend', 'Junior C# Software Developer', '', 'SolarEdge'),
+    'Backend'
+  );
+  assert.equal(
+    normalizeCanonicalDomain('Software Student / General SWE', 'Junior Software Engineer - Student / Recent Graduate', '', 'Admetec'),
+    'Software Student / General SWE'
+  );
+  assert.equal(
+    normalizeCanonicalDomain('Embedded / C / C++ / Low-Level', 'Linux Kernel Developer', '', 'VAST Data'),
+    'Embedded / C / C++ / Low-Level'
+  );
+
+  // Rescue obvious non-SWE jobs stuck in SWE catch-all
+  assert.equal(normalizeCanonicalDomain('Software Student / General SWE', 'בודק/ת תוכנה', '', 'Ness'), 'QA Manual');
+  assert.equal(normalizeCanonicalDomain('Software Student / General SWE', 'תומכ/ת IT לארגון גדול ויציב', '', 'ONE Technologies'), 'IT & Helpdesk / NOC');
+  assert.equal(normalizeCanonicalDomain('Software Student / General SWE', 'מפתח/ת BI', '', 'Iscar'), 'Data & BI');
+  assert.equal(normalizeCanonicalDomain('Software Student / General SWE', 'Dynamics 365 CRM Deployment Specialist', '', 'abra'), 'Product / Tech Ops');
 });

@@ -435,6 +435,184 @@
   function isConfidentialCompany(name) {
     return /חסוי|confidential|stealth|חברת השמה|אנונימ/i.test(String(name || ""));
   }
+
+  // ===== v16.4 Bilingual Company Search Engine (Hebrew <-> English) =====
+  // Canonical names remain 100% uniform English across the site, while users can search ANY company
+  // in Hebrew or English (e.g., "אמזון" <-> "Amazon", "נס" <-> "Ness", "רפאל" <-> "Rafael", "מטריקס" <-> "Matrix")
+  const COMPANY_BILINGUAL_FALLBACK = {
+    "amazon": ["אמזון", "אמאזון", "aws", "אנפורנה", "annapurna"],
+    "annapurna labs (aws)": ["אנפורנה", "אמזון", "amazon", "aws"],
+    "microsoft": ["מיקרוסופט", "מייקרוסופט"],
+    "google": ["גוגל"],
+    "apple": ["אפל"],
+    "meta": ["מטא", "פייסבוק", "facebook"],
+    "nvidia": ["אנבידיה", "נבידיה", "נווידיה", "מלאנוקס"],
+    "intel": ["אינטל"],
+    "mobileye": ["מובילאיי", "מוביליי"],
+    "qualcomm": ["קוואלקום", "קוולקום"],
+    "broadcom": ["ברודקום"],
+    "marvell": ["מארוול", "מרוול"],
+    "applied materials": ["אפלייד", "אפלייד מטיריאלס"],
+    "kla": ["קיי אל איי"],
+    "sap": ["סאפ"],
+    "ibm": ["יבמ", "איי בי אם"],
+    "oracle": ["אורקל"],
+    "cisco": ["סיסקו"],
+    "salesforce": ["סיילספורס"],
+    "servicenow": ["סרוויס נאו", "סרוויסנאו"],
+    "intuit": ["אינטואיט"],
+    "paypal": ["פייפאל"],
+    "ebay": ["איביי"],
+    "red hat": ["רד האט", "רדהאט"],
+    "sandisk": ["סנדיסק", "ווסטרן דיגיטל"],
+    "check point": ["צ'ק פוינט", "צ׳ק פוינט", "צק פוינט"],
+    "palo alto networks": ["פאלו אלטו"],
+    "cyberark": ["סייברארק", "סייבר ארק"],
+    "wiz": ["וויז", "ויז"],
+    "sentinelone": ["סנטינל וואן", "סנטינלוואן"],
+    "armis": ["ארמיס"],
+    "claroty": ["קלרוטי"],
+    "snyk": ["סניק"],
+    "wix": ["וויקס", "ויקס"],
+    "monday.com": ["מאנדיי", "מנדיי"],
+    "fiverr": ["פייבר"],
+    "amdocs": ["אמדוקס"],
+    "nice": ["נייס"],
+    "solaredge": ["סולאראדג'", "סולאראדג", "סולאר אדג"],
+    "ness": ["נס", "נס טכנולוגיות"],
+    "matrix": ["מטריקס"],
+    "malamteam": ["מלם תים", "מלם", "מרטנס"],
+    "one technologies": ["וואן", "וואן טכנולוגיות", "one1"],
+    "abra": ["אברא"],
+    "elad systems": ["אלעד", "אלעד מערכות", "אלעד תוכנה"],
+    "yael group": ["יעל", "קבוצת יעל"],
+    "aman group": ["אמן", "קבוצת אמן"],
+    "amanet group": ["אמנט", "קבוצת אמנט"],
+    "bynet": ["בינת", "בינת סמך"],
+    "rafael": ["רפאל"],
+    "elbit systems": ["אלביט", "אלביט מערכות"],
+    "iai": ["תעשייה אווירית", "התעשייה האווירית", "אלתא", "תע\"א"],
+    "bezeq": ["בזק", "בזק בינלאומי"],
+    "cellcom": ["סלקום"],
+    "partner": ["פרטנר"],
+    "hot": ["הוט"],
+    "hot mobile": ["הוט מובייל", "הוט"],
+    "electra": ["אלקטרה"],
+    "iscar": ["ישקר"],
+    "zim": ["צים"],
+    "ituran": ["איתוראן"],
+    "amarel": ["אמרל"],
+    "admetec": ["אדמטק"],
+    "utron": ["יוטרון"],
+    "interspace": ["אינטרספייס"],
+    "oz software": ["עוז תוכנה"],
+    "webs": ["וובס"],
+    "harel insurance": ["הראל", "הראל ביטוח"],
+    "menora mivtachim": ["מנורה", "מנורה מבטחים"],
+    "phoenix": ["הפניקס", "פניקס"],
+    "clal": ["כלל", "כלל ביטוח"],
+    "migdal": ["מגדל"],
+    "mimun yashir": ["מימון ישיר"],
+    "bank leumi": ["לאומי", "בנק לאומי"],
+    "bank hapoalim": ["הפועלים", "בנק הפועלים"],
+    "discount bank": ["דיסקונט", "בנק דיסקונט"],
+    "mizrahi tefahot": ["מזרחי", "מזרחי טפחות"],
+    "technion": ["טכניון", "הטכניון"],
+    "tel aviv university": ["אוניברסיטת תל אביב"],
+    "hebrew university": ["האוניברסיטה העברית"],
+    "ichilov": ["איכילוב"],
+    "medtronic": ["מדטרוניק"],
+    "ge healthcare": ["ג'י אי", "ג'י אי הלת'קר"],
+    "philips": ["פיליפס"],
+    "teva": ["טבע"],
+    "insightec": ["אינסייטק"],
+    "alma lasers": ["אלמה", "אלמה לייזרס"],
+    "edwards lifesciences": ["אדוארדס"],
+    "sqlink": ["אסקיולינק"],
+    "ethosia": ["אתוסיה"],
+    "gotfriends": ["גוטפרינדס"],
+    "confidential employer": ["מעסיק חסוי", "חברה חסויה", "חסוי"],
+  };
+
+  const HE_PHONETIC_MAP = {
+    "א": "a", "ב": "b", "ג": "g", "ד": "d", "ה": "h", "ו": "o", "ז": "z",
+    "ח": "h", "ט": "t", "י": "i", "כ": "k", "ך": "k", "ל": "l", "מ": "m",
+    "ם": "m", "נ": "n", "ן": "n", "ס": "s", "ע": "a", "פ": "p", "ף": "f",
+    "צ": "ts", "ץ": "ts", "ק": "k", "ר": "r", "ש": "sh", "ת": "t",
+  };
+  function hebrewToSkeleton(s) {
+    return String(s || "")
+      .replace(/['"״׳]/g, "")
+      .split("")
+      .map((ch) => HE_PHONETIC_MAP[ch] || ch)
+      .join("")
+      .toLowerCase()
+      .replace(/[aeiouy]+/g, "")
+      .replace(/[^a-z0-9]+/g, "");
+  }
+  function latinToSkeleton(s) {
+    return String(s || "")
+      .toLowerCase()
+      .replace(/ph/g, "f").replace(/ck/g, "k").replace(/c(?=[eiy])/g, "s").replace(/c/g, "k")
+      .replace(/v/g, "b").replace(/w/g, "o").replace(/x/g, "ks")
+      .replace(/[aeiouy]+/g, "")
+      .replace(/[^a-z0-9]+/g, "");
+  }
+
+  const COMPANY_SEARCH_CACHE = new Map();
+  function clearCompanySearchCache() { COMPANY_SEARCH_CACHE.clear(); }
+
+  function getCompanySearchMeta(rawCompanyName) {
+    const name = String(rawCompanyName || "").trim();
+    if (!name) return { aliases: [], heAliases: [], searchBlob: "", skeleton: "" };
+    if (COMPANY_SEARCH_CACHE.has(name)) return COMPANY_SEARCH_CACHE.get(name);
+    const low = name.toLowerCase();
+    const slug = slugifyCompany(name);
+    const aliasSet = new Set([name]);
+    const rec = COMPANY_LOGOS[slug];
+    if (rec) {
+      if (rec.name) aliasSet.add(rec.name);
+      if (Array.isArray(rec.aliases)) rec.aliases.forEach((a) => { if (a) aliasSet.add(String(a).trim()); });
+    }
+    // Also check fallback dictionary by exact lower name or stripped name
+    const fb = COMPANY_BILINGUAL_FALLBACK[low] || COMPANY_BILINGUAL_FALLBACK[slug.replace(/-/g, " ")];
+    if (fb) fb.forEach((a) => aliasSet.add(a));
+    // Also scan COMPANY_LOGOS entries whose canonical name matches
+    if (!rec) {
+      for (const v of Object.values(COMPANY_LOGOS)) {
+        const vn = String(v?.name || "").toLowerCase();
+        if (vn && (vn === low || (Array.isArray(v?.aliases) && v.aliases.some((a) => String(a || "").toLowerCase() === low)))) {
+          if (v.name) aliasSet.add(v.name);
+          if (Array.isArray(v.aliases)) v.aliases.forEach((a) => { if (a) aliasSet.add(String(a).trim()); });
+          break;
+        }
+      }
+    }
+    const aliases = Array.from(aliasSet);
+    const heAliases = aliases.filter((a) => /[\u0590-\u05ff]/.test(a));
+    const searchBlob = aliases.join(" ").toLowerCase().replace(/['"״׳]/g, "");
+    const skeleton = latinToSkeleton(name);
+    const meta = { aliases, heAliases, searchBlob, skeleton };
+    COMPANY_SEARCH_CACHE.set(name, meta);
+    return meta;
+  }
+
+  function matchesCompanySearch(companyName, rawQuery) {
+    const q = String(rawQuery || "").trim().toLowerCase().replace(/['"״׳]/g, "");
+    if (!q) return true;
+    const meta = getCompanySearchMeta(companyName);
+    if (meta.searchBlob.includes(q)) return true;
+    // Phonetic fallback when user types Hebrew (>= 2 Hebrew chars) against an English company name
+    if (/[\u0590-\u05ff]{2,}/.test(q) && meta.skeleton.length >= 2) {
+      const qSkel = hebrewToSkeleton(q);
+      if (qSkel.length >= 2 && meta.skeleton.includes(qSkel)) return true;
+    }
+    return false;
+  }
+
+  function getCompanySearchTokens(companyName) {
+    return getCompanySearchMeta(companyName).searchBlob;
+  }
   function resolveCompanyBrand(job) {
     const rawName = String(job?.company || "").trim();
     if (!rawName || isConfidentialCompany(rawName) || /placement agency|השמה|חברה חסויה|confidential|gotfriends|sqlink|ethosia|nisha|dialog|seev|tcmcareer|manpower|experis|cps/i.test(rawName)) {
@@ -514,7 +692,7 @@
         ? (isEn() ? "Intern (0 YOE)" : "מתמחה / התמחות")
         : (yoeNum === 0
           ? (isEn() ? "0 YOE · Entry" : "ללא ניסיון (0 שנים)")
-          : (yoeNum === 1 ? (isEn() ? "1 YOE · Junior" : "שנת ניסיון (1)") : (isEn() ? "2–3 YOE · Junior+" : "2–3 שנות ניסיון")));
+          : (yoeNum === 1 ? (isEn() ? "1 YOE · Junior" : "שנת ניסיון (1)") : (isEn() ? "2 YOE · Junior" : "עד שנתיים (2)")));
     specs.push({ cls: "spec-exp", txt: `⏳ ${expTxt}` });
 
     // Degree / Student / Semesters
@@ -935,7 +1113,7 @@
     setTile("location", "pfLblLocation", locTxt, locActive);
 
     const lCnt = SELECTED_LEVELS.size;
-    const lvlMap = { student: "סטודנט", intern: "מתמחה", entry: "ללא ניסיון (0)", junior01: "ג'וניור (שנה 1)", junior12: "ג'וניור (2–3 שנים)" };
+    const lvlMap = { student: "סטודנט", intern: "מתמחה", entry: "ללא ניסיון (0)", junior01: "ג'וניור (שנה 1)", junior12: "ג'וניור (עד שנתיים)" };
     const lvlTxt = lCnt === 0 ? (isEn() ? "Experience & Level" : "ניסיון ורמה") : (lCnt === 1 ? (lvlMap[[...SELECTED_LEVELS][0]] || "רמה") : (isEn() ? `${lCnt} levels` : `${lCnt} רמות`));
     setTile("level", "pfLblLevel", lvlTxt, lCnt > 0);
 
@@ -1015,8 +1193,9 @@
       counts.set(j.company, (counts.get(j.company) || 0) + 1);
     }
     const q = String(searchTerm || "").trim().toLowerCase();
+    const qHasHe = /[\u0590-\u05ff]/.test(q);
     const sorted = [...counts.entries()]
-      .filter(([name]) => !q || name.toLowerCase().includes(q))
+      .filter(([name]) => !q || matchesCompanySearch(name, q))
       .sort((a, b) => (SELECTED_COMPANIES.has(b[0]) ? 1 : 0) - (SELECTED_COMPANIES.has(a[0]) ? 1 : 0) || b[1] - a[1] || a[0].localeCompare(b[0]));
 
     if (selEl) {
@@ -1044,10 +1223,14 @@
       const act = SELECTED_COMPANIES.has(name);
       const br = resolveCompanyBrand({ company: name });
       const logoSrc = br.squareUrl || br.cartoonUrl || br.logo;
+      const meta = getCompanySearchMeta(name);
+      const heHint = (qHasHe && meta.heAliases.length && !/[\u0590-\u05ff]/.test(name))
+        ? ` <span style="opacity:.68;font-size:.86em">(${esc(meta.heAliases[0])})</span>`
+        : "";
       return `<button type="button" class="company-opt-btn${act ? " active" : ""}" data-comp="${esc(name)}">
         <span class="company-opt-main">
           <img class="company-opt-logo" src="${esc(logoSrc)}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/logo_mascot.png'" />
-          <span class="company-opt-name">${act ? "✓ " : ""}<bdi dir="auto">${esc(name)}</bdi></span>
+          <span class="company-opt-name">${act ? "✓ " : ""}<bdi dir="auto">${esc(name)}</bdi>${heHint}</span>
         </span>
         <span class="company-opt-cnt">${cnt}</span>
       </button>`;
@@ -1856,10 +2039,13 @@
 
       if (j._m.score < effectiveMinScore) return false;
       if (q) {
+        const compTokens = getCompanySearchTokens(j.company);
         const searchHay = searchFullText
-          ? `${j.title} ${j.company} ${j.location} ${j.domain} ${j.required_skills || ""} ${j.nice_to_have_skills || ""} ${j.summary_he || ""} ${j.role_overview || ""} ${j.requirements_must || ""} ${j.requirements_nice || ""}`
-          : `${j.title} ${j.company} ${j.location} ${j.domain} ${j.required_skills || ""} ${j.nice_to_have_skills || ""}`;
-        if (!searchHay.toLowerCase().includes(q)) return false;
+          ? `${j.title} ${j.company} ${compTokens} ${j.location} ${j.domain} ${j.required_skills || ""} ${j.nice_to_have_skills || ""} ${j.summary_he || ""} ${j.role_overview || ""} ${j.requirements_must || ""} ${j.requirements_nice || ""}`
+          : `${j.title} ${j.company} ${compTokens} ${j.location} ${j.domain} ${j.required_skills || ""} ${j.nice_to_have_skills || ""}`;
+        const qNorm = q.replace(/['"״׳]/g, "");
+        const hitDirect = searchHay.toLowerCase().replace(/['"״׳]/g, "").includes(qNorm);
+        if (!hitDirect && !matchesCompanySearch(j.company, q)) return false;
       }
       if (SELECTED_COMPANIES.size > 0 && !SELECTED_COMPANIES.has(j.company)) return false;
       if (compFilter && j.company !== compFilter) return false;
@@ -4366,7 +4552,7 @@
     ["intern", "🌱 מתמחה / Intern"],
     ["entry", "🚀 ללא ניסיון (0)"],
     ["junior01", "⚡ ג'וניור (שנה 1)"],
-    ["junior12", "💼 ג'וניור (2–3 שנים)"]
+    ["junior12", "💼 ג'וניור (עד שנתיים)"]
   ];
   const WORK_DEFS = [
     ["remote", "🏠 מרחוק"],
@@ -4866,9 +5052,10 @@
   // Always load pre-bundled company_logos.json immediately + merge live 05:45-synced /api/company-logos!
   async function loadCompanyLogos() {
     try {
-      const r = await fetch("company_logos.json?v=14.5");
+      const r = await fetch("company_logos.json?v=16.4");
       if (r.ok) {
         COMPANY_LOGOS = { ...COMPANY_LOGOS, ...(await r.json()) };
+        clearCompanySearchCache();
         if (JOBS.length) renderJobs();
         if (document.getElementById("tab-customize")?.classList.contains("active")) renderSampleCardPreview();
       }
@@ -4881,6 +5068,7 @@
           for (const [k, v] of Object.entries(j2.logos)) {
             COMPANY_LOGOS[k] = { ...(COMPANY_LOGOS[k] || {}), ...v, ...(COMPANY_LOGOS[k]?.aliases ? { aliases: COMPANY_LOGOS[k].aliases } : {}) };
           }
+          clearCompanySearchCache();
           if (JOBS.length) renderJobs();
           if (document.getElementById("tab-customize")?.classList.contains("active")) renderSampleCardPreview();
         }

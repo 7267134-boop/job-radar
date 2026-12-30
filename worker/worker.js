@@ -91,7 +91,7 @@ function isOriginAllowed(request, env) {
   return true;
 }
 
-const WORKER_VERSION = "16.2.0-sources-zero-neuron";
+const WORKER_VERSION = "16.4.0-bilingual-company-noncs-eng";
 const PUBLIC_JOBS_TTL_SECONDS = 300;
 const MAX_VANISHED_PER_CALL = 500;
 const DRIVE_SQUARE_LOGOS_FOLDER_ID = "122oNpbnhuDuhAOIQudUuHOJhQw_bx1Z7";
@@ -784,6 +784,143 @@ function detectDisqualifyingSeniorityOrYoe(raw) {
   return "";
 }
 
+// Canonical English company name map (v16.4.0 — enforces single uniform English spelling across D1/Sheet/UI;
+// covers all 28 Live_Site_Mapping_Audit mismatches + major global/Israeli Hebrew & variant spellings)
+const CANONICAL_COMPANY_MAP = new Map([
+  // Global tech giants
+  ["אמזון", "Amazon"], ["אמאזון", "Amazon"], ["amazon israel", "Amazon"], ["amazon.com", "Amazon"],
+  ["annapurna labs", "Annapurna Labs (AWS)"], ["annapurna labs aws", "Annapurna Labs (AWS)"], ["אנפורנה", "Annapurna Labs (AWS)"],
+  ["מיקרוסופט", "Microsoft"], ["מייקרוסופט", "Microsoft"], ["microsoft israel", "Microsoft"],
+  ["גוגל", "Google"], ["google israel", "Google"],
+  ["אפל", "Apple"], ["apple israel", "Apple"],
+  ["מטא", "Meta"], ["meta israel", "Meta"], ["פייסבוק", "Meta"], ["facebook", "Meta"],
+  ["אנבידיה", "NVIDIA"], ["נבידיה", "NVIDIA"], ["נווידיה", "NVIDIA"], ["nvidia israel", "NVIDIA"],
+  ["אינטל", "Intel"], ["intel israel", "Intel"],
+  ["מובילאיי", "Mobileye"], ["מוביליי", "Mobileye"],
+  ["קוואלקום", "Qualcomm"], ["קוולקום", "Qualcomm"], ["qualcomm israel", "Qualcomm"],
+  ["ברודקום", "Broadcom"], ["broadcom israel", "Broadcom"],
+  ["מארוול", "Marvell"], ["מרוול", "Marvell"],
+  ["אפלייד מטיריאלס", "Applied Materials"], ["אפלייד", "Applied Materials"],
+  ["סאפ", "SAP"], ["sap labs", "SAP"], ["sap labs israel", "SAP"],
+  ["יבמ", "IBM"], ["ibm israel", "IBM"],
+  ["אורקל", "Oracle"], ["oracle israel", "Oracle"],
+  ["סיסקו", "Cisco"], ["cisco israel", "Cisco"],
+  ["סיילספורס", "Salesforce"], ["salesforce israel", "Salesforce"],
+  ["סרוויס נאו", "ServiceNow"], ["סרוויסנאו", "ServiceNow"],
+  ["אינטואיט", "Intuit"], ["פייפאל", "PayPal"], ["איביי", "eBay"],
+  ["רד האט", "Red Hat"], ["רדהאט", "Red Hat"],
+  ["סנדיסק", "Sandisk"], ["ווסטרן דיגיטל", "Western Digital"],
+  ["פיליפס", "Philips"], ["מדטרוניק", "Medtronic"], ["טבע", "Teva"],
+  // Israeli cybersecurity & hi-tech unicorns
+  ["צק פוינט", "Check Point"], ["צ'ק פוינט", "Check Point"], ["צ׳ק פוינט", "Check Point"], ["checkpoint", "Check Point"],
+  ["פאלו אלטו", "Palo Alto Networks"], ["palo alto", "Palo Alto Networks"],
+  ["סייברארק", "CyberArk"], ["סייבר ארק", "CyberArk"],
+  ["וויז", "Wiz"], ["ויז", "Wiz"],
+  ["סנטינל וואן", "SentinelOne"], ["סנטינלוואן", "SentinelOne"],
+  ["ארמיס", "Armis"], ["קלרוטי", "Claroty"], ["סניק", "Snyk"],
+  ["וויקס", "Wix"], ["ויקס", "Wix"],
+  ["מאנדיי", "monday.com"], ["מנדיי", "monday.com"], ["monday", "monday.com"],
+  ["אמדוקס", "Amdocs"], ["נייס", "NICE"], ["פייבר", "Fiverr"],
+  ["סולאראדג", "SolarEdge"], ["סולאראדג'", "SolarEdge"], ["סולאר אדג", "SolarEdge"],
+  ["קורנית", "Kornit Digital"], ["קמטק", "Camtek"], ["נובה", "Nova"], ["ולנס", "Valens Semiconductor"],
+  ["דרייבנטס", "DriveNets"], ["יוניטרוניקס", "Unitronics"], ["אינסייטק", "Insightec"],
+  ["אלמה לייזרס", "Alma Lasers"], ["פלייטיקה", "Playtika"], ["מון אקטיב", "Moon Active"],
+  ["טאבולה", "Taboola"], ["אאוטבריין", "Outbrain"], ["וולט", "Wolt"], ["רדיס", "Redis"], ["ווקמי", "WalkMe"],
+  // Israeli IT integrators, consulting & staffing (including all 28 Live_Site_Mapping_Audit entries!)
+  ["נס", "Ness"], ["נס טכנולוגיות", "Ness"], ["ness tech", "Ness"], ["ness technologies", "Ness"], ["g ness", "Ness"], ["g-ness", "Ness"],
+  ["מטריקס", "Matrix"], ["matrix מטריקס", "Matrix"], ["צפון matrix", "Matrix"], ["matrix פינטק", "Matrix"], ["matrix מרכז ps", "Matrix"],
+  ["מלם תים", "MalamTeam"], ["מלם", "MalamTeam"], ["malam team", "MalamTeam"], ["mertens malam team", "MalamTeam"], ["malamteam malam מערכות", "MalamTeam"], ["מרטנס הופמן", "MalamTeam"],
+  ["וואן", "ONE Technologies"], ["וואן טכנולוגיות", "ONE Technologies"], ["וואן שילוב מערכות", "ONE Technologies"], ["one1", "ONE Technologies"], ["one systems", "ONE Technologies"], ["one technologies", "ONE Technologies"],
+  ["אברא", "abra"], ["abra r d", "abra"], ["abra r&d", "abra"], ["abra it", "abra"],
+  ["אלעד", "Elad Systems"], ["אלעד מערכות", "Elad Systems"], ["אלעד תוכנה", "Elad Systems"], ["elad software", "Elad Systems"], ["elad", "Elad Systems"],
+  ["קבוצת יעל", "Yael Group"], ["יעל", "Yael Group"], ["יעל תוכנה", "Yael Group"],
+  ["אמן", "Aman Group"], ["קבוצת אמן", "Aman Group"],
+  ["אמנט", "AMANET Group"], ["קבוצת amanet", "AMANET Group"], ["amanet", "AMANET Group"],
+  ["בינת", "Bynet"], ["בינת סמך", "Bynet"], ["bynet semech", "Bynet"],
+  ["קווליטסט", "QualityAI"], ["qualityai qualitest", "QualityAI"],
+  ["אמרל", "Amarel"], ["אמרל בעמ", "Amarel"],
+  ["ישקר", "Iscar"],
+  ["אלקטרה", "Electra"], ["אלקטרה קמעונאות חשמל", "Electra"], ["אלקטרה קמעונאות", "Electra"],
+  ["עוז תוכנה", "Oz Software"], ["עוז תוכנה בעמ", "Oz Software"],
+  ["בזק", "Bezeq"], ["בזק בינלאומי", "Bezeq"],
+  ["הראל", "Harel Insurance"], ["הראל ביטוח", "Harel Insurance"], ["הראל ביטוח ופיננסים", "Harel Insurance"], ["harel insurance & finance", "Harel Insurance"],
+  ["א ש בינה", "AS Bina"], ["אש בינה", "AS Bina"],
+  ["צים", "ZIM"],
+  ["רפאל", "Rafael"], ["rafael advanced defense systems", "Rafael"],
+  ["אלביט", "Elbit Systems"], ["אלביט מערכות", "Elbit Systems"], ["elbit", "Elbit Systems"], ["elbit systems israel", "Elbit Systems"],
+  ["תעשייה אווירית", "IAI"], ["התעשייה האווירית", "IAI"], ["אלתא", "IAI"], ["elta", "IAI"], ["iai elta", "IAI"],
+  ["יוטרון", "Utron"], ["יוטרון בעמ", "Utron"],
+  ["ש ב שמירה וביטחון", "SB Security"], ["שב שמירה וביטחון", "SB Security"],
+  ["וובס", "Webs"], ["וובס בעמ", "Webs"],
+  ["סלקום", "Cellcom"],
+  ["פרטנר", "Partner"],
+  ["הוט", "HOT"], ["קבוצת hot", "HOT"], ["hot mobile", "HOT mobile"],
+  ["אדמטק", "Admetec"],
+  ["אפרא", "Afra"],
+  ["אינטרספייס", "Interspace"],
+  ["מנורה", "Menora Mivtachim"], ["מנורה מבטחים", "Menora Mivtachim"], ["מנורה מבטחים בעמ", "Menora Mivtachim"],
+  ["איתוראן", "Ituran"],
+  ["pcb", "PCB Technologies"],
+  ["מימון ישיר", "Mimun Yashir"],
+  ["cellact תקשורת", "Cellact"], ["cellact", "Cellact"],
+  ["youcc טכנולוגיות", "YouCC"], ["youcc", "YouCC"],
+  ["טוטאלי", "ToTali"], ["totali", "ToTali"],
+  ["אסקיולינק", "SQLink"], ["sqlink careers", "SQLink"],
+  ["אתוסיה", "Ethosia"], ["גוטפרינדס", "GotFriends"], ["got friends", "GotFriends"],
+  ["אקספריס", "Experis Israel"], ["experis", "Experis Israel"],
+  ["בנק לאומי", "Bank Leumi"], ["לאומי", "Bank Leumi"],
+  ["בנק הפועלים", "Bank Hapoalim"], ["הפועלים", "Bank Hapoalim"],
+  ["בנק דיסקונט", "Discount Bank"], ["דיסקונט", "Discount Bank"],
+  ["מזרחי טפחות", "Mizrahi Tefahot"],
+  ["הפניקס", "Phoenix"], ["כלל ביטוח", "Clal"], ["מגדל", "Migdal"],
+  ["חברת החשמל", "Israel Electric Corporation"], ["חברת חשמל", "Israel Electric Corporation"],
+  ["טכניון", "Technion"], ["הטכניון", "Technion"],
+  ["אוניברסיטת תל אביב", "Tel Aviv University"],
+  ["האוניברסיטה העברית", "Hebrew University"],
+  ["איכילוב", "Ichilov"],
+  ["מערך הדיגיטל", "Israel Digital"], ["מערך הדיגיטל הלאומי", "Israel Digital"],
+  ["חברה חסויה", "Confidential Employer"], ["מעסיק חסוי", "Confidential Employer"], ["חסוי", "Confidential Employer"], ["confidential", "Confidential Employer"],
+]);
+
+function normalizeCompanyLookupKey(s) {
+  return String(s || "")
+    .toLowerCase()
+    .replace(/["״״׳'`!]/g, "")
+    .replace(/\b(?:בעמ|בע"מ|בע״מ|ltd|inc|corp|llc|co\.?\s*il|israel|ישראל|via\s+\w+|placement\s+agency)\b/gi, " ")
+    .replace(/[^a-z0-9\u0590-\u05ff]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normalizeCanonicalCompanyName(rawName) {
+  let s = String(rawName || "").replace(/\s+/g, " ").trim();
+  if (!s) return "";
+  // 1. Direct lookup on full normalized string (catches "matrix (פינטק)", "קבוצת AMANET", "אלקטרה קמעונאות חשמל", etc.)
+  const directKey = normalizeCompanyLookupKey(s);
+  if (CANONICAL_COMPANY_MAP.has(directKey)) return CANONICAL_COMPANY_MAP.get(directKey);
+
+  // 2. Strip trailing source/branch/translation parentheticals, legal suffixes, exclamation marks, Hebrew org prefixes
+  let cleaned = s
+    .replace(/!+$/g, "")
+    .replace(/\s*\((?:via\s+[^)]+|placement\s+agency|חברת\s+השמה|מטריקס|רפאל|אלביט|פינטק|מרכז\s+ps|צפון|דרום|מרכז|tel\s+aviv|israel|ישראל)\)\s*$/gi, "")
+    .replace(/\s*\([^)]*[\u0590-\u05ff][^)]*\)\s*$/g, (m) => (/[a-z]/i.test(s.replace(m, "")) ? "" : m))
+    .replace(/^(?:קבוצת|חברת|צפון|דרום)\s+/i, "")
+    .replace(/\s*(?:בע["״]?מ|ltd\.?|inc\.?|corp\.?|llc\.?)\s*$/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const cleanedKey = normalizeCompanyLookupKey(cleaned);
+  if (CANONICAL_COMPANY_MAP.has(cleanedKey)) return CANONICAL_COMPANY_MAP.get(cleanedKey);
+
+  // 3. If string has both English and Hebrew (e.g. "Bynet בינת" or "Matrix (מטריקס)"), check English-only core
+  const enOnly = cleaned.replace(/[\u0590-\u05ff]+/g, " ").replace(/[()\-–—]+/g, " ").replace(/\s+/g, " ").trim();
+  if (enOnly.length >= 2) {
+    const enKey = normalizeCompanyLookupKey(enOnly);
+    if (CANONICAL_COMPANY_MAP.has(enKey)) return CANONICAL_COMPANY_MAP.get(enKey);
+  }
+  return cleaned || s;
+}
+
 const CANONICAL_DOMAINS = [
   "Cyber SOC / Blue Team",
   "Pentest & AppSec",
@@ -806,6 +943,9 @@ const CANONICAL_DOMAINS = [
   "Product / Tech Ops",
   "Software Student / General SWE",
   "International Remote (No IL Office)",
+  "Hardware, Electrical & Chips",
+  "Biomedical & MedTech Engineering",
+  "Mechanical, Industrial & Optics Engineering",
 ];
 const CANONICAL_DOMAIN_MAP = new Map(CANONICAL_DOMAINS.map((d) => [d.toLowerCase(), d]));
 const DOMAIN_ALIAS_MAP = new Map([
@@ -823,18 +963,91 @@ const DOMAIN_ALIAS_MAP = new Map([
   ["devops / cloud", "DevOps & Cloud"],
   ["it / helpdesk", "IT & Helpdesk / NOC"],
   ["it & helpdesk", "IT & Helpdesk / NOC"],
+  ["hardware & chips", "Hardware, Electrical & Chips"],
+  ["hardware / electrical", "Hardware, Electrical & Chips"],
+  ["electrical engineering", "Hardware, Electrical & Chips"],
+  ["הנדסת חשמל וחומרה", "Hardware, Electrical & Chips"],
+  ["biomedical engineering", "Biomedical & MedTech Engineering"],
+  ["biomedical", "Biomedical & MedTech Engineering"],
+  ["medtech", "Biomedical & MedTech Engineering"],
+  ["הנדסה רפואית", "Biomedical & MedTech Engineering"],
+  ["mechanical engineering", "Mechanical, Industrial & Optics Engineering"],
+  ["industrial engineering", "Mechanical, Industrial & Optics Engineering"],
+  ["optics engineering", "Mechanical, Industrial & Optics Engineering"],
+  ["הנדסת מכונות ותעשייה", "Mechanical, Industrial & Optics Engineering"],
 ]);
 
-function normalizeCanonicalDomain(rawDomain, title, body = "") {
+// Explicit pure Software / CS Developer roles that MUST stay in CS/SW domains even at MedTech/Hardware companies
+const EXPLICIT_CS_SOFTWARE_TITLE_RE = /\b(software\s+(?:engineering|engineer|developer|dev|student|intern|qa|test)|backend|back[- ]?end|frontend|front[- ]?end|full[- ]?stack|android|ios\b|mobile\s+dev|devops|sre\b|cloud\s+engineer|linux\s+kernel|embedded\s+(?:software|sw)|firmware\s+(?:engineer|developer)|cyber|soc\s+analyst|appsec|pentest|python\s+dev|java\s+dev|c#\s+(?:software\s+)?dev|golang|react\s+dev|node\.?js|data\s+scientist|machine\s+learning|ml\s+engineer|ai\s+(?:engineer|developer))\b|מפתח(?:ת|\/ת)?\s*(?:תוכנה|אוטומציה|פולסטאק|בקאנד|פרונטאנד|android|ios|web|ai|מובייל)|מהנדס(?:ת|\/ת)?\s*(?:תוכנה|פיתוח\s+android|פיתוח\s+ios|פיתוח\s+תוכנה|qa\b|בדיקות\s+תוכנה)|סטודנט(?:ית|\/ית)?\s*(?:למדמ["״]?ח|למדעי\s+המחשב|לתוכנה|לפיתוח\s+תוכנה)|מתכנת/i;
+
+// Non-CS Engineering strict detector: isolates Biomedical, Electrical/Hardware/Chips, and Mechanical/Industrial/Optics
+// so they NEVER pollute CS/Software categories (while keeping pure CS devs at MedTech/Chip companies in CS!)
+function detectNonCsEngineeringDomain(title, body = "", company = "") {
+  const t = String(title || "").trim();
+  const b = String(body || "").slice(0, 900);
+  const comp = String(company || "").trim();
+  if (!t) return "";
+  if (EXPLICIT_CS_SOFTWARE_TITLE_RE.test(t)) return "";
+
+  // 1. Biomedical & MedTech Engineering
+  const biomedTitleRe = /\b(biomedical|bio[- ]?medical|medical\s+device|clinical\s+(?:engineer|data|operations|specialist|research|affairs|trial)|medical\s+imaging|biotech|bioinformatics|regulatory\s+affairs)\b|הנדסה\s+רפואית|ביו[- ]?רפוא|ביורפוא|מכשור\s+רפואי|הדמיה\s+רפואית|ניסויים\s+קליניים|קליני(?:ת|ים)?/i;
+  const medCompanyRe = /\b(ge\s+healthcare|medtronic|edwards\s+lifesciences|insightec|immunai|philips|aidoc|teva|alma\s+lasers|biosense|boston\s+scientific|stryker|abbott|siemens\s+healthineers|inmode|lumenis)\b/i;
+  if (biomedTitleRe.test(t)) return "Biomedical & MedTech Engineering";
+  if (medCompanyRe.test(comp) && (/\b(v&v|verification|validation|clinical|medical|lab|hardware|algorithm\s+test|בדיקות\s+אימות|וולידציה|בדיקות\s+אלגוריתמים)\b/i.test(t) || /הנדסה\s+רפואית|ביו[- ]?רפוא|מכשור\s+רפואי|biomedical|medical\s+device/i.test(b))) {
+    return "Biomedical & MedTech Engineering";
+  }
+
+  // 2. Hardware, Electrical, Electronics & Chips (VLSI/ASIC/FPGA/Analog/RF/PCB/SI-PI/HW Lab) — check BEFORE optics/photonics so VLSI+Photonics lands in Chips
+  const hwElecTitleRe = /\b(electrical\s+(?:engineer|design|student|intern)|electronics?\s+(?:engineer|technician|student)|analog\s+(?:chip|design|engineer)|rf\s+(?:engineer|design)|pcb\s+(?:design|layout|engineer)|board\s+design|si\/pi|packaging\s+engineer|vlsi|asic|fpga|rtl\s+design|chip\s+design|silicon\s+(?:engineer|validation|verification|photonics)|hardware\s+(?:engineer|engineering|integration|validation|verification|test|student|intern)|hw\s+(?:engineer|validation|verification|test)|(?:pre|post)[- ]?silicon|switch\s+system\s+validation|product\s+verification|v&i\s+student|v&v\s+student|chip\s+verification)\b|הנדסת\s+חשמל|מהנדס(?:ת|\/ת)?\s+חשמל|הנדסאי[./]?ת?\s*(?:חשמל|אלקטרוניקה)|טכנאי[./]?ת?\s*(?:אלקטרוניקה|חומרה)|סטודנט(?:ית|\/ית)?\s*(?:להנדסת\s+)?(?:חשמל|אלקטרוניקה|חומרה)|מעבדת\s*(?:טסט|אלקטרוניקה|חומרה)|אופרטור(?:ית|\/ית)?\s*למעבדת|בדיקות\s+חומרה|אימות\s+חומרה|שבבים|תכן\s+שבבים/i;
+  if (hwElecTitleRe.test(t)) return "Hardware, Electrical & Chips";
+
+  // 3. Mechanical, Industrial, Avionics/Systems & Optics Engineering
+  const mechIndOptTitleRe = /\b(industrial\s+engineer|mechanical\s+engineer|mechatronics|electro[- ]?optics|optical\s+engineer|photonics|aerospace|avionics\s+systems|calibration|manufacturing\s+engineer|production\s+engineer|materials\s+engineer|chemical\s+engineer|civil\s+engineer|process\s+engineer)\b|הנדסת\s+תעשייה\s+וניהול|תעשייה\s+וניהול|הנדסת\s+מכונות|מהנדס(?:ת|\/ת)?\s+מכונות|מכטרוניקה|אופטיקה|אלקטרואופטיקה|כיולים\s+ומדידות|מערכות\s+מוטסות|אינטגרציה\s+לייצור|הנדסאי[./]?ת?\s+אינטגרציה\s+לייצור|הנדסת\s+חומרים|הנדסה\s+כימית/i;
+  if (mechIndOptTitleRe.test(t)) return "Mechanical, Industrial & Optics Engineering";
+
+  // Check body for explicit non-CS degree requirement when title is generic (e.g., "Application Engineering Internship", "Engineering Student", "Lab Operator")
+  const genericEngTitle = /\b(engineering\s+(?:student|intern|internship)|application\s+engineering|lab\s+operator|system\s+validation|integration\s+engineer)\b|סטודנט(?:ית|\/ית)?\s+להנדסה|אינטגרטור/i.test(t);
+  if (genericEngTitle && !/\b(computer\s+science|software\s+engineering)\b|מדעי\s+המחשב|מדמ["״]?ח|הנדסת\s+תוכנה/i.test(b)) {
+    if (/הנדסה\s+רפואית|ביו[- ]?רפוא|biomedical/i.test(b)) return "Biomedical & MedTech Engineering";
+    if (/הנדסת\s+חשמל|אלקטרוניקה|electrical\s+engineering|\b(vlsi|fpga|asic|pcb|rf|analog)\b/i.test(b)) return "Hardware, Electrical & Chips";
+    if (/תעשייה\s+וניהול|הנדסת\s+מכונות|אלקטרואופטיקה|industrial\s+engineering|mechanical\s+engineering/i.test(b)) return "Mechanical, Industrial & Optics Engineering";
+  }
+  return "";
+}
+
+function normalizeCanonicalDomain(rawDomain, title, body = "", company = "") {
   const s = String(rawDomain || "").trim();
   const low = s.toLowerCase();
-  if (CANONICAL_DOMAIN_MAP.has(low)) return CANONICAL_DOMAIN_MAP.get(low);
+  // Always keep International Remote isolated
+  if (low === "international remote (no il office)") return "International Remote (No IL Office)";
+  // Always respect explicit Non-CS Engineering domains already set
+  if (
+    low === "hardware, electrical & chips" ||
+    low === "biomedical & medtech engineering" ||
+    low === "mechanical, industrial & optics engineering"
+  ) {
+    return CANONICAL_DOMAIN_MAP.get(low);
+  }
+  // Enforce strict Non-CS Engineering isolation over generic/catch-all CS domains
+  const nonCsDom = detectNonCsEngineeringDomain(title, body, company);
+  if (nonCsDom) return nonCsDom;
+
+  if (CANONICAL_DOMAIN_MAP.has(low)) {
+    const mapped = CANONICAL_DOMAIN_MAP.get(low);
+    // Rescue obvious non-SWE jobs stuck in the SWE catch-all (e.g., QA/IT/BI/CRM from direct pollers),
+    // but NEVER override explicit Software Developer/Engineer titles based on company/body security keywords!
+    if (mapped === "Software Student / General SWE" && !EXPLICIT_CS_SOFTWARE_TITLE_RE.test(String(title || "")) && typeof classifyOfficialDomain === "function") {
+      const inferred = classifyOfficialDomain(title || "", body, company);
+      if (inferred && inferred !== "Software Student / General SWE") return inferred;
+    }
+    return mapped;
+  }
   if (DOMAIN_ALIAS_MAP.has(low)) return DOMAIN_ALIAS_MAP.get(low);
   if (s && typeof classifyOfficialDomain === "function") {
-    return classifyOfficialDomain(`${title || ""} ${s}`, body);
+    return classifyOfficialDomain(`${title || ""} ${s}`, body, company);
   }
   return typeof classifyOfficialDomain === "function"
-    ? classifyOfficialDomain(title || "", body)
+    ? classifyOfficialDomain(title || "", body, company)
     : "Software Student / General SWE";
 }
 
@@ -926,7 +1139,7 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
 
   for (const raw of jobsList) {
     const title = stripHtmlBasic(raw.title || "").trim();
-    const company = stripHtmlBasic(raw.company || "").trim();
+    const company = normalizeCanonicalCompanyName(stripHtmlBasic(raw.company || "").trim());
     const url = (raw.url || raw.job_url || "").trim();
     if (!title || !company || !url || !/^https?:\/\//i.test(url)) continue;
 
@@ -975,7 +1188,7 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
     const agencyFlag = detectAgencyFlag({ company, title, summary_he: summaryHe, url });
     const simhash = computeSimpleSimhash(`${company} ${title} ${reqSkills}`);
     const normDate = normalizeIsoDate(raw.published_date);
-    const domainVal = normalizeCanonicalDomain(raw.domain || raw.category || raw.cluster || "", title, `${summaryHe} ${reqMust}`);
+    const domainVal = normalizeCanonicalDomain(raw.domain || raw.category || raw.cluster || "", title, `${summaryHe} ${reqMust}`, company);
     const levelVal = normalizeCanonicalLevel(raw.level || raw.experience_level || "", title, raw.scope || "", minYears);
     const workModeVal = normalizeCanonicalWorkMode(raw.work_mode || "");
     const scopeVal = normalizeCanonicalScope(raw.scope || "", levelVal);
@@ -1104,7 +1317,7 @@ async function upsertJobsBatch(env, jobsList, defaultSource = "Gemini AI Scan", 
         : normalizeCanonicalScope(existing.scope || "", bestLevel);
       const bestDomain = (defaultSource === "Gemini AI Scan" && (raw.domain || raw.category || raw.cluster))
         ? domainVal
-        : normalizeCanonicalDomain(existing.domain || domainVal, title, `${bestSummary} ${bestMust}`);
+        : normalizeCanonicalDomain(existing.domain || domainVal, title, `${bestSummary} ${bestMust}`, company);
       const nextStatus = isCompleteHebrewJob({ summary_he: bestSummary, role_overview: bestOverview, requirements_must: bestMust })
         ? "published"
         : (existing.publish_status === "published" ? "published" : "pending_enrich");
@@ -1535,28 +1748,32 @@ function normalizeIsraelLoc(rawLoc, fallback = "Tel Aviv") {
   return fallback;
 }
 
-function classifyOfficialDomain(title, body = "") {
+function classifyOfficialDomain(title, body = "", company = "") {
+  // 0. Non-CS Engineering strict classification FIRST (Biomedical, Electrical/Hardware/Chips, Mechanical/Industrial/Optics)
+  const nonCsDom = detectNonCsEngineeringDomain(title, body, company);
+  if (nonCsDom) return nonCsDom;
+
   const t = String(title || "").toLowerCase();
   const full = `${t} ${String(body || "").slice(0, 600).toLowerCase()}`;
   if (/\b(soc|blue team|siem|security operations|incident response|security analyst|cyber analyst)\b|אנליסט\s*(?:סייבר|אבטחת מידע)|בקר[ית]?\s*soc|מומחה\s*soc/.test(t)) return "Cyber SOC / Blue Team";
   if (/\b(pentest|penetration|appsec|application security|red team|offensive)\b|בדיקות\s*חדירה|אבטחת\s*אפליקציות/.test(t)) return "Pentest & AppSec";
   if (/\b(malware|threat research|security research|vulnerability|reverse engineer)\b|חוקר[ת]?\s*(?:אבטחה|סייבר|נוזקות)/.test(t)) return "Security Research / Malware";
   if (/\b(grc|iam|identity|compliance|infosec|information security|cybersecurity|security)\b|אבטחת\s*מידע|סייבר|ציות|סיכוני\s*סייבר/.test(t)) return "GRC & IAM";
-  if (/\b(sdet|qa automation|automation engineer|test automation|playwright|selenium)\b|אוטומצי[יה]|בודק[ת]?\s*אוטומציה/.test(t)) return "QA Automation & SDET";
-  if (/\b(qa|quality assurance|manual qa|test engineer|tester)\b|בדיקות\s*(?:תוכנה|qa)|בודק[ת]?\s*(?:תוכנה|ידני)/.test(t)) return "QA Manual";
-  if (/\b(help ?desk|it support|technical support|support engineer|tier 1|noc|it technician|it junior|it specialist)\b|תמיכה\s*טכנית|הלפ\s*דסק|טכנאי[ת]?\s*(?:מחשבים|it|מערכות|רשת)|איש\/?אשת\s*(?:תמיכה|it|הלפדסק)/.test(t)) return "IT & Helpdesk / NOC";
-  if (/\b(sysadmin|system admin|network engineer|networking|infrastructure engineer)\b|סיסטם|ניהול\s*(?:רשת|רשתות|מערכות)|תשתיות\s*it|תקשורת\s*ורשתות/.test(t)) return "System Admin & Networking";
-  if (/\b(devops|sre|cloud engineer|kubernetes|platform engineer|ai ops|mlops)\b|ענן|דב\s*אופס|דבאופס/.test(t)) return "DevOps & Cloud";
-  if (/\b(embedded|firmware|rtos|fpga|vlsi|asic|chip|c\+\+|low[- ]level|verification|hardware)\b|משובצ[ת]?|חומרה|צ'יפ|וריפיקציה|ורילוג/.test(t)) return "Embedded / C / C++ / Low-Level";
-  if (/\b(algorithm|machine learning|ml engineer|ai engineer|deep learning|data scientist|nlp|computer vision)\b|אלגוריתמ|בינה\s*מלאכותית|למידת\s*מכונה|מדע[ת]?\s*נתונים/.test(t)) return "Algorithms & AI/ML";
-  if (/\b(data analyst|data engineer|bi |business intelligence|analytics|fraud analyst|risk analyst)\b|אנליסט[ית]?\s*(?:נתונים|דאטה|בי|bi|הונאות)|מהנדס[ת]?\s*(?:נתונים|דאטה)|מפתח[ת]?\s*bi/.test(t)) return "Data & BI";
+  if (/\b(sdet|qa automation|automation engineer|test automation|playwright|selenium|automation solution)\b|אוטומצי[יה]|בודק(?:[./]|\s*\/)?ת?\s*אוטומציה/.test(t)) return "QA Automation & SDET";
+  if (/\b(qa|quality assurance|manual qa|test engineer|tester)\b|בדיקות\s*(?:תוכנה|qa)|בודק(?:[./]|\s*\/)?ת?\s*(?:תוכנה|ידני|מערכות)/.test(t)) return "QA Manual";
+  if (/^\s*it\s*$|^\s*it\s*&|\b(help ?desk|it support|technical support|support engineer|tier 1|noc|it technician|it junior|it specialist|it & network)\b|תמיכה\s*טכנית|נציג(?:י|\/)?(?:ות|ת)?\s*תמיכה|תומכ(?:\/ת|ת)?\s*it|מפעיל(?:[./]|\/)?ת?\s*מחשב|הלפ\s*דסק|טכנאי[./]?ת?\s*(?:מחשבים|it|מערכות|רשת)|איש\/?אשת\s*(?:תמיכה|it|הלפדסק)/.test(t)) return "IT & Helpdesk / NOC";
+  if (/\b(sysadmin|system admin|network engineer|networking|infrastructure engineer|storage\s*&\s*virtualization)\b|סיסטם|ניהול\s*(?:רשת|רשתות|מערכות)|תשתיות\s*it|תקשורת\s*ורשתות/.test(t)) return "System Admin & Networking";
+  if (/\b(devops|sre|cloud engineer|kubernetes|platform engineer|ai ops|mlops|release integrator|release engineer)\b|ענן|דב\s*אופס|דבאופס/.test(t)) return "DevOps & Cloud";
+  if (/\b(embedded|firmware|rtos|linux\s+kernel|c\+\+|low[- ]level|data\s+path\s+performance|storage\s+virtualization)\b|משובצ[ת]?|תכנות\s*מערכות|זמן\s*אמת/.test(t)) return "Embedded / C / C++ / Low-Level";
+  if (/\b(algorithm|machine learning|ml engineer|ai engineer|edge ai|deep learning|data scientist|nlp|computer vision|research scientist)\b|אלגוריתמ|בינה\s*מלאכותית|למידת\s*מכונה|מדע[ת]?\s*נתונים|בעולמות\s*ה-?data\s*ו-?ai/.test(t)) return "Algorithms & AI/ML";
+  if (/\b(data analyst|data engineer|bi\b|business intelligence|analytics|fraud analyst|risk analyst)\b|אנליסט[ית]?\s*(?:נתונים|דאטה|בי|bi|הונאות)|מהנדס[ת]?\s*(?:נתונים|דאטה)|מפתח(?:[./]|\/)?ת?\s*bi/.test(t)) return "Data & BI";
   if (/\b(android|ios|mobile|flutter|react native)\b|מובייל|אנדרואיד|אייפון/.test(t)) return "Mobile (Android/iOS)";
   if (/\b(frontend|front[- ]end|react|angular|vue|ui engineer)\b|פרונט\s*אנד|צד\s*לקוח/.test(t)) return "Frontend";
-  if (/\b(backend|back[- ]end|server|java |golang|node\.?js|\.net|php|python developer)\b|בק\s*אנד|צד\s*שרת|מפתח[ת]?\s*(?:פייתון|python|java|node|dotnet|\.net)/.test(t)) return "Backend";
+  if (/\b(backend|back[- ]end|server|java |golang|node\.?js|\.net|php|python developer|c# software)\b|בק\s*אנד|צד\s*שרת|מפתח[ת]?\s*(?:פייתון|python|java|node|dotnet|\.net)/.test(t)) return "Backend";
   if (/\b(full[- ]?stack)\b|פול\s*סטאק|פולסטאק/.test(t)) return "Fullstack";
-  if (/\b(rpa|scripting)\b|סקריפטים/.test(t)) return "Automation & Scripting / RPA";
-  if (/\b(product|tech ops|solutions engineer|implementation|enablement)\b|הטמע[תה]\s*מערכות|מנהל[ת]?\s*מוצר|פתרונות\s*טכנולוגיים/.test(t)) return "Product / Tech Ops";
-  if (/\b(security|cyber)\b|סייבר|אבטחת מידע/.test(full)) return "Cyber SOC / Blue Team";
+  if (/\b(rpa|scripting)\b|סקריפטים|ייעול\s*תהליכים/.test(t)) return "Automation & Scripting / RPA";
+  if (/\b(product|tech ops|solutions engineer|solutions architect|implementation|enablement|crm|dynamics\s*365|salesforce|sap\b|erp\b|customer success engineer|business applications|system analyst)\b|מטמיע(?:\/ה|ה)?|הטמע[תה]|מנהל[ת]?\s*(?:מוצר|תיקי\s*לקוחות)|פתרונות\s*טכנולוגיים|מערכות\s*מידע\s*תפעוליות|מפתח(?:\/ת)?\s*ומנתח(?:\/ת)?\s*יישומים/.test(t)) return "Product / Tech Ops";
+  if (!EXPLICIT_CS_SOFTWARE_TITLE_RE.test(t) && (/\b(security|cyber)\b|סייבר|אבטחת מידע/.test(full))) return "Cyber SOC / Blue Team";
   return "Software Student / General SWE";
 }
 
@@ -1609,7 +1826,7 @@ function evaluateDirectJob(raw, allowGlobalRemote = false) {
     ? "Remote"
     : (/\b(hybrid|היברידי)\b/i.test(fullText) ? "Hybrid" : "On-site");
   const scope = isStudent ? "חלקית / סטודנט" : (/\b(shifts|24\/7|משמרות)\b/i.test(fullText) ? "משמרות" : "משרה מלאה");
-  const domain = classifyOfficialDomain(title, body);
+  const domain = classifyOfficialDomain(title, body, company);
   const skills = extractTechSkills(`${title} ${body.slice(0, 3000)}`);
   const pubDate = normalizeIsoDate(raw.published_date) || new Date().toISOString().slice(0, 10);
   const ageDays = Math.max(0, Math.floor((Date.now() - Date.parse(pubDate)) / 86400000));
@@ -2321,9 +2538,15 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 4, opts = {})
 - אל תפסול אם "3+ years" מופיע רק ב"יתרון / Nice to have" או בתיאור ותק החברה.
 - אל תפסול תואר כמו "מנהל/ת רשת / רשתות / סיסטם / מערכות מידע / IT ג'וניור".
 - החזר verdict = "reject" אך ורק אם לפי הכוונה האמיתית של המודעה נדרשות 3+ שנות ניסיון חובה, או שהתפקיד בכיר/ניהולי/לא-טכנולוגי/לא בישראל.
+- **חוק ברזל להפרדת הנדסה שאינה מדמ"ח (חובה!)**:
+  - משרות הנדסת חשמל / אלקטרוניקה / חומרה / VLSI / FPGA / ASIC / PCB / RF / Analog / SI-PI / מעבדת חומרה → סווג אך ורק כ-"Hardware, Electrical & Chips" (לעולם לא Software Student / General SWE!).
+  - משרות הנדסה רפואית / ביו-רפואה / מכשור רפואי / קליני / V&V רפואי → סווג אך ורק כ-"Biomedical & MedTech Engineering".
+  - משרות הנדסת מכונות / תעשייה וניהול / אופטיקה / אלקטרואופטיקה / כיולים / מערכות מוטסות / אינטגרציה לייצור → סווג אך ורק כ-"Mechanical, Industrial & Optics Engineering".
+  - משרת פיתוח תוכנה טהורה (Software/Backend/Frontend/Android/Embedded SW) בחברת MedTech או שבבים תישאר בתחום התוכנה המתאים (לפי מהות התפקיד, לא לפי תעשיית החברה).
 החזר JSON תקני בלבד עם המפתחות הבאים:
 - verdict: "keep" או "reject"
 - reject_reason: מחרוזת קצרה אם verdict הוא "reject", אחרת ""
+- domain: אחד בדיוק מ-24 התחומים הרשמיים (${CANONICAL_DOMAINS.join(" | ")})
 - summary_he: משפט אחד חד בעברית (עד 130 תווים) מה התפקיד
 - role_overview: מערך של 2-3 נקודות קצרות בעברית מה עושים בפועל
 - requirements_must: מערך של 3-6 נקודות קצרות בעברית המכסות במפורש: (1) שנות ניסיון ("ללא ניסיון / סטודנט" או "עד שנה" או "1-2 שנים" או "1-3 שנים"), (2) תואר/לימודים/יתרת סמסטרים + ממוצע ציונים (GPA) אם צוין, (3) טכנולוגיות חובה, (4) דרישות קריטיות נוספות (ימים בשבוע/היקף/משמרות/אנגלית/סיווג אם צוינו)
@@ -2451,14 +2674,16 @@ async function enrichJobsToPlainHebrewWithWorkersAI(env, maxJobs = 4, opts = {})
     const finalNice = hasHebrew(newNice) ? newNice : (job.requirements_nice || "");
     const finalReqSk = newReqSk || job.required_skills || "";
     const finalNiceSk = newNiceSk || job.nice_to_have_skills || "";
+    const finalCompany = normalizeCanonicalCompanyName(job.company || "");
+    const finalDomain = normalizeCanonicalDomain(parsed.domain || job.domain || "", job.title, `${finalSum} ${finalMust}`, finalCompany);
 
     const nextPubStatus = isCompleteHebrewJob({ summary_he: finalSum, role_overview: finalOv, requirements_must: finalMust })
       ? "published"
       : "pending_enrich";
 
     await env.DB.prepare(
-      "UPDATE jobs SET summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, publish_status = ?, updated_at = ? WHERE id = ?"
-    ).bind(finalSum, finalOv, finalMust, finalNice, finalReqSk, finalNiceSk, newMinYrs, nextPubStatus, now, job.id).run();
+      "UPDATE jobs SET company = ?, domain = ?, summary_he = ?, role_overview = ?, requirements_must = ?, requirements_nice = ?, required_skills = ?, nice_to_have_skills = ?, min_years_exp = ?, publish_status = ?, updated_at = ? WHERE id = ?"
+    ).bind(finalCompany, finalDomain, finalSum, finalOv, finalMust, finalNice, finalReqSk, finalNiceSk, newMinYrs, nextPubStatus, now, job.id).run();
     if (failMap[job.id]) { delete failMap[job.id]; failMapDirty = true; }
     enriched++;
   }
@@ -4198,6 +4423,57 @@ export default {
         return json(res, res.ok ? 200 : 500, request, env);
       }
 
+      // STRICT ADMIN-ONLY Catalog Normalization (v16.4.0: canonical company names, Non-CS Engineering isolation, & fresh logo sync)
+      if (path === "/api/admin/normalize-catalog" && request.method === "POST") {
+        if (!(await isValidIngestAuth(request, env))) {
+          return json({ error: "Forbidden: valid X-Ingest-Key or Bearer token required" }, 403, request, env);
+        }
+        const now = new Date().toISOString();
+        const rows = (await env.DB.prepare(
+          "SELECT id, title, company, domain, summary_he, requirements_must FROM jobs WHERE publish_status IN ('published', 'pending_enrich')"
+        ).all()).results || [];
+        const stmts = [];
+        let companiesFixed = 0;
+        let domainsFixed = 0;
+        const sampleChanges = [];
+        for (const r of rows) {
+          const oldComp = String(r.company || "").trim();
+          const newComp = normalizeCanonicalCompanyName(oldComp);
+          const oldDom = String(r.domain || "").trim();
+          const newDom = normalizeCanonicalDomain(oldDom, r.title, `${r.summary_he || ""} ${r.requirements_must || ""}`, newComp);
+          if (newComp !== oldComp || newDom !== oldDom) {
+            if (newComp !== oldComp) companiesFixed++;
+            if (newDom !== oldDom) domainsFixed++;
+            if (sampleChanges.length < 40) {
+              sampleChanges.push({
+                id: r.id,
+                title: r.title,
+                company: newComp !== oldComp ? `${oldComp} -> ${newComp}` : oldComp,
+                domain: newDom !== oldDom ? `${oldDom} -> ${newDom}` : oldDom,
+              });
+            }
+            stmts.push(
+              env.DB.prepare("UPDATE jobs SET company = ?, domain = ?, updated_at = ? WHERE id = ?")
+                .bind(newComp, newDom, now, r.id)
+            );
+          }
+        }
+        for (let i = 0; i < stmts.length; i += 40) {
+          await env.DB.batch(stmts.slice(i, i + 40));
+        }
+        const logoSync = await syncCompanyLogosCatalog(env, ctx, { allowEmpty: false });
+        await purgePublicEdgeCaches(ctx);
+        return json({
+          ok: true,
+          scanned: rows.length,
+          updated_rows: stmts.length,
+          companies_fixed: companiesFixed,
+          domains_fixed: domainsFixed,
+          logos_synced: logoSync?.count || 0,
+          sample_changes: sampleChanges,
+        }, 200, request, env);
+      }
+
       // STRICT ADMIN-ONLY Pending-Enrich Queue Export (for Scheduled Gemini Tasks at $0)
       if (path === "/api/admin/pending-enrich" && request.method === "GET") {
         if (!(await isValidIngestAuth(request, env))) {
@@ -4322,6 +4598,10 @@ export default {
 
 export {
   normalizePrimarySource,
+  normalizeCanonicalCompanyName,
+  detectNonCsEngineeringDomain,
+  classifyOfficialDomain,
+  normalizeCanonicalDomain,
   parseDrushimHebrewJob,
   isCompleteHebrewJob,
   detectDisqualifyingSeniorityOrYoe,

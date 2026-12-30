@@ -41,6 +41,13 @@
     "Product / Tech Ops": { he: "ניהול מוצר ותפעול טכנולוגי", en: "Product / Tech Ops" },
     general_swe: { he: "סטודנט תוכנה / פיתוח כללי", en: "Software Student / General SWE" },
     "Software Student / General SWE": { he: "סטודנט תוכנה / פיתוח כללי", en: "Software Student / General SWE" },
+    "International Remote (No IL Office)": { he: "רימוט בינלאומי (חו\"ל)", en: "International Remote (No IL Office)" },
+    hw_elec: { he: "הנדסת חשמל, אלקטרוניקה ושבבים", en: "Hardware, Electrical & Chips" },
+    "Hardware, Electrical & Chips": { he: "הנדסת חשמל, אלקטרוניקה ושבבים", en: "Hardware, Electrical & Chips" },
+    biomed: { he: "הנדסה רפואית וביו-רפואה (MedTech)", en: "Biomedical & MedTech Engineering" },
+    "Biomedical & MedTech Engineering": { he: "הנדסה רפואית וביו-רפואה (MedTech)", en: "Biomedical & MedTech Engineering" },
+    mech_ind: { he: "הנדסת מכונות, תעשייה וניהול ואופטיקה", en: "Mechanical, Industrial & Optics Engineering" },
+    "Mechanical, Industrial & Optics Engineering": { he: "הנדסת מכונות, תעשייה וניהול ואופטיקה", en: "Mechanical, Industrial & Optics Engineering" },
   };
 
   const DICT = {

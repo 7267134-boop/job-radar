@@ -22,6 +22,9 @@
     { id:"defense", label:"Defense / Gov Tech", adj:["embedded","soc","sysadmin","general_swe"], kw:["defense","government","public sector","rafael","elbit","iai","israeli aerospace","security clearance","cyber directorate","national digital","civil service","ביטחון","ממשלה","משרד הביטחון","מערך הסייבר","שירות המדינה","תעשייה אווירית","רפאל","אלביט","מגזר ציבורי"] },
     { id:"product", label:"Product / Tech Ops", adj:["data_bi","qa_manual","grc"], kw:["product","product manager","apm","pmo","project manager","tech ops","technical operations","solutions engineer","implementation engineer","pre-sale","sales engineer","customer engineer","technical account","tam","crm","salesforce","ניהול מוצר","הטמעה","אופריישן טכנולוגי"] },
     { id:"general_swe", label:"Software Student / General SWE", adj:["backend","fullstack","embedded","qa_auto","algo_ai"], kw:["software engineer","software developer","swe","student","intern","internship","junior","entry level","graduate","new grad","computer science","data structures","operating systems","oop","object oriented","git","github","algorithms","databases","סטודנט תוכנה","סטודנט למדעי המחשב","מפתח תוכנה","מדעי המחשב"] },
+    { id:"hw_elec", label:"Hardware, Electrical & Chips", adj:["embedded","mech_ind","biomed"], kw:["electrical engineer","electrical design","electronics","hardware engineer","hardware integration","analog","rf engineer","pcb","board design","si/pi","vlsi","asic","fpga","rtl","verilog","systemverilog","uvm","chip design","silicon","verification engineer","validation","lab operator","הנדסת חשמל","אלקטרוניקה","חומרה","שבבים","מעבדת אלקטרוניקה","בדיקות חומרה"] },
+    { id:"biomed", label:"Biomedical & MedTech Engineering", adj:["hw_elec","mech_ind","data_bi"], kw:["biomedical","bio-medical","medical device","clinical engineer","clinical data","clinical operations","medical imaging","biotech","bioinformatics","regulatory affairs","הנדסה רפואית","ביורפואה","ביו-רפואה","מכשור רפואי","הדמיה רפואית","ניסויים קליניים"] },
+    { id:"mech_ind", label:"Mechanical, Industrial & Optics Engineering", adj:["hw_elec","biomed","product"], kw:["industrial engineer","mechanical engineer","mechatronics","electro-optics","optical engineer","photonics","aerospace","avionics","calibration","manufacturing engineer","production integration","robotics","הנדסת תעשייה וניהול","תעשייה וניהול","הנדסת מכונות","מכטרוניקה","אופטיקה","אלקטרואופטיקה","כיולים ומדידות","מערכות מוטסות"] },
   ];
 
   const SYNONYM_GROUPS = [
@@ -912,7 +915,10 @@
     "Automation & Scripting / RPA": { student: "₪55–₪80 / שעה", junior: "₪15,000–₪21,000 / חודש" },
     "Defense / Gov Tech": { student: "₪55–₪80 / שעה", junior: "₪16,000–₪23,000 / חודש" },
     "Product / Tech Ops": { student: "₪55–₪75 / שעה", junior: "₪14,000–₪20,000 / חודש" },
-    "Software Student / General SWE": { student: "₪65–₪95 / שעה", junior: "₪20,000–₪26,000 / חודש (GotFriends 2027)" }
+    "Software Student / General SWE": { student: "₪65–₪95 / שעה", junior: "₪20,000–₪26,000 / חודש (GotFriends 2027)" },
+    "Hardware, Electrical & Chips": { student: "₪70–₪100 / שעה", junior: "₪20,000–₪28,000 / חודש" },
+    "Biomedical & MedTech Engineering": { student: "₪55–₪80 / שעה", junior: "₪15,000–₪22,000 / חודש" },
+    "Mechanical, Industrial & Optics Engineering": { student: "₪55–₪80 / שעה", junior: "₪15,000–₪22,000 / חודש" }
   };
 
   function getSalaryBenchmark(domain, level) {
@@ -971,11 +977,14 @@
       ]
     },
     {
-      id: "hardware", emoji: "⚙️", labelHe: "חומרה, שבבים ואלקטרוניקה", labelEn: "Hardware & Chips",
+      id: "hardware", emoji: "⚙️", labelHe: "הנדסה, חומרה וחשמל", labelEn: "Engineering, Hardware & Chips",
       subs: [
-        { id: "vlsi_fpga", labelHe: "VLSI / FPGA / ASIC", labelEn: "VLSI / FPGA / ASIC", kw: ["vlsi", "fpga", "asic", "verilog", "systemverilog", "uvm", "rtl", "silicon", "chip design", "שבבים", "תכן שבבים"], domains: [] },
-        { id: "hw_val", labelHe: "אימות ובדיקות חומרה", labelEn: "HW Verification & Validation", kw: ["verification engineer", "validation", "board bringup", "oscilloscope", "lab engineer", "hw test", "system test", "אימות חומרה", "בדיקות חומרה"], domains: [] },
-        { id: "hw_elec", labelHe: "חומרה / רובוטיקה / אלקטרוניקה", labelEn: "Hardware & Robotics", kw: ["hardware engineer", "pcb", "electrical engineer", "robotics", "dsp", "fpga", "מהנדס חומרה", "אלקטרוניקה", "רובוטיקה"], domains: [] }
+        { id: "hw_elec", labelHe: "הנדסת חשמל, אלקטרוניקה ו-PCB", labelEn: "Electrical, Electronics & PCB", kw: ["electrical engineer", "electrical design", "hardware engineer", "hardware integration", "electronics", "analog", "rf engineer", "pcb", "board design", "si/pi", "packaging engineer", "dsp", "הנדסת חשמל", "מהנדס חשמל", "מהנדס חומרה", "אלקטרוניקה", "הנדסאי אלקטרוניקה", "טכנאי אלקטרוניקה"], domains: ["hardware, electrical & chips"] },
+        { id: "vlsi_fpga", labelHe: "VLSI / FPGA / ASIC ושבבים", labelEn: "VLSI / FPGA / ASIC", kw: ["vlsi", "fpga", "asic", "verilog", "systemverilog", "uvm", "rtl", "silicon", "chip design", "pre-silicon", "post-silicon", "שבבים", "תכן שבבים"], domains: [] },
+        { id: "hw_val", labelHe: "אימות, בדיקות ומעבדת חומרה", labelEn: "HW Verification & Lab", kw: ["verification engineer", "validation", "board bringup", "oscilloscope", "lab engineer", "lab operator", "hw test", "system test", "switch system validation", "product verification", "v&i student", "v&v student", "אימות חומרה", "בדיקות חומרה", "מעבדת אלקטרוניקה", "מעבדת טסט"], domains: [] },
+        { id: "biomed", labelHe: "הנדסה רפואית וביו-רפואה", labelEn: "Biomedical & MedTech", kw: ["biomedical", "bio-medical", "medical device", "clinical engineer", "clinical data", "clinical operations", "medical imaging", "biotech", "bioinformatics", "regulatory affairs", "הנדסה רפואית", "ביורפואה", "ביו-רפואה", "מכשור רפואי", "הדמיה רפואית", "ניסויים קליניים"], domains: ["biomedical & medtech engineering"] },
+        { id: "mech_opt", labelHe: "מכונות, רובוטיקה ואופטיקה", labelEn: "Mechanical, Robotics & Optics", kw: ["mechanical engineer", "mechatronics", "robotics", "electro-optics", "optical engineer", "photonics", "aerospace", "avionics", "calibration", "הנדסת מכונות", "מכטרוניקה", "רובוטיקה", "אופטיקה", "אלקטרואופטיקה", "כיולים ומדידות", "מערכות מוטסות"], domains: ["mechanical, industrial & optics engineering"] },
+        { id: "ind_eng", labelHe: "הנדסת תעשייה וניהול ומערכות", labelEn: "Industrial & Systems Eng.", kw: ["industrial engineer", "manufacturing engineer", "production integration", "process engineer", "supply chain engineer", "הנדסת תעשייה וניהול", "תעשייה וניהול", "אינטגרציה לייצור", "ארכיטקטורת מערכת"], domains: [] }
       ]
     },
     {
@@ -1020,27 +1029,47 @@
     return scored.slice(0, limit).map((x) => x.job);
   }
 
+  const NON_CS_DOMAINS_SET = new Set([
+    "hardware, electrical & chips",
+    "biomedical & medtech engineering",
+    "mechanical, industrial & optics engineering",
+  ]);
+  const EXPLICIT_CS_SW_TITLE_RE = /\b(software\s+(?:engineering|engineer|developer|dev|student|intern|qa|test)|backend|back[- ]?end|frontend|front[- ]?end|full[- ]?stack|android|ios\b|mobile\s+dev|devops|sre\b|cloud\s+engineer|linux\s+kernel|embedded\s+(?:software|sw)|firmware\s+(?:engineer|developer)|cyber|soc\s+analyst|appsec|pentest|python\s+dev|java\s+dev|c#\s+(?:software\s+)?dev|golang|react\s+dev|node\.?js|data\s+scientist|machine\s+learning|ml\s+engineer|ai\s+(?:engineer|developer))\b|מפתח(?:ת|\/ת)?\s*(?:תוכנה|אוטומציה|bi|פולסטאק|בקאנד|פרונטאנד|android|ios|web|ai|מובייל|dynamics|crm)|מהנדס(?:ת|\/ת)?\s*(?:תוכנה|פיתוח\s+android|פיתוח\s+ios|פיתוח\s+תוכנה|qa\b|בדיקות\s+תוכנה)|סטודנט(?:ית|\/ית)?\s*(?:למדמ["״]?ח|למדעי\s+המחשב|לתוכנה|לפיתוח\s+תוכנה)|מתכנת/i;
+  const NON_CS_TITLE_SIGNAL_RE = /\b(biomedical|bio[- ]?medical|medical\s+device|clinical\s+(?:engineer|data|operations|specialist)|medical\s+imaging|electrical\s+(?:engineer|design|student|intern)|electronics?\s+(?:engineer|technician|student)|analog\s+(?:chip|design)|rf\s+(?:engineer|design)|pcb\s+(?:design|layout|engineer)|board\s+design|si\/pi|packaging\s+engineer|vlsi|asic|fpga|rtl\s+design|chip\s+design|silicon\s+(?:engineer|validation|verification)|hardware\s+(?:engineer|engineering|integration|validation|verification|test|student|intern)|hw\s+(?:engineer|validation|verification|test)|switch\s+system\s+validation|product\s+verification|v&i\s+student|v&v\s+student|industrial\s+engineer|mechanical\s+engineer|mechatronics|electro[- ]?optics|optical\s+engineer|avionics\s+systems|calibration|manufacturing\s+engineer|production\s+engineer)\b|הנדסה\s+רפואית|ביו[- ]?רפוא|ביורפוא|מכשור\s+רפואי|הדמיה\s+רפואית|הנדסת\s+חשמל|מהנדס(?:ת|\/ת)?\s+חשמל|הנדסאי[./]?ת?\s*(?:חשמל|אלקטרוניקה|אינטגרציה\s+לייצור)|טכנאי[./]?ת?\s*(?:אלקטרוניקה|חומרה)|סטודנט(?:ית|\/ית)?\s*(?:להנדסת\s+)?(?:חשמל|אלקטרוניקה|חומרה)|מעבדת\s*(?:טסט|אלקטרוניקה|חומרה)|אופרטור(?:ית|\/ית)?\s*למעבדת|בדיקות\s+חומרה|אימות\s+חומרה|הנדסת\s+תעשייה\s+וניהול|תעשייה\s+וניהול|הנדסת\s+מכונות|מכטרוניקה|אלקטרואופטיקה|כיולים\s+ומדידות|מערכות\s+מוטסות|אינטגרציה\s+לייצור/i;
+
+  function isNonCsEngineeringJob(job) {
+    const domLow = String(job?.domain || "").trim().toLowerCase();
+    if (NON_CS_DOMAINS_SET.has(domLow)) return true;
+    const title = String(job?.title || "").trim();
+    if (!title || EXPLICIT_CS_SW_TITLE_RE.test(title)) return false;
+    return NON_CS_TITLE_SIGNAL_RE.test(title);
+  }
+
   function classifyJobTaxonomy(job) {
     const domLow = String(job?.domain || "").trim().toLowerCase();
     const titleLow = String(job?.title || "").toLowerCase();
     const skillsLow = String(job?.required_skills || "").toLowerCase();
     const bodyLow = `${titleLow} ${domLow} ${skillsLow} ${String(job?.summary_he || "").toLowerCase()} ${String(job?.role_overview || "").toLowerCase()} ${String(job?.company || "").toLowerCase()}`;
+    const isNonCsEng = isNonCsEngineeringJob(job);
     const matchedParents = new Set();
     const matchedSubs = new Set();
     let best = null;
     let bestScore = -1;
 
     for (const parent of JOB_TAXONOMY) {
+      // HARD ISOLATION GUARD (v16.4): Non-CS Engineering roles (Electrical, Biomedical, Mechanical, Industrial, HW)
+      // MUST NEVER leak into Software Development ("dev")!
+      if (isNonCsEng && parent.id === "dev") continue;
       for (const sub of parent.subs) {
         let sc = 0;
-        if (domLow && sub.domains.includes(domLow)) sc += 30;
+        if (domLow && sub.domains.includes(domLow)) sc += 35;
         let kwHits = 0;
         for (const k of sub.kw) {
           if (containsToken(titleLow, k)) { sc += 14; kwHits++; }
           else if (containsToken(skillsLow, k)) { sc += 7; kwHits++; }
           else if (containsToken(bodyLow, k)) { sc += 4; kwHits++; }
         }
-        if (sc >= 14 || (sub.domains.includes(domLow) && sc >= 30)) {
+        if (sc >= 14 || (sub.domains.includes(domLow) && sc >= 35)) {
           matchedParents.add(parent.id);
           matchedSubs.add(sub.id);
         }
@@ -1050,20 +1079,48 @@
         }
       }
     }
+    if (isNonCsEng && (!best || best.parentId !== "hardware")) {
+      // Force primary parent to "hardware" (Engineering, Hardware & Chips) with best matching engineering sub-category
+      const hwParent = JOB_TAXONOMY.find((p) => p.id === "hardware");
+      if (hwParent) {
+        let hwBest = null, hwScore = -1;
+        for (const sub of hwParent.subs) {
+          let sc = (domLow && sub.domains.includes(domLow)) ? 40 : 0;
+          for (const k of sub.kw) {
+            if (containsToken(titleLow, k)) sc += 16;
+            else if (containsToken(bodyLow, k)) sc += 5;
+          }
+          if (sc > hwScore) {
+            hwScore = sc;
+            hwBest = { parentId: hwParent.id, parentEmoji: hwParent.emoji, parentLabelHe: hwParent.labelHe, parentLabelEn: hwParent.labelEn, subId: sub.id, subLabelHe: sub.labelHe, subLabelEn: sub.labelEn };
+          }
+        }
+        if (hwBest) best = hwBest;
+      }
+    }
     if (!best || bestScore <= 0) {
-      best = { parentId: "dev", parentEmoji: "💻", parentLabelHe: "פיתוח תוכנה", parentLabelEn: "Software Development", subId: "general_swe", subLabelHe: "סטודנט / ג'וניור תוכנה", subLabelEn: "Student / Junior SWE" };
+      best = isNonCsEng
+        ? { parentId: "hardware", parentEmoji: "⚙️", parentLabelHe: "הנדסה, חומרה וחשמל", parentLabelEn: "Engineering, Hardware & Chips", subId: "hw_elec", subLabelHe: "הנדסת חשמל, אלקטרוניקה ו-PCB", subLabelEn: "Electrical, Electronics & PCB" }
+        : { parentId: "dev", parentEmoji: "💻", parentLabelHe: "פיתוח תוכנה", parentLabelEn: "Software Development", subId: "general_swe", subLabelHe: "סטודנט / ג'וניור תוכנה", subLabelEn: "Student / Junior SWE" };
+    }
+    if (isNonCsEng) {
+      matchedParents.delete("dev");
+      for (const devSubId of ["fullstack", "backend", "frontend", "embedded", "mobile", "general_swe"]) {
+        matchedSubs.delete(devSubId);
+      }
     }
     matchedParents.add(best.parentId);
     matchedSubs.add(best.subId);
-    return { ...best, allParentIds: Array.from(matchedParents), allSubIds: Array.from(matchedSubs) };
+    return { ...best, isNonCsEngineering: isNonCsEng, allParentIds: Array.from(matchedParents), allSubIds: Array.from(matchedSubs) };
   }
 
   global.JOB_TAXONOMY = JOB_TAXONOMY;
   global.classifyJobTaxonomy = classifyJobTaxonomy;
+  global.isNonCsEngineeringJob = isNonCsEngineeringJob;
   global.getSimilarJobs = getSimilarJobs;
 
   global.JobRadarEngine = {
-    TRACKS, JOB_TAXONOMY, classifyJobTaxonomy, getSimilarJobs, SYNONYM_GROUPS, CRM_STAGES,
+    TRACKS, JOB_TAXONOMY, classifyJobTaxonomy, isNonCsEngineeringJob, getSimilarJobs, SYNONYM_GROUPS, CRM_STAGES,
     containsToken, matchesWithSynonyms, parseYearsExperience, daysSince, isDirectAtsUrl,
     analyzeJobQuality, matchesHideRules, computeJobDismissFingerprint, parseJobDismissFingerprint, matchesJobFingerprint, scoreJob, generateOutreach, computeFunnelAnalytics, IL_CITY_COORDS, resolveCityCoords, computeDistanceKm, detectJobScope, getSalaryBenchmark,
     PROMPT_SINGLE_CV, PROMPT_MULTI_CV,
