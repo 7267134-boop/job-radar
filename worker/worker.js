@@ -100,7 +100,7 @@ const EDGE_CACHE_KEY_PUBLIC_JOBS = "https://cache.job-radar.internal/v1/jobs/pub
 const EDGE_CACHE_KEY_PUBLIC_JOBS_FAST = "https://cache.job-radar.internal/v1/jobs/public?limit=30";
 const EDGE_CACHE_KEY_PUBLIC_JOB_PREFIX = "https://cache.job-radar.internal/v1/jobs/item/";
 const EDGE_CACHE_KEY_PUBLIC_HEALTH = "https://cache.job-radar.internal/v1/health/public";
-const EDGE_CACHE_KEY_COMPANY_LOGOS = "https://cache.job-radar.internal/v1/company-logos";
+const EDGE_CACHE_KEY_COMPANY_LOGOS = "https://cache.job-radar.internal/v2/company-logos";
 
 function getEdgeCache() {
   try {
