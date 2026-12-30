@@ -551,24 +551,41 @@ async function pollJobsForAlerts(manual = false, opts = {}) {
   }
 
   let jobs = [];
-  try {
-    const resp = await fetch(endpoint, { headers });
-    if (!resp.ok) {
-      if (resp.status === 401 && auth.token) {
-        const fallback = await fetch(`${apiBase}/api/jobs/public`);
-        if (fallback.ok) {
-          const data = await fallback.json();
-          jobs = data.jobs || data || [];
-        }
-      } else {
-        return { ok: false, status: resp.status };
-      }
-    } else {
-      const data = await resp.json();
-      jobs = data.jobs || data || [];
+  let fetchError = "";
+  const fetchJsonJobs = async (url, reqHeaders = {}) => {
+    const r = await fetch(url, { headers: reqHeaders });
+    if (!r.ok) {
+      const e = new Error(`HTTP ${r.status}`);
+      e.status = r.status;
+      throw e;
     }
+    const data = await r.json();
+    const arr = data?.jobs || data;
+    return Array.isArray(arr) ? arr : [];
+  };
+
+  try {
+    jobs = await fetchJsonJobs(endpoint, headers);
   } catch (err) {
-    return { ok: false, error: String(err) };
+    fetchError = String(err?.message || err);
+    // Always fall back cleanly to the public feed if authenticated /api/jobs fails (expired token, 401/403/5xx, etc.)
+    const fallbackBases = Array.from(new Set([apiBase, String(S.DEFAULT_API_BASE || "").replace(/\/+$/, "")].filter(Boolean)));
+    let recovered = false;
+    for (const fbBase of fallbackBases) {
+      const fbUrl = `${fbBase}/api/jobs/public`;
+      if (fbUrl === endpoint && !headers.Authorization) continue;
+      try {
+        jobs = await fetchJsonJobs(fbUrl);
+        recovered = true;
+        fetchError = "";
+        break;
+      } catch (fbErr) {
+        fetchError = String(fbErr?.message || fbErr);
+      }
+    }
+    if (!recovered) {
+      return { ok: false, status: err?.status || 0, error: fetchError || "fetch_failed" };
+    }
   }
 
   if (!Array.isArray(jobs)) jobs = [];
@@ -694,7 +711,7 @@ async function pollJobsForAlerts(manual = false, opts = {}) {
     jr_notif_stats_v10: notifStats,
     jr_last_poll_v10: Date.now()
   };
-  if (markSeen) {
+  if (markSeen && jobs.length > 0) {
     nextStore.jr_last_ack_at_v10 = Date.now();
   }
   await setStore(nextStore);
@@ -941,7 +958,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === "JR_SYNC_FROM_WEB") {
-    getStore(["jr_qa_bank_v10", "jr_settings_v10", "jr_hide_rules_v10", "jr_profile_v98"]).then(async (cur) => {
+    getStore(["jr_qa_bank_v10", "jr_settings_v10", "jr_hide_rules_v10", "jr_profile_v98", "jr_auth_v10"]).then(async (cur) => {
       const syncedAt = Date.now();
       const prevProf = cur.jr_profile_v98 || {};
       const incomingProf = msg.profile || {};
@@ -986,7 +1003,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (Array.isArray(msg.synced_cvs)) patch.jr_synced_cvs_v10 = msg.synced_cvs.slice(0, 30);
       if (msg.active_job) patch.jr_active_job_v10 = msg.active_job;
       if (msg.auth_token || msg.api_base) {
-        patch.jr_auth_v10 = { token: msg.auth_token || "", api_base: msg.api_base || S.DEFAULT_API_BASE, synced_at: syncedAt };
+        const prevAuth = (cur && cur.jr_auth_v10) || {};
+        // Never wipe an existing authenticated token when a guest/unloaded page sends api_base without a token!
+        patch.jr_auth_v10 = {
+          token: msg.auth_token ? msg.auth_token : (prevAuth.token || ""),
+          api_base: msg.api_base || prevAuth.api_base || S.DEFAULT_API_BASE,
+          synced_at: syncedAt
+        };
       }
       await setStore(patch);
       await scheduleAlarms();
@@ -1043,12 +1066,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === "JR_REFRESH_USER_AND_CVS") {
-    refreshUserAndCvsFromApi().then(sendResponse);
+    refreshUserAndCvsFromApi()
+      .then(sendResponse)
+      .catch((err) => sendResponse({ ok: false, error: String(err?.message || err) }));
     return true;
   }
 
   if (msg.type === "JR_DOWNLOAD_CV_FROM_DRIVE" && msg.cv) {
-    downloadCvFromDriveToVault(msg.cv).then((r) => sendResponse({ ok: r.ok, id: r.id, filename: r.filename, size: r.size, error: r.error }));
+    downloadCvFromDriveToVault(msg.cv)
+      .then((r) => sendResponse({ ok: r.ok, id: r.id, filename: r.filename, size: r.size, error: r.error }))
+      .catch((err) => sendResponse({ ok: false, error: String(err?.message || err) }));
     return true;
   }
 
@@ -1327,15 +1354,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === "JR_POLL_NOW") {
-    Promise.all([
-      pollJobsForAlerts(true, { suppressNotif: Boolean(msg.suppressNotif), markSeen: Boolean(msg.markSeen) }),
-      syncCompanyLogosCache(false)
-    ]).then(([res]) => sendResponse(res));
+    // Never block job polling on the 270KB logo cache fetch, and always respond even on unexpected errors.
+    syncCompanyLogosCache(false).catch(() => {});
+    pollJobsForAlerts(true, { suppressNotif: Boolean(msg.suppressNotif), markSeen: Boolean(msg.markSeen) })
+      .then((res) => sendResponse(res))
+      .catch((err) => sendResponse({ ok: false, error: String(err?.message || err) }));
     return true;
   }
 
   if (msg.type === "JR_SYNC_COMPANY_LOGOS") {
-    syncCompanyLogosCache(Boolean(msg.force)).then(sendResponse);
+    syncCompanyLogosCache(Boolean(msg.force))
+      .then(sendResponse)
+      .catch((err) => sendResponse({ ok: false, error: String(err?.message || err) }));
     return true;
   }
 

@@ -178,6 +178,7 @@ function initPopup() {
   let allAlerts = [];
   let unseenBadgeIds = new Set();
   let badgeClearedThisSession = false;
+  let triedAutoProfileRefresh = false;
   let savedPresets = [];
   let companyLogosMap = {};
   let selectedDomain = "";
@@ -1104,15 +1105,25 @@ function initPopup() {
     const hdrBtn = document.getElementById("hdrPollBtn"); hdrBtn?.classList.add("spinning");
     if (!isAutoOpen) toast("⏳ בודק משרות חדשות...");
     chrome.runtime.sendMessage({ type: "JR_POLL_NOW", suppressNotif: true, markSeen: true }, (res) => {
+      const rtErr = chrome.runtime.lastError?.message || "";
       hdrBtn?.classList.remove("spinning");
+      if (rtErr || !res || !res.ok) {
+        const why = rtErr || res?.error || (res?.status ? `HTTP ${res.status}` : "אין תגובה מהרקע");
+        toast(`⚠️ שגיאת תקשורת: ${why}`);
+        return;
+      }
       unseenBadgeIds.clear();
       loadAll();
       if (isAutoOpen) {
-        if (res?.ok && (res.found || 0) > 0) {
+        if ((res.found || 0) > 0) {
           toast(`🔄 עודכן אוטומטית — ${res.found} משרות חדשות! מעכשיו ייספרו רק חדשות.`);
         }
       } else {
-        toast(res?.ok ? `✅ עודכן! נמצאו ${res.found || 0} חדשות (${res.unreadTotal || 0} ברשימה)` : "⚠️ שגיאת תקשורת");
+        if ((res.found || 0) > 0) {
+          toast(`✅ עודכן! נמצאו ${res.found} חדשות (${res.unreadTotal || 0} ברשימה)`);
+        } else {
+          toast(`✅ מחובר ועדכני — אין משרות חדשות (נבדקו ${res.totalChecked || 0})`);
+        }
       }
     });
   }
@@ -1123,14 +1134,14 @@ function initPopup() {
     const navBadge = document.getElementById("navUnreadBadge");
     if (navBadge) { navBadge.textContent = "0"; navBadge.hidden = true; }
     try {
-      if (chrome?.action?.setBadgeText) chrome.action.setBadgeText({ text: "" });
+      if (chrome?.action?.setBadgeText) chrome.action.setBadgeText({ text: "" }, () => { void chrome.runtime.lastError; });
     } catch {}
-    chrome.runtime.sendMessage({ type: "JR_CLEAR_BADGE_ONLY", bumpAckAt });
+    chrome.runtime.sendMessage({ type: "JR_CLEAR_BADGE_ONLY", bumpAckAt }, () => { void chrome.runtime.lastError; });
   }
 
   function loadAll() {
     chrome.storage.local.get([
-      "jr_profile_v98", "jr_qa_bank_v10", "jr_qa_bank_ver_v10", "jr_settings_v10", "jr_unread_alerts_v10", "jr_unseen_badge_ids_v10",
+      "jr_profile_v98", "jr_auth_v10", "jr_qa_bank_v10", "jr_qa_bank_ver_v10", "jr_settings_v10", "jr_unread_alerts_v10", "jr_unseen_badge_ids_v10",
       "jr_batch_v10", "jr_rate_limit_v10", "jr_cv_cache_v10", "jr_cv_vault_meta_v10",
       "jr_synced_cvs_v10", "jr_search_presets_v10", "jr_last_sync_v10", "jr_last_poll_v10",
       "jr_last_ack_at_v10", "jr_notif_stats_v10", "jr_active_job_v10", "jr_company_logos_v10"
@@ -1138,10 +1149,18 @@ function initPopup() {
       companyLogosMap = st.jr_company_logos_v10?.logos || {};
       if (!Object.keys(companyLogosMap).length) {
         chrome.runtime.sendMessage({ type: "JR_SYNC_COMPANY_LOGOS", force: true }, (r) => {
+          void chrome.runtime.lastError;
           if (r?.ok && r.count > 0) loadAll();
         });
       }
       const prof = st.jr_profile_v98 || {}; currentProfile = prof;
+      if (!triedAutoProfileRefresh && st.jr_auth_v10?.token && !prof?.full_name && !prof?.email) {
+        triedAutoProfileRefresh = true;
+        chrome.runtime.sendMessage({ type: "JR_REFRESH_USER_AND_CVS" }, (r) => {
+          void chrome.runtime.lastError;
+          if (r?.ok) loadAll();
+        });
+      }
       const cfg = { ...S.DEFAULT_SETTINGS, ...(st.jr_settings_v10 || {}) }; currentSettings = cfg;
       document.documentElement.setAttribute("data-theme", cfg.uiTheme === "dark" ? "dark" : "light");
       updateMasterBarUI(cfg);
