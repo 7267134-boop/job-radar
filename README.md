@@ -1,6 +1,6 @@
 # Job Radar — AI Multi-CV Job Discovery, Explainable Router & Autofill Suite
 
-[![Version](https://img.shields.io/badge/version-v16.5.2-2563eb.svg)](https://github.com/7267134-boop/job-radar)
+[![Version](https://img.shields.io/badge/version-v16.5.3-2563eb.svg)](https://github.com/7267134-boop/job-radar)
 [![Architecture](https://img.shields.io/badge/Cloudflare-Pages%20%2B%20Workers%20%2B%20D1-f38020.svg)](https://developers.cloudflare.com/)
 [![Extension](https://img.shields.io/badge/Chrome%20Extension-MV3%20Shadow%20DOM%20v9.8-10b981.svg)](./chrome-autofill-helper)
 [![License: MIT](https://img.shields.io/badge/License-MIT-slate.svg)](./LICENSE)
@@ -16,8 +16,8 @@ It runs **100% on free-tier serverless infrastructure** (Cloudflare Pages + Clou
 - **Dual-Mode User-First Interface (RTL Hebrew + English Technical Terms):**
   - **All Jobs Mode (Default):** Browse every live role immediately with smart category tabs, company search, work-mode filters, and GPS distance sorting (`My Location`) — no forced onboarding wall.
   - **AI Match Mode:** Upload up to **30 tailored CVs** (PDF/DOCX) locally in IndexedDB or via your private Google Drive Vault; get explainable Top-3 CV recommendations, matched vs. missing keywords, and cross-CV lookup.
-- **Zero-Cost Serverless Backend (`worker/` — v16.5.2):**
-  - Cloudflare Worker (`16.5.2-twostrike-hardened-ack`) + D1 SQLite with automated 15-minute cron ingestion from `Gemini_Jobs_Live_Feed` (26-column bilingual HE+EN schema `A–Z`, **24 official domains** including 3 isolated Non-CS Engineering tracks, and **v16.4.1 Dual-Origin canonical company naming**: 54 Israeli domestic brands in clean Hebrew + global brands in canonical English with bidirectional HE↔EN search & `company_logos.json`).
+- **Zero-Cost Serverless Backend (`worker/` — v16.5.3):**
+  - Cloudflare Worker (`16.5.3-sync-shabbat-hardened`) + D1 SQLite with automated 15-minute cron ingestion from `Gemini_Jobs_Live_Feed` (26-column bilingual HE+EN schema `A–Z`, **24 official domains** including 3 isolated Non-CS Engineering tracks, and **v16.4.1 Dual-Origin canonical company naming**: 70 Israeli domestic brands in clean Hebrew + global brands in canonical English with bidirectional HE↔EN search & `company_logos.json` + `/api/company-logos` Hebrew aliases).
   - **Parallel Staging & Two-Strike Architecture (`v16.5.2`):** Staggered, Shabbat/Yom-Tov-gated (`shabbat_guard.py`, Lod `geonameid=294421` Fail-Closed) GitHub Actions workflows in [`job-radar-ats-poller`](https://github.com/7267134-boop/job-radar-ats-poller) feed `POST /api/poller/stage-inbox` and `POST /api/poller/liveness-report` (strict Two-Strike: distinct `run_id` + ≥ 6h cooldown + `[S1] ... || [S2] ...` quotes). Bidirectional Apps Script bridge (`drive_bridge/Code.gs`) syncs `JobRadar_Poller_Staging_Hub` and sends Gemini curation decisions back to D1 via `POST /api/poller/gemini-ack` keyed strictly by `canonical_key`.
   - **4-Layer Deduplication:** Canonical URL normalization, native ATS/LinkedIn/Amazon numeric ID extraction, fuzzy `(company + normalized_title)` matching, and `canonical_key` cross-source attribution (`first_seen_winner`).
   - **Ghost-Job & Seniority-Trap Detector (0–100):** Flags stale postings, agency spam, Workday Talent Pools, and disguised `3+ YOE` / mid-level `II` roles automatically.

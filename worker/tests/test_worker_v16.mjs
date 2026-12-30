@@ -26,6 +26,12 @@ import {
   extractLinkedInJobId,
   extractAmazonJobId,
   evaluateTwoStrikeTransition,
+  handlePollerStageInbox,
+  handlePollerLivenessReport,
+  handlePollerExportForGemini,
+  handlePollerMarkSynced,
+  handlePollerGeminiAck,
+  enrichLogosWithDualOriginAliases,
 } from '../worker.js';
 
 function makeMockCache() {
@@ -515,4 +521,105 @@ test('v16.5.2 Status enum normalization and v16.5 source prefix mapping', () => 
   assert.equal(normalizePrimarySource('VC:TLV Partners'), 'VC Getro');
   assert.equal(normalizePrimarySource('Amazon_IL_API'), 'Amazon Jobs');
   assert.equal(normalizePrimarySource('Microsoft_IL_API'), 'Microsoft Careers');
+  assert.equal(normalizePrimarySource('lever'), 'Lever');
+  assert.equal(normalizePrimarySource('telegram_public'), 'Telegram');
+  assert.equal(normalizePrimarySource('Gemini – Ness Careers'), 'Ness');
+  assert.equal(normalizePrimarySource('LinkedIn Guest Mode'), 'LinkedIn');
+});
+
+test('v16.5.3 SoC Silicon vs Cyber SOC, Copilot AI Agents, QA typo, and call-center grant guard', () => {
+  assert.equal(
+    classifyOfficialDomain('SoC Power Engineer, Graviton Team', '', 'Amazon'),
+    'Hardware, Electrical & Chips'
+  );
+  assert.equal(
+    normalizeCanonicalDomain('Cyber SOC / Blue Team', 'SoC Power Engineer, Graviton Team', '', 'Amazon'),
+    'Hardware, Electrical & Chips'
+  );
+  assert.equal(
+    classifyOfficialDomain('דרוש/ה מומחה/ית Copilot & AI Agents', '', 'אלקטרה'),
+    'Algorithms & AI/ML'
+  );
+  assert.equal(
+    classifyOfficialDomain('אנשי QA ידני ואוטמציות', '', 'וובס'),
+    'QA Automation & SDET'
+  );
+  assert.ok(
+    detectDisqualifyingSeniorityOrYoe({
+      title: 'נציגי/ות תמיכה טכנית -מענק עד 6,000 ₪ (ברוטו)*',
+      company: 'סלקום',
+    })
+  );
+});
+
+test('v16.5.3 Dual-Origin /api/company-logos enrichment includes all 70 Hebrew brands & aliases', () => {
+  const enriched = enrichLogosWithDualOriginAliases({
+    isracard: { name: 'Isracard', domain: 'isracard.co.il', logo_url: 'https://example.com/isracard.png' },
+    wiz: { name: 'Wiz', domain: 'wiz.io', logo_url: 'https://example.com/wiz.png' },
+  });
+  assert.ok(enriched.hebrew_aliases['ישראכרט'], 'ישראכרט must resolve in hebrew_aliases');
+  assert.ok(enriched.hebrew_aliases['איסתא'], 'איסתא must resolve in hebrew_aliases');
+  assert.ok(enriched.hebrew_aliases['אל על'], 'אל על must resolve in hebrew_aliases');
+  assert.ok(enriched.hebrew_aliases['שלמה ביטוח'], 'שלמה ביטוח must resolve in hebrew_aliases');
+  assert.ok(enriched.hebrew_aliases['שיבא'], 'שיבא must resolve in hebrew_aliases');
+  assert.ok(enriched.hebrew_aliases['סלע'], 'סלע must resolve in hebrew_aliases');
+  assert.ok(enriched.hebrew_aliases['שביט תוכנה'], 'שביט תוכנה must resolve in hebrew_aliases');
+  assert.ok(enriched.logos.isracard.aliases.includes('ישראכרט'));
+});
+
+test('v16.5.3 Integration test for all 5 /api/poller/* handlers (stage-inbox, liveness, export, ack, mark-synced)', async () => {
+  const db = makeMockDB({ jobs: [], activeCount: 100 });
+  const env = { DB: db };
+
+  // 1. stage-inbox
+  const stRes = await handlePollerStageInbox(env, {
+    workflow_name: 'wf_test',
+    run_id: 'run-1',
+    runner_os: 'Linux',
+    browser_engine: 'aiohttp',
+    candidates: [
+      { source: 'Greenhouse:wizinc', company: 'Wiz', title: 'Junior Software Engineer', location: 'Tel Aviv', url: 'https://boards.greenhouse.io/wiz/jobs/999', snippet: '0-2 years' },
+    ],
+    telemetry: [
+      { source: 'Greenhouse:wizinc', status: 'OK', http_status: 200, raw_found: 10, passed_v16_filter: 1, elapsed_sec: 0.5 },
+    ],
+  });
+  assert.equal(stRes.ok, true);
+  assert.equal(stRes.telemetry_logged, 1);
+
+  // 2. liveness-report
+  const lvRes = await handlePollerLivenessReport(env, null, {
+    workflow_name: 'wf_liveness',
+    run_id: 'run-lv-1',
+    runner_os: 'Linux',
+    browser_engine: 'chromium',
+    results: [
+      { id: 'j1', canonical_key: 'wiz__jr_swe__1', company: 'Wiz', title: 'Junior SWE', url: 'https://boards.greenhouse.io/wiz/jobs/1', host: 'boards.greenhouse.io', in_gemini_sheet: true, verdict: 'DEAD_404', confidence: 'HIGH', evidence_quote: '404 Not Found' },
+    ],
+    telemetry: [{ host: 'boards.greenhouse.io', status: 'OK', total: 1, live: 0, dead: 1, suspect: 0, blocked_or_err: 0 }],
+  });
+  assert.equal(lvRes.ok, true);
+  assert.equal(lvRes.strikes_recorded, 1);
+
+  // 3. gemini-ack (including archive gemini_action_notes)
+  const ackRes = await handlePollerGeminiAck(env, {
+    inbox_updates: [{ canonical_key: 'abc123', gemini_status: 'APPROVED_PROMOTED', gemini_notes: 'Promoted row 565' }],
+    archive_updates: [{ canonical_key: 'wiz__jr_swe__1', archive_status: 'ARCHIVED_BY_GEMINI', gemini_action_notes: 'Confirmed 404' }],
+  });
+  assert.equal(ackRes.ok, true);
+  assert.equal(ackRes.ack_inbox, 1);
+  assert.equal(ackRes.ack_archive, 1);
+
+  // 4. export-for-gemini
+  const expRes = await handlePollerExportForGemini(env);
+  assert.equal(expRes.ok, true);
+  assert.ok(Array.isArray(expRes.pending_inbox));
+  assert.ok(expRes.attribution_summary);
+
+  // 5. mark-synced
+  const msRes = await handlePollerMarkSynced(env, { inbox_ids: ['i1'], archive_keys: ['wiz__jr_swe__1'], telemetry_ids: [1] });
+  assert.equal(msRes.ok, true);
+  assert.equal(msRes.marked_inbox, 1);
+  assert.equal(msRes.marked_archive, 1);
+  assert.equal(msRes.marked_telemetry, 1);
 });

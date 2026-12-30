@@ -1,15 +1,16 @@
-# Job Radar — Technical Architecture (v16.5.2)
+# Job Radar — Technical Architecture (v16.5.3)
 
 ## 1. Core Design Principles
 1. **100% Free-Tier Serverless:** Zero paid servers, zero paid job APIs. Cloudflare Pages (static SPA), Cloudflare Workers (100k req/day), Cloudflare D1 (SQLite), and Google Apps Script (Drive Vault Bridge).
 2. **Privacy Separation:** Public job listings live in a public read-only CSV feed (`Gemini_Jobs_Live_Feed`). Private user resumes and AI profiling queues live strictly in the user's private Google Drive + private Google Sheet (`JobRadar_Private_CV_Queue`) behind `BRIDGE_SECRET`.
 3. **Explainable Matching:** Every match score (0–100) exposes matched skills, missing skills, seniority-trap penalties, ghost-job risk score, and Top-3 CV routing rationale.
 
-## 2. 3-Layer Job Deduplication
-When `worker/worker.js` ingests jobs via the 15-minute Cron trigger or `POST /api/ingest`, each posting is deduplicated across three layers:
+## 2. 4-Layer Job Deduplication
+When `worker/worker.js` ingests jobs via the 15-minute Cron trigger, `POST /api/ingest`, or `POST /api/poller/stage-inbox`, each posting is deduplicated across four layers:
 1. **Canonical URL Normalization:** Strips tracking parameters (`utm_*`, `ref`, `gh_src`, `trk`) and normalizes trailing slashes.
-2. **ATS Native ID Extraction:** Extracts unique job IDs across Comeet, Greenhouse, Lever, Ashby, Workday, SmartRecruiters, and LinkedIn Jobs.
+2. **ATS & Board Native ID Extraction:** Extracts unique job IDs across Comeet, Greenhouse, Lever, Ashby, Workday, SmartRecruiters, LinkedIn numeric IDs, and Amazon numeric IDs.
 3. **Fuzzy Identity Key:** Normalizes `(company_name + job_title)` to prevent cross-board duplicates (e.g., same role listed on LinkedIn and Comeet).
+4. **Cross-Source Attribution (`canonical_key`):** Tracks `first_seen_winner` across `github_actions`, `gemini_sheet`, and `existing_d1`, keyed strictly by `canonical_key` for bidirectional `/api/poller/gemini-ack` sync.
 
 ## 3. Environment Variables & Secrets Reference
 | Location | Key | Type | Purpose |
@@ -37,4 +38,4 @@ When `worker/worker.js` ingests jobs via the 15-minute Cron trigger or `POST /ap
   5. `POST /api/poller/diff`: 50% Circuit Breaker-protected ATS diff endpoint (returns `HTTP 409` on mass-drop anomalies).
 - **Canonical Data Standards:**
   - **24 Official Domains (v16.4.0):** 21 CS/Tech domains + 3 isolated Non-CS Engineering domains (`Hardware, Electrical & Chips`, `Biomedical & MedTech Engineering`, `Mechanical, Industrial & Optics Engineering`).
-  - **Dual-Origin Company Naming (v16.4.1):** 54 Israeli domestic brands unified in clean canonical Hebrew (`בזק`, `הוט`, `רפאל`, `אלביט`, `נס`, `מטריקס`, `מלם תים`, etc.) + global tech brands in canonical English, backed by bidirectional HE↔EN search and `public/company_logos.json`.
+  - **Dual-Origin Company Naming (v16.4.1):** 70 Israeli domestic brands unified in clean canonical Hebrew (`בזק`, `הוט`, `רפאל`, `אלביט`, `נס`, `מטריקס`, `מלם תים`, etc.) + global tech brands in canonical English, backed by bidirectional HE↔EN search and `public/company_logos.json` + `/api/company-logos` Hebrew aliases.

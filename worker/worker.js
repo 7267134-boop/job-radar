@@ -1,4 +1,4 @@
-// Job Radar v9.4 Flagship (Hardened + MisroTech Direct-ATS) — Cloudflare Worker API
+// Job Radar v16.5.3 Flagship — Cloudflare Worker API (D1 + Dual-Origin + Parallel Staging + Shabbat Guard)
 // Zero-Cost Serverless: D1 + Google Drive Vault + Full CRM + Ghost-Job/Agency Metadata
 const MAX_CVS_PER_USER = 30;
 const MAX_JSON_BYTES = 131072; // 128 KB max JSON payload (UTF-8 bytes)
@@ -91,7 +91,7 @@ function isOriginAllowed(request, env) {
   return true;
 }
 
-const WORKER_VERSION = "16.5.2-twostrike-hardened-ack";
+const WORKER_VERSION = "16.5.3-sync-shabbat-hardened";
 const PUBLIC_JOBS_TTL_SECONDS = 300;
 const MAX_VANISHED_PER_CALL = 500;
 const DRIVE_SQUARE_LOGOS_FOLDER_ID = "122oNpbnhuDuhAOIQudUuHOJhQw_bx1Z7";
@@ -385,7 +385,7 @@ async function ensureStagingTables(env) {
         strike_1_evidence_quote TEXT DEFAULT '', strike_2_evidence_quote TEXT DEFAULT '',
         first_dead_at TEXT NOT NULL, last_dead_at TEXT NOT NULL,
         runner_os TEXT DEFAULT '', browser_engine TEXT DEFAULT '', archive_status TEXT NOT NULL DEFAULT 'STRIKE_1',
-        synced_to_sheet_at TEXT DEFAULT '', updated_at TEXT NOT NULL
+        gemini_action_notes TEXT DEFAULT '', synced_to_sheet_at TEXT DEFAULT '', updated_at TEXT NOT NULL
       )`),
       env.DB.prepare(`CREATE TABLE IF NOT EXISTS poller_telemetry_runs (
         id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT DEFAULT '', workflow_name TEXT NOT NULL,
@@ -808,17 +808,23 @@ async function handlePollerGeminiAck(env, body) {
   for (const a of archiveUpdates) {
     const ck = String(a?.canonical_key || "").trim();
     const st = String(a?.archive_status || "").trim().toUpperCase();
+    const actionNotes = String(a?.gemini_action_notes || "").trim().slice(0, 300);
     if (!ck || !["ARCHIVED_BY_GEMINI", "FALSE_POSITIVE_CLEARED", "ARCHIVED_D1"].includes(st)) continue;
     stmts.push(
-      env.DB.prepare("UPDATE poller_pending_archive SET archive_status = ?, updated_at = ? WHERE LOWER(canonical_key) = LOWER(?)")
-        .bind(st, now, ck)
+      env.DB.prepare("UPDATE poller_pending_archive SET archive_status = ?, gemini_action_notes = CASE WHEN ? != '' THEN ? ELSE gemini_action_notes END, updated_at = ? WHERE LOWER(canonical_key) = LOWER(?)")
+        .bind(st, actionNotes, actionNotes, now, ck)
     );
   }
 
   for (let i = 0; i < stmts.length; i += 30) {
     await env.DB.batch(stmts.slice(i, i + 30));
   }
-  return { ok: true, ack_inbox: inboxUpdates.length, ack_archive: archiveUpdates.length };
+  try {
+    await env.DB.prepare("INSERT OR REPLACE INTO kv_meta (k, v) VALUES ('last_gemini_ack_utc', ?)").bind(now).run();
+    await env.DB.prepare("INSERT OR REPLACE INTO kv_meta (k, v) VALUES ('last_gemini_ack_summary', ?)")
+      .bind(JSON.stringify({ ack_inbox: inboxUpdates.length, ack_archive: archiveUpdates.length, at: now })).run();
+  } catch {}
+  return { ok: true, ack_inbox: inboxUpdates.length, ack_archive: archiveUpdates.length, ack_at_utc: now };
 }
 
 async function handlePollerExportForGemini(env) {
@@ -1081,20 +1087,25 @@ function normalizePrimarySource(rawSource, url = "") {
   if (/^microsoft_il_api/i.test(s)) return "Microsoft Careers";
   if (/^ashby\b/i.test(s)) return "Ashby";
   if (/greenhouse/i.test(s)) return "Greenhouse";
-  if (/^lever:/i.test(s)) return "Lever";
-  if (/^smartrecruiters:/i.test(s)) return "SmartRecruiters";
-  if (/^workable:/i.test(s)) return "Workable";
-  if (/^teamtailor:/i.test(s)) return "Teamtailor";
-  if (/^workdaypw:/i.test(s)) return "Workday";
-  if (/^(?:linkedinguest:|li_s\d+:|linkedin\s*\(muse\)|gmail\s+alert\s*\(linkedin\))/i.test(s)) return "LinkedIn";
+  if (/^lever(?::.*)?$/i.test(s)) return "Lever";
+  if (/^smartrecruiters(?::.*)?$/i.test(s)) return "SmartRecruiters";
+  if (/^workable(?::.*)?$/i.test(s)) return "Workable";
+  if (/^teamtailor(?::.*)?$/i.test(s)) return "Teamtailor";
+  if (/^(?:workdaypw:|workday\b)/i.test(s)) return "Workday";
+  if (/^(?:linkedinguest:|li_s\d+:|linkedin(?:\s+guest|\s*\(muse\))|ats\s*\+\s*linkedin|gmail\s+alert\s*\(linkedin\))/i.test(s)) return "LinkedIn";
   if (/^vc:/i.test(s)) return "VC Getro";
-  if (/^pw:matrix$/i.test(s)) return "Matrix";
-  if (/^pw:nesstech$/i.test(s)) return "Ness";
-  if (/^pw:elbit$/i.test(s)) return "Elbit";
+  if (/^(?:pw:)?matrix(?:\s+careers)?$/i.test(s)) return "Matrix";
+  if (/^(?:pw:nesstech|gemini\s*[–-]\s*ness\s+careers|ness\s+careers)$/i.test(s)) return "Ness";
+  if (/^(?:pw:elbit|elbit\s+systems\s+careers)$/i.test(s)) return "Elbit";
   if (/^pw:sahbak$/i.test(s)) return "Sahbak";
+  if (/^(?:gemini\s*[–-]\s*)?jobify360$/i.test(s)) return "Jobify360";
+  if (/^goozali\b/i.test(s)) return "Goozali";
+  if (/^mobileye\s+careers$/i.test(s)) return "Mobileye";
+  if (/^technion\s+dean\b/i.test(s)) return "Technion Dean Portal";
+  if (/^gmail\s+alert\b/i.test(s)) return "Gmail Alert";
   if (/^apple\s+careers\b/i.test(s)) return "Apple Careers";
   if (/^(?:pw:)?got\s*friends\b/i.test(s)) return "GotFriends";
-  if (/^telegram\s*[:(]/i.test(s)) return s.replace(/\s+/g, " ");
+  if (/^telegram(?:_public|\s*[:(])/i.test(s)) return "Telegram";
   if (!s && url) return normalizePrimarySource(inferPublisherName(url, ""), "");
   return s || "Direct";
 }
@@ -1328,6 +1339,9 @@ function detectDisqualifyingSeniorityOrYoe(raw) {
   if (minYearsNum >= 3) return `min_years_exp=${minYearsNum}`;
   if (/\b(talent pool|general application|future opportunit|don't see your role|מאגר מועמדים)\b/i.test(title)) {
     return "talent_pool";
+  }
+  if (/מענק\s+(?:הצטרפות|התמדה|עד\s+[\d,]+\s*₪)/i.test(`${title} ${body.slice(0, 400)}`) && !/\b(software|developer|engineer|qa|cyber|devops)\b|מפתח|תוכנה|סייבר/i.test(title)) {
+    return "call_center_grant";
   }
 
   const isExplicitStudent = /\b(student|intern|internship)\b|סטודנט/i.test(title);
@@ -1670,8 +1684,8 @@ function detectNonCsEngineeringDomain(title, body = "", company = "") {
     return "Biomedical & MedTech Engineering";
   }
 
-  // 2. Hardware, Electrical, Electronics & Chips (VLSI/ASIC/FPGA/Analog/RF/PCB/SI-PI/HW Lab) — check BEFORE optics/photonics so VLSI+Photonics lands in Chips
-  const hwElecTitleRe = /\b(electrical\s+(?:engineer|design|student|intern)|electronics?\s+(?:engineer|technician|student)|analog\s+(?:chip|design|engineer)|rf\s+(?:engineer|design)|pcb\s+(?:design|layout|engineer)|board\s+design|si\/pi|packaging\s+engineer|vlsi|asic|fpga|rtl\s+design|chip\s+design|silicon\s+(?:engineer|validation|verification|photonics)|hardware\s+(?:engineer|engineering|integration|validation|verification|test|student|intern)|hw\s+(?:engineer|validation|verification|test)|(?:pre|post)[- ]?silicon|switch\s+system\s+validation|product\s+verification|v&i\s+student|v&v\s+student|chip\s+verification)\b|הנדסת\s+חשמל|מהנדס(?:ת|\/ת)?\s+חשמל|הנדסאי[./]?ת?\s*(?:חשמל|אלקטרוניקה)|טכנאי[./]?ת?\s*(?:אלקטרוניקה|חומרה)|סטודנט(?:ית|\/ית)?\s*(?:להנדסת\s+)?(?:חשמל|אלקטרוניקה|חומרה)|מעבדת\s*(?:טסט|אלקטרוניקה|חומרה)|אופרטור(?:ית|\/ית)?\s*למעבדת|בדיקות\s+חומרה|אימות\s+חומרה|שבבים|תכן\s+שבבים/i;
+  // 2. Hardware, Electrical, Electronics & Chips (VLSI/ASIC/FPGA/Analog/RF/PCB/SI-PI/HW Lab/SoC Silicon) — check BEFORE Cyber SOC & optics
+  const hwElecTitleRe = /\b(soc\s+(?:power|design|verification|architecture|silicon|rtl|hardware|chip|physical|validation|integration|engineer|student|intern)|graviton|annapurna\s+labs?\s+(?:chip|silicon|hardware|soc)|electrical\s+(?:engineer|design|student|intern)|electronics?\s+(?:engineer|technician|student)|analog\s+(?:chip|design|engineer)|rf\s+(?:engineer|design)|pcb\s+(?:design|layout|engineer)|board\s+design|si\/pi|packaging\s+engineer|vlsi|asic|fpga|rtl\s+design|chip\s+design|silicon\s+(?:engineer|validation|verification|photonics)|hardware\s+(?:engineer|engineering|integration|validation|verification|test|student|intern)|hw\s+(?:engineer|validation|verification|test)|(?:pre|post)[- ]?silicon|switch\s+system\s+validation|product\s+verification|v&i\s+student|v&v\s+student|chip\s+verification)\b|הנדסת\s+חשמל|מהנדס(?:ת|\/ת)?\s+חשמל|הנדסאי[./]?ת?\s*(?:חשמל|אלקטרוניקה)|טכנאי[./]?ת?\s*(?:אלקטרוניקה|חומרה)|סטודנט(?:ית|\/ית)?\s*(?:להנדסת\s+)?(?:חשמל|אלקטרוניקה|חומרה)|מעבדת\s*(?:טסט|אלקטרוניקה|חומרה)|אופרטור(?:ית|\/ית)?\s*למעבדת|בדיקות\s+חומרה|אימות\s+חומרה|שבבים|תכן\s+שבבים/i;
   if (hwElecTitleRe.test(t)) return "Hardware, Electrical & Chips";
 
   // 3. Mechanical, Industrial, Avionics/Systems & Optics Engineering
@@ -2430,17 +2444,19 @@ function classifyOfficialDomain(title, body = "", company = "") {
 
   const t = String(title || "").toLowerCase();
   const full = `${t} ${String(body || "").slice(0, 600).toLowerCase()}`;
+  const isSiliconSoc = /\bsoc\s+(?:power|design|verification|architecture|silicon|rtl|hardware|chip|physical|validation|integration)\b|\b(?:graviton|vlsi|asic|fpga|silicon)\b/i.test(t);
+  if (isSiliconSoc) return "Hardware, Electrical & Chips";
   if (/\b(soc|blue team|siem|security operations|incident response|security analyst|cyber analyst)\b|אנליסט\s*(?:סייבר|אבטחת מידע)|בקר[ית]?\s*soc|מומחה\s*soc/.test(t)) return "Cyber SOC / Blue Team";
   if (/\b(pentest|penetration|appsec|application security|red team|offensive)\b|בדיקות\s*חדירה|אבטחת\s*אפליקציות/.test(t)) return "Pentest & AppSec";
   if (/\b(malware|threat research|security research|vulnerability|reverse engineer)\b|חוקר[ת]?\s*(?:אבטחה|סייבר|נוזקות)/.test(t)) return "Security Research / Malware";
-  if (/\b(grc|iam|identity|compliance|infosec|information security|cybersecurity|security)\b|אבטחת\s*מידע|סייבר|ציות|סיכוני\s*סייבר/.test(t)) return "GRC & IAM";
-  if (/\b(sdet|qa automation|automation engineer|test automation|playwright|selenium|automation solution)\b|אוטומצי[יה]|בודק(?:[./]|\s*\/)?ת?\s*אוטומציה/.test(t)) return "QA Automation & SDET";
+  if (/\b(sdet|qa automation|automation engineer|test automation|playwright|selenium|automation solution)\b|אוטומצי(?:ה|ות)|אוטמציות|בודק(?:[./]|\s*\/)?ת?\s*אוטומציה/.test(t)) return "QA Automation & SDET";
   if (/\b(qa|quality assurance|manual qa|test engineer|tester)\b|בדיקות\s*(?:תוכנה|qa)|בודק(?:[./]|\s*\/)?ת?\s*(?:תוכנה|ידני|מערכות)/.test(t)) return "QA Manual";
+  if (/\b(grc|iam|identity|compliance|infosec|information security|cybersecurity|security)\b|אבטחת\s*מידע|סייבר|ציות|סיכוני\s*סייבר/.test(t)) return "GRC & IAM";
   if (/^\s*it\s*$|^\s*it\s*&|\b(help ?desk|it support|technical support|support engineer|tier 1|noc|it technician|it junior|it specialist|it & network)\b|תמיכה\s*טכנית|נציג(?:י|\/)?(?:ות|ת)?\s*תמיכה|תומכ(?:\/ת|ת)?\s*it|מפעיל(?:[./]|\/)?ת?\s*מחשב|הלפ\s*דסק|טכנאי[./]?ת?\s*(?:מחשבים|it|מערכות|רשת)|איש\/?אשת\s*(?:תמיכה|it|הלפדסק)/.test(t)) return "IT & Helpdesk / NOC";
   if (/\b(sysadmin|system admin|network engineer|networking|infrastructure engineer|storage\s*&\s*virtualization)\b|סיסטם|ניהול\s*(?:רשת|רשתות|מערכות)|תשתיות\s*it|תקשורת\s*ורשתות/.test(t)) return "System Admin & Networking";
   if (/\b(devops|sre|cloud engineer|kubernetes|platform engineer|ai ops|mlops|release integrator|release engineer)\b|ענן|דב\s*אופס|דבאופס/.test(t)) return "DevOps & Cloud";
   if (/\b(embedded|firmware|rtos|linux\s+kernel|c\+\+|low[- ]level|data\s+path\s+performance|storage\s+virtualization)\b|משובצ[ת]?|תכנות\s*מערכות|זמן\s*אמת/.test(t)) return "Embedded / C / C++ / Low-Level";
-  if (/\b(algorithm|machine learning|ml engineer|ai engineer|edge ai|deep learning|data scientist|nlp|computer vision|research scientist)\b|אלגוריתמ|בינה\s*מלאכותית|למידת\s*מכונה|מדע[ת]?\s*נתונים|בעולמות\s*ה-?data\s*ו-?ai/.test(t)) return "Algorithms & AI/ML";
+  if (/\b(algorithm|machine learning|ml engineer|ai engineer|ai agents?|copilot|genai|generative ai|llm|edge ai|deep learning|data scientist|nlp|computer vision|research scientist)\b|אלגוריתמ|בינה\s*מלאכותית|למידת\s*מכונה|מדע[ת]?\s*נתונים|בעולמות\s*ה-?data\s*ו-?ai/.test(t)) return "Algorithms & AI/ML";
   if (/\b(data analyst|data engineer|bi\b|business intelligence|analytics|fraud analyst|risk analyst)\b|אנליסט[ית]?\s*(?:נתונים|דאטה|בי|bi|הונאות)|מהנדס[ת]?\s*(?:נתונים|דאטה)|מפתח(?:[./]|\/)?ת?\s*bi/.test(t)) return "Data & BI";
   if (/\b(android|ios|mobile|flutter|react native)\b|מובייל|אנדרואיד|אייפון/.test(t)) return "Mobile (Android/iOS)";
   if (/\b(frontend|front[- ]end|react|angular|vue|ui engineer)\b|פרונט\s*אנד|צד\s*לקוח/.test(t)) return "Frontend";
@@ -3726,6 +3742,101 @@ function normCompanyKeyForAudit(str) {
     .replace(/[^a-z0-9\u0590-\u05ff]+/g, "");
 }
 
+function enrichLogosWithDualOriginAliases(logosIn) {
+  const logos = {};
+  const hebrewAliases = {};
+  const reverseAliasMap = new Map();
+  for (const [aliasKey, canonVal] of CANONICAL_COMPANY_MAP.entries()) {
+    if (!reverseAliasMap.has(canonVal)) reverseAliasMap.set(canonVal, new Set([canonVal]));
+    reverseAliasMap.get(canonVal).add(aliasKey);
+  }
+  for (const [slug, rec] of Object.entries(logosIn || {})) {
+    const cleanRec = { ...rec };
+    const canonName = normalizeCanonicalCompanyName(cleanRec.name || slug);
+    const aliasSet = new Set(Array.isArray(cleanRec.aliases) ? cleanRec.aliases : []);
+    if (cleanRec.name) aliasSet.add(cleanRec.name);
+    if (canonName) aliasSet.add(canonName);
+    const extra = reverseAliasMap.get(canonName);
+    if (extra) {
+      for (const a of extra) aliasSet.add(a);
+    }
+    cleanRec.canonical_name = canonName;
+    cleanRec.aliases = Array.from(aliasSet).filter(Boolean);
+    logos[slug] = cleanRec;
+    for (const a of cleanRec.aliases) {
+      const k = String(a || "").trim().toLowerCase();
+      if (k && !hebrewAliases[k]) hebrewAliases[k] = slug;
+    }
+  }
+  for (const [canonVal, aliasSet] of reverseAliasMap.entries()) {
+    const canonLow = String(canonVal || "").trim().toLowerCase();
+    if (!canonLow || hebrewAliases[canonLow]) continue;
+    const slug = canonLow.replace(/[^a-z0-9\u0590-\u05ff]+/g, "-").replace(/^-|-$/g, "") || canonLow;
+    if (!logos[slug]) {
+      logos[slug] = {
+        name: canonVal,
+        canonical_name: canonVal,
+        domain: "",
+        logo_url: "",
+        square_url: "",
+        cartoon_logo_url: "",
+        banner_url: "",
+        brand_color: "",
+        category: "Israeli Brand",
+        asset_status: "PENDING_ASSET",
+        is_agency: false,
+        aliases: Array.from(aliasSet),
+      };
+    }
+    for (const a of aliasSet) {
+      const k = String(a || "").trim().toLowerCase();
+      if (k && !hebrewAliases[k]) hebrewAliases[k] = slug;
+    }
+  }
+  return { logos, hebrew_aliases: hebrewAliases };
+}
+
+async function isSacredTimeLodFailClosed() {
+  try {
+    const now = new Date();
+    const startD = new Date(now.getTime() - 3 * 86400000).toISOString().slice(0, 10);
+    const endD = new Date(now.getTime() + 3 * 86400000).toISOString().slice(0, 10);
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 5000);
+    const resp = await fetch(
+      `https://www.hebcal.com/hebcal?v=1&cfg=json&c=on&maj=on&i=on&geo=geoname&geonameid=294421&M=on&b=18&start=${startD}&end=${endD}`,
+      { signal: ctrl.signal }
+    );
+    clearTimeout(t);
+    if (!resp.ok) return true;
+    const data = await resp.json();
+    const events = [];
+    for (const it of (data?.items || [])) {
+      if ((it?.category === "candles" || it?.category === "havdalah") && it?.date) {
+        const ts = Date.parse(it.date);
+        if (!Number.isNaN(ts)) events.push({ ts, cat: it.category });
+      }
+    }
+    events.sort((a, b) => a.ts - b.ts);
+    const bufMs = 60 * 60 * 1000;
+    let openStart = null;
+    const nowMs = now.getTime();
+    for (const ev of events) {
+      if (ev.cat === "candles") {
+        if (openStart === null) openStart = ev.ts;
+      } else if (ev.cat === "havdalah") {
+        const s = openStart !== null ? openStart : (ev.ts - 74 * 3600000);
+        if (nowMs >= s - bufMs && nowMs <= ev.ts + bufMs) return true;
+        openStart = null;
+      }
+    }
+    if (openStart !== null && nowMs >= openStart - bufMs && nowMs <= openStart + 74 * 3600000 + bufMs) return true;
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 async function fetchMergedCompanyLogosCatalog(env) {
   const logos = {};
   const baseCsv = String(env.GEMINI_SHEET_CSV_URL || "");
@@ -3979,24 +4090,33 @@ export default {
         env.DB.prepare("DELETE FROM poller_telemetry_runs WHERE id NOT IN (SELECT id FROM poller_telemetry_runs ORDER BY id DESC LIMIT 2000)").run().catch(() => {})
       );
       tasks.push(
-        env.DB.prepare("DELETE FROM poller_raw_inbox WHERE gemini_status IN ('ALREADY_LIVE','REJECTED_EXISTING','PROMOTED') AND updated_at < datetime('now', '-21 days')").run().catch(() => {})
+        env.DB.prepare("DELETE FROM poller_raw_inbox WHERE gemini_status IN ('ALREADY_LIVE','DUPLICATE_LIVE','REJECTED_EXISTING','REJECTED','PROMOTED','APPROVED_PROMOTED') AND updated_at < datetime('now', '-21 days')").run().catch(() => {})
       );
       tasks.push(runScheduledD1Prune(env, ctx).catch(() => {}));
-      if (env.DRIVE_BRIDGE_URL && env.BRIDGE_SECRET) {
-        tasks.push(
-          (async () => {
-            try {
-              await ensureStagingTables(env);
-              const u1 = await env.DB.prepare("SELECT COUNT(*) AS c FROM poller_raw_inbox WHERE gemini_status='PENDING' AND (synced_to_sheet_at='' OR synced_to_sheet_at IS NULL)").first();
-              const u2 = await env.DB.prepare("SELECT COUNT(*) AS c FROM poller_pending_archive WHERE archive_status='READY_FOR_ARCHIVE' AND (synced_to_sheet_at='' OR synced_to_sheet_at IS NULL)").first();
-              const u3 = await env.DB.prepare("SELECT COUNT(*) AS c FROM poller_telemetry_runs WHERE (synced_to_sheet_at='' OR synced_to_sheet_at IS NULL)").first();
-              if (Number(u1?.c || 0) + Number(u2?.c || 0) + Number(u3?.c || 0) > 0) {
-                await callDriveBridgePost(env, { action: "sync_poller_staging" });
+    }
+    // Bidirectional Drive Staging Hub Sync every 15-min Cron tick (Shabbat/Yom-Tov Fail-Closed gated!)
+    if (env.DRIVE_BRIDGE_URL && env.BRIDGE_SECRET) {
+      tasks.push(
+        (async () => {
+          try {
+            if (await isSacredTimeLodFailClosed()) return;
+            await ensureStagingTables(env);
+            const [u1, u2, u3, p1] = await Promise.all([
+              env.DB.prepare("SELECT COUNT(*) AS c FROM poller_raw_inbox WHERE gemini_status='PENDING' AND (synced_to_sheet_at='' OR synced_to_sheet_at IS NULL)").first(),
+              env.DB.prepare("SELECT COUNT(*) AS c FROM poller_pending_archive WHERE archive_status='READY_FOR_ARCHIVE' AND (synced_to_sheet_at='' OR synced_to_sheet_at IS NULL)").first(),
+              env.DB.prepare("SELECT COUNT(*) AS c FROM poller_telemetry_runs WHERE (synced_to_sheet_at='' OR synced_to_sheet_at IS NULL)").first(),
+              env.DB.prepare("SELECT COUNT(*) AS c FROM poller_raw_inbox WHERE gemini_status='PENDING'").first(),
+            ]);
+            if (Number(u1?.c || 0) + Number(u2?.c || 0) + Number(u3?.c || 0) + Number(p1?.c || 0) > 0) {
+              const syncRes = await callDriveBridgePost(env, { action: "sync_poller_staging" });
+              if (syncRes && syncRes.ok) {
+                await env.DB.prepare("INSERT OR REPLACE INTO kv_meta (k, v) VALUES ('last_staging_sync_utc', ?)")
+                  .bind(new Date().toISOString()).run().catch(() => {});
               }
-            } catch {}
-          })()
-        );
-      }
+            }
+          } catch {}
+        })()
+      );
     }
     ctx.waitUntil(Promise.all(tasks));
   },
@@ -4016,8 +4136,22 @@ export default {
         const isAdmin = await isValidIngestAuth(request, env);
         if (!isAdmin) {
           return withCorsSafeEdgeCache(request, env, ctx, EDGE_CACHE_KEY_PUBLIC_HEALTH, PUBLIC_JOBS_TTL_SECONDS, async () => {
-            const cnt = await env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first();
-            return { ok: true, version: WORKER_VERSION, total_jobs: cnt?.total || 0 };
+            const [cnt, lastSyncRow, ackRow, stagRow, pendRow] = await Promise.all([
+              env.DB.prepare("SELECT COUNT(*) as total FROM jobs WHERE publish_status = 'published' AND length(trim(requirements_must)) >= 25 AND length(trim(role_overview)) >= 15").first(),
+              env.DB.prepare("SELECT ran_at FROM sync_runs ORDER BY id DESC LIMIT 1").first().catch(() => null),
+              env.DB.prepare("SELECT v FROM kv_meta WHERE k = 'last_gemini_ack_utc' LIMIT 1").first().catch(() => null),
+              env.DB.prepare("SELECT v FROM kv_meta WHERE k = 'last_staging_sync_utc' LIMIT 1").first().catch(() => null),
+              env.DB.prepare("SELECT COUNT(*) AS c FROM poller_raw_inbox WHERE gemini_status = 'PENDING'").first().catch(() => null),
+            ]);
+            return {
+              ok: true,
+              version: WORKER_VERSION,
+              total_jobs: cnt?.total || 0,
+              last_sync_utc: lastSyncRow?.ran_at || "",
+              last_staging_sync_utc: stagRow?.v || "",
+              last_gemini_ack_utc: ackRow?.v || "",
+              pending_inbox_count: Number(pendRow?.c || 0),
+            };
           });
         }
 
@@ -4601,18 +4735,37 @@ export default {
         return json({ ok: true }, 200, request, env);
       }
 
-      // Public Cached Company Logos & Cartoon Directory (CORS-Safe Edge Cache 3600s -> ~15ms, synced daily at 05:45 Israel time!)
+      // Public Cached Company Logos & Cartoon Directory (CORS-Safe Edge Cache 3600s -> ~15ms, Dual-Origin HE+EN aliases!)
       if ((path === "/api/company-logos" || path === "/api/logos/public") && request.method === "GET") {
         return withCorsSafeEdgeCache(request, env, ctx, EDGE_CACHE_KEY_COMPANY_LOGOS, 3600, async () => {
+          let baseLogos = null;
+          let syncedAt = new Date().toISOString();
+          let extraMeta = {};
           try {
             const cachedRow = await env.DB.prepare("SELECT v FROM kv_meta WHERE k = 'company_logos_catalog_json' LIMIT 1").first();
             if (cachedRow?.v) {
               const parsed = safeJsonParse(cachedRow.v, null);
-              if (parsed && parsed.logos && Object.keys(parsed.logos).length > 0) return parsed;
+              if (parsed && parsed.logos && Object.keys(parsed.logos).length > 0) {
+                baseLogos = parsed.logos;
+                syncedAt = parsed.synced_at || syncedAt;
+                if (parsed.audit_summary) extraMeta.audit_summary = parsed.audit_summary;
+              }
             }
           } catch {}
-          const { logos } = await fetchMergedCompanyLogosCatalog(env);
-          return { ok: true, count: Object.keys(logos).length, synced_at: new Date().toISOString(), logos };
+          if (!baseLogos) {
+            const fetched = await fetchMergedCompanyLogosCatalog(env);
+            baseLogos = fetched.logos;
+          }
+          const enriched = enrichLogosWithDualOriginAliases(baseLogos);
+          return {
+            ok: true,
+            count: Object.keys(enriched.logos).length,
+            hebrew_alias_count: Object.keys(enriched.hebrew_aliases).length,
+            synced_at: syncedAt,
+            ...extraMeta,
+            hebrew_aliases: enriched.hebrew_aliases,
+            logos: enriched.logos,
+          };
         });
       }
 
@@ -5368,4 +5521,10 @@ export {
   parseDrushimHebrewJob,
   isCompleteHebrewJob,
   detectDisqualifyingSeniorityOrYoe,
+  handlePollerStageInbox,
+  handlePollerLivenessReport,
+  handlePollerExportForGemini,
+  handlePollerMarkSynced,
+  handlePollerGeminiAck,
+  enrichLogosWithDualOriginAliases,
 };

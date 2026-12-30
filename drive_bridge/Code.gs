@@ -1,12 +1,14 @@
 /**
- * Job Radar v9.8.4 — Private Drive CV Vault, AI Queue Bridge & Welcome Email
+ * Job Radar v16.5.3 — Private Drive CV Vault, AI Queue Bridge, Staging Hub Sync & Shabbat Guard
  * Deploy on your dedicated Google Drive account as a Web App:
  *   Execute as: Me | Who has access: Anyone (protected strictly by BRIDGE_SECRET)
  *
  * Script Properties (Project Settings -> Script Properties):
- *   BRIDGE_SECRET     = <exact same secret stored in Cloudflare job-radar-api>
- *   QUEUE_SHEET_ID    = <YOUR_PRIVATE_CV_QUEUE_GOOGLE_SHEET_ID>
- *   VAULT_FOLDER_NAME = JobRadar_CV_Vault
+ *   BRIDGE_SECRET        = <exact same secret stored in Cloudflare job-radar-api>
+ *   QUEUE_SHEET_ID       = <YOUR_PRIVATE_CV_QUEUE_GOOGLE_SHEET_ID>
+ *   VAULT_FOLDER_NAME    = JobRadar_CV_Vault
+ *   STAGING_HUB_SHEET_ID = 173jcmRebFveHxg1xOQ7UT1GTD36dW102NeDa6YqRNT0
+ *   WORKER_API_URL       = https://job-radar-api.7267134.workers.dev
  */
 
 function getCfg_() {
@@ -15,9 +17,60 @@ function getCfg_() {
     secret: props.getProperty("BRIDGE_SECRET") || "",
     sheetId: props.getProperty("QUEUE_SHEET_ID") || "",
     vaultName: props.getProperty("VAULT_FOLDER_NAME") || "JobRadar_CV_Vault",
-    stagingSheetId: props.getProperty("STAGING_SHEET_ID") || "173jcmRebFveHxg1xOQ7UT1GTD36dW102NeDa6YqRNT0",
+    stagingSheetId: props.getProperty("STAGING_HUB_SHEET_ID") || props.getProperty("STAGING_SHEET_ID") || "173jcmRebFveHxg1xOQ7UT1GTD36dW102NeDa6YqRNT0",
     workerApiUrl: props.getProperty("WORKER_API_URL") || "https://job-radar-api.7267134.workers.dev",
   };
+}
+
+/**
+ * Shabbat & Yom Tov Guard (Lod / Central Israel geonameid=294421, ±60 min buffer, Fail-Closed).
+ * Returns { frozen: boolean, reason: string }. On ANY error, returns frozen=true.
+ */
+function isSacredTimeLodFailClosed_() {
+  try {
+    const now = new Date();
+    const startD = Utilities.formatDate(new Date(now.getTime() - 3 * 86400000), "Asia/Jerusalem", "yyyy-MM-dd");
+    const endD = Utilities.formatDate(new Date(now.getTime() + 3 * 86400000), "Asia/Jerusalem", "yyyy-MM-dd");
+    const url = "https://www.hebcal.com/hebcal?v=1&cfg=json&c=on&maj=on&i=on&geo=geoname&geonameid=294421&M=on&b=18&start=" + startD + "&end=" + endD;
+    const resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (resp.getResponseCode() !== 200) {
+      return { frozen: true, reason: "Fail-Closed: Hebcal HTTP " + resp.getResponseCode() };
+    }
+    const data = JSON.parse(resp.getContentText() || "{}");
+    const items = Array.isArray(data.items) ? data.items : [];
+    const events = [];
+    items.forEach((it) => {
+      if (it && (it.category === "candles" || it.category === "havdalah") && it.date) {
+        const ts = Date.parse(it.date);
+        if (!isNaN(ts)) events.push({ ts: ts, cat: it.category, title: String(it.title || "") });
+      }
+    });
+    events.sort((a, b) => a.ts - b.ts);
+    const bufMs = 60 * 60 * 1000; // Full 60-minute safety buffer before candle lighting & after havdalah
+    let openStart = null;
+    const windows = [];
+    events.forEach((ev) => {
+      if (ev.cat === "candles") {
+        if (openStart === null) openStart = ev.ts;
+      } else if (ev.cat === "havdalah") {
+        const s = openStart !== null ? openStart : (ev.ts - 74 * 3600000);
+        windows.push([s - bufMs, ev.ts + bufMs]);
+        openStart = null;
+      }
+    });
+    if (openStart !== null) {
+      windows.push([openStart - bufMs, openStart + 74 * 3600000 + bufMs]);
+    }
+    const nowMs = now.getTime();
+    for (let i = 0; i < windows.length; i++) {
+      if (nowMs >= windows[i][0] && nowMs <= windows[i][1]) {
+        return { frozen: true, reason: "Shabbat/Yom Tov sacred window active (Lod 294421, ±60m)" };
+      }
+    }
+    return { frozen: false, reason: "Weekday — active" };
+  } catch (err) {
+    return { frozen: true, reason: "Fail-Closed exception: " + String(err) };
+  }
 }
 
 function getOrCreateStagingTab_(ss, name, headers) {
@@ -31,9 +84,16 @@ function getOrCreateStagingTab_(ss, name, headers) {
 }
 
 function syncPollerStagingHub_() {
+  // P0 Shabbat & Yom Tov Gate (Lod 294421, ±60m buffer, Fail-Closed) — zero Sheet reads/writes on Shabbat/Chag
+  const shabbat = isSacredTimeLodFailClosed_();
+  if (shabbat.frozen) {
+    Logger.log("[StagingSync] Skipped: " + shabbat.reason);
+    return { ok: true, skipped_shabbat: true, reason: shabbat.reason };
+  }
+
   const cfg = getCfg_();
   if (!cfg.secret || !cfg.stagingSheetId || !cfg.workerApiUrl) {
-    return { ok: false, error: "Missing BRIDGE_SECRET, STAGING_SHEET_ID, or WORKER_API_URL" };
+    return { ok: false, error: "Missing BRIDGE_SECRET, STAGING_HUB_SHEET_ID, or WORKER_API_URL" };
   }
   const ss = SpreadsheetApp.openById(cfg.stagingSheetId);
   const inboxTab = getOrCreateStagingTab_(ss, "Raw_Poller_Inbox", [
@@ -74,20 +134,33 @@ function syncPollerStagingHub_() {
     aVals.forEach((row) => {
       const ck = String(row[1] || "").trim();
       const st = String(row[11] || "").trim().toUpperCase();
+      const actionNotes = String(row[12] || "").trim();
       if (ck && (st === "ARCHIVED_BY_GEMINI" || st === "FALSE_POSITIVE_CLEARED")) {
-        archiveUpdates.push({ canonical_key: ck, archive_status: st });
+        archiveUpdates.push({ canonical_key: ck, archive_status: st, gemini_action_notes: actionNotes });
       }
     });
   }
+  let ackCountInbox = 0;
+  let ackCountArchive = 0;
   if (inboxUpdates.length > 0 || archiveUpdates.length > 0) {
     const ackUrl = cfg.workerApiUrl.replace(/\/+$/, "") + "/api/poller/gemini-ack";
-    UrlFetchApp.fetch(ackUrl, {
+    const ackResp = UrlFetchApp.fetch(ackUrl, {
       method: "post",
       contentType: "application/json",
       headers: { "X-Bridge-Secret": cfg.secret },
       payload: JSON.stringify({ inbox_updates: inboxUpdates, archive_updates: archiveUpdates }),
       muteHttpExceptions: true,
     });
+    const ackCode = ackResp.getResponseCode();
+    const ackText = ackResp.getContentText() || "";
+    let ackJson = {};
+    try { ackJson = JSON.parse(ackText); } catch (ignore) {}
+    if (ackCode < 200 || ackCode >= 300 || !ackJson.ok) {
+      Logger.log("[StagingSync] ERROR gemini-ack HTTP " + ackCode + ": " + ackText.slice(0, 300));
+      return { ok: false, step: "gemini-ack", status: ackCode, error: ackText.slice(0, 300) };
+    }
+    ackCountInbox = Number(ackJson.ack_inbox || inboxUpdates.length);
+    ackCountArchive = Number(ackJson.ack_archive || archiveUpdates.length);
   }
 
   // Step 2: Now export fresh unsynced rows & updated cumulative Attribution_Summary from Worker
@@ -164,15 +237,31 @@ function syncPollerStagingHub_() {
 
   if (inboxIds.length > 0 || archKeys.length > 0 || telIds.length > 0) {
     const markUrl = cfg.workerApiUrl.replace(/\/+$/, "") + "/api/poller/mark-synced";
-    UrlFetchApp.fetch(markUrl, {
+    const markResp = UrlFetchApp.fetch(markUrl, {
       method: "post",
       contentType: "application/json",
       headers: { "X-Bridge-Secret": cfg.secret },
       payload: JSON.stringify({ inbox_ids: inboxIds, archive_keys: archKeys, telemetry_ids: telIds }),
       muteHttpExceptions: true,
     });
+    const markCode = markResp.getResponseCode();
+    const markText = markResp.getContentText() || "";
+    let markJson = {};
+    try { markJson = JSON.parse(markText); } catch (ignore) {}
+    if (markCode < 200 || markCode >= 300 || !markJson.ok) {
+      Logger.log("[StagingSync] ERROR mark-synced HTTP " + markCode + ": " + markText.slice(0, 300));
+      return { ok: false, step: "mark-synced", status: markCode, error: markText.slice(0, 300) };
+    }
   }
-  return { ok: true, synced_inbox: inboxIds.length, synced_archive: archKeys.length, synced_telemetry: telIds.length };
+  return {
+    ok: true,
+    version: "16.5.3",
+    ack_inbox: ackCountInbox,
+    ack_archive: ackCountArchive,
+    synced_inbox: inboxIds.length,
+    synced_archive: archKeys.length,
+    synced_telemetry: telIds.length,
+  };
 }
 
 function syncPollerStagingHub() {
@@ -245,7 +334,7 @@ function doGet(e) {
   const action = params.action || "health";
   try {
     if (action === "health") {
-      return jsonOut_({ ok: true, service: "JobRadar-DriveBridge/14.5.0", ts: new Date().toISOString() });
+      return jsonOut_({ ok: true, service: "JobRadar-DriveBridge/16.5.3", ts: new Date().toISOString() });
     }
 
     if (action === "list_company_logo_folders") {

@@ -4326,7 +4326,8 @@
     "is_agency": false,
     "aliases": [
       "Isracard (ישראכרט)",
-      "Isracard"
+      "Isracard",
+      "ישראכרט"
     ]
   },
   "jdc-israel": {
@@ -6245,7 +6246,8 @@
     "asset_status": "READY_BOTH",
     "is_agency": false,
     "aliases": [
-      "Shufersal"
+      "Shufersal",
+      "שופרסל"
     ]
   },
   "azrieli": {
@@ -7180,7 +7182,9 @@
     "asset_status": "READY_BOTH",
     "is_agency": false,
     "aliases": [
-      "Maccabi"
+      "Maccabi",
+      "מכבי",
+      "מכבי שירותי בריאות"
     ]
   },
   "clalit": {
@@ -7194,7 +7198,9 @@
     "asset_status": "READY_BOTH",
     "is_agency": false,
     "aliases": [
-      "Clalit"
+      "Clalit",
+      "כללית",
+      "שירותי בריאות כללית"
     ]
   },
   "meuhedet": {
@@ -8296,6 +8302,88 @@
     "is_agency": false,
     "aliases": [
       "Checkmarx"
+    ]
+  },
+  "issta": {
+    "name": "איסתא",
+    "domain": "issta.co.il",
+    "brand_color": "#00529B",
+    "category": "Travel & Tech",
+    "logo_url": "",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "asset_status": "PENDING_ASSET",
+    "is_agency": false,
+    "aliases": [
+      "איסתא",
+      "Issta"
+    ]
+  },
+  "sela": {
+    "name": "סלע",
+    "domain": "sela.co.il",
+    "brand_color": "#1D4ED8",
+    "category": "Software & Cloud",
+    "logo_url": "",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "asset_status": "PENDING_ASSET",
+    "is_agency": false,
+    "aliases": [
+      "סלע",
+      "Sela",
+      "Sela Group",
+      "קבוצת סלע"
+    ]
+  },
+  "shavit-software": {
+    "name": "שביט תוכנה",
+    "domain": "shavitsoft.co.il",
+    "brand_color": "#0F766E",
+    "category": "Software",
+    "logo_url": "",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "asset_status": "PENDING_ASSET",
+    "is_agency": false,
+    "aliases": [
+      "שביט תוכנה",
+      "Shavit Software",
+      "Shavit"
+    ]
+  },
+  "sheba": {
+    "name": "שיבא",
+    "domain": "sheba.co.il",
+    "brand_color": "#0369A1",
+    "category": "Healthcare & MedTech",
+    "logo_url": "",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "asset_status": "PENDING_ASSET",
+    "is_agency": false,
+    "aliases": [
+      "שיבא",
+      "מרכז רפואי שיבא",
+      "Sheba",
+      "Sheba Medical Center"
+    ]
+  },
+  "shlomo-insurance": {
+    "name": "שלמה ביטוח",
+    "domain": "shlomo.co.il",
+    "brand_color": "#0B3B60",
+    "category": "Insurance & Fintech",
+    "logo_url": "",
+    "square_url": "",
+    "cartoon_logo_url": "",
+    "asset_status": "PENDING_ASSET",
+    "is_agency": false,
+    "aliases": [
+      "שלמה ביטוח",
+      "שלמה חברה לביטוח",
+      "Shlomo Insurance",
+      "Shlomo"
     ]
   }
 }

@@ -1,4 +1,4 @@
-// Job Radar v9.0 Flagship (Hardened & Polished) — Frontend Controller
+// Job Radar v16.5.3 Flagship — Frontend Controller
 (function () {
   const {
     TRACKS, CRM_STAGES, scoreJob, generateOutreach,
@@ -4044,7 +4044,7 @@
     initGuestMode();
   }
 
-  // v9.3 MisroTech-Inspired Post-Apply Return Prompt (tracks outbound ATS clicks & prompts on tab return)
+  // Post-Apply Return Prompt (tracks outbound ATS clicks & prompts on tab return)
   function trackOutboundApply(job, cv) {
     try {
       sessionStorage.setItem("jr_pending_apply", JSON.stringify({

@@ -13,12 +13,12 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700;800&family=Heebo:wght@400;500;600;700&display=swap" />
   <link rel="icon" type="image/png" href="favicon.png" />
   <link rel="apple-touch-icon" href="assets/logo_mascot.png" />
-  <link rel="stylesheet" href="styles.css?v=14.9.1" />
-  <script defer src="i18n.js?v=14.9.0"></script>
-  <script defer src="scoring_engine.js?v=14.9.0"></script>
-  <script defer src="local_vault.js?v=14.9.0"></script>
-  <script defer src="mood_assets_manifest.js?v=14.9.0"></script>
-  <script defer src="app.js?v=14.9.0"></script>
+  <link rel="stylesheet" href="styles.css?v=16.5.3" />
+  <script defer src="i18n.js?v=16.5.3"></script>
+  <script defer src="scoring_engine.js?v=16.5.3"></script>
+  <script defer src="local_vault.js?v=16.5.3"></script>
+  <script defer src="mood_assets_manifest.js?v=16.5.3"></script>
+  <script defer src="app.js?v=16.5.3"></script>
 </head>
 <body class="v14-unified">
 <header class="v14-header">
@@ -432,7 +432,7 @@
           <div class="cc-hero-title-group">
             <button type="button" id="backToJobsBtn" class="btn btn-cancel sm" data-i18n="back_to_jobs">← חזרה ללוח המשרות</button>
             <div>
-              <span class="cc-kicker">🎛️ CONTROL CENTER · v14.0</span>
+              <span class="cc-kicker">🎛️ CONTROL CENTER · v16.5.3</span>
               <h2 class="cc-title" data-i18n="profile_hub_title">מרכז הבקרה והפרופיל</h2>
               <p class="cc-sub" data-i18n="profile_hub_sub">עיצוב הכרטיס והחיפוש, מצבי אווירה, חסימות, מעקב הגשות, קו"ח והגדרות תוסף.</p>
             </div>
@@ -801,7 +801,7 @@
       </div>
 
       <div id="extProfileCard" class="box">
-        <h2 style="margin-top:0">🎓 פרופיל מורחב לשאלות סינון אוטומטיות (Copilot v10.2)</h2>
+        <h2 style="margin-top:0">🎓 פרופיל מורחב לשאלות סינון אוטומטיות (Copilot v16.5)</h2>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px">
           <input id="pDegree" placeholder="תואר ותחום (B.Sc. Computer Science)" aria-label="תואר" />
           <input id="pGpa" type="number" step="0.1" min="0" max="100" placeholder="ממוצע ציונים (GPA, אופציונלי)" aria-label="ממוצע ציונים" />
@@ -843,7 +843,7 @@
       </div>
 
       <div id="copilotSettingsCard" class="box">
-        <h2 style="margin-top:0">🛡️ בורר אוטומציה, אנטי-בוט והתראות (Copilot v10.2)</h2>
+        <h2 style="margin-top:0">🛡️ בורר אוטומציה, אנטי-בוט והתראות (Copilot v16.5)</h2>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:10px">
           <label class="step-item" style="cursor:pointer"><input id="dialObserver" type="radio" name="automationDial" value="observer" /><div><b>מצב 0 — תצפית (Observer)</b><div style="font-size:11.5px;color:var(--muted)">כפתור ממוזער לשמירה וזיהוי כפילויות ללא מילוי אוטומטי.</div></div></label>
           <label class="step-item" style="cursor:pointer"><input id="dialCopilot" type="radio" name="automationDial" value="copilot" checked /><div><b>מצב 1 — Copilot (ברירת מחדל)</b><div style="font-size:11.5px;color:var(--muted)">מילוי מלא + קו"ח, אישור Submit ידני (0% סיכון).</div></div></label>
