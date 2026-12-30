@@ -1,4 +1,4 @@
-# Job Radar — Technical Architecture (v9.8.2)
+# Job Radar — Technical Architecture (v16.5.2)
 
 ## 1. Core Design Principles
 1. **100% Free-Tier Serverless:** Zero paid servers, zero paid job APIs. Cloudflare Pages (static SPA), Cloudflare Workers (100k req/day), Cloudflare D1 (SQLite), and Google Apps Script (Drive Vault Bridge).
@@ -25,3 +25,16 @@ When `worker/worker.js` ingests jobs via the 15-minute Cron trigger or `POST /ap
 | Apps Script Properties | `BRIDGE_SECRET` | Property | Must match Worker `BRIDGE_SECRET` exactly |
 | Apps Script Properties | `QUEUE_SHEET_ID` | Property | ID of the private CV profiling queue sheet |
 | Apps Script Properties | `VAULT_FOLDER_NAME` | Property | Drive folder name (default: `JobRadar_CV_Vault`) |
+| Apps Script Properties | `STAGING_HUB_SHEET_ID` | Property | ID of `JobRadar_Poller_Staging_Hub` (4-tab Gemini ↔ Poller bridge) |
+
+## 4. Parallel Staging, Bidirectional Ack & Two-Strike Liveness (v16.5.2)
+- **Producer Repo:** [`https://github.com/7267134-boop/job-radar-ats-poller`](https://github.com/7267134-boop/job-radar-ats-poller) runs 4 staggered, Shabbat/Yom-Tov-gated (`shabbat_guard.py`, Hebcal Lod `geonameid=294421` Fail-Closed) workflows (`wf_stage_discovery_apis`, `wf_stage_discovery_browsers` Firefox-only, `wf_full_liveness_twostrike`, `wf_telemetry_os_benchmark`). Legacy hourly `job_radar_poller.yml` cron is disabled (`workflow_dispatch` only).
+- **Poller API Contract (`/api/poller/*` — Auth: `Bearer WORKER_INGEST_TOKEN` / `X-Ingest-Key` / `X-Bridge-Secret`):**
+  1. `POST /api/poller/stage-inbox`: Deduplicates by canonical URL, LinkedIn numeric ID, Amazon numeric ID, and `company+title`; logs honest telemetry (`ERR:NO_RESPONSE`, `ERR:HTTP_<code>`, `BLOCKED_<code>`, `EMPTY_200_SUSPECT`, `OK`) into `poller_telemetry_runs` and stages net-new candidates into `poller_raw_inbox`.
+  2. `POST /api/poller/liveness-report`: Enforces strict **Two-Strike** (`distinct run_id` AND `>= 6h` elapsed since `first_dead_at`) and preserves both `[S1] ... || [S2] ...` evidence quotes in `poller_pending_archive`.
+  3. `GET /api/poller/export-for-gemini`: Exports pending inbox, Two-Strike archive candidates, telemetry, and cumulative attribution summaries (`*_cumulative`) to `drive_bridge/Code.gs`.
+  4. `POST /api/poller/gemini-ack`: Bidirectional sync called by `Code.gs` keyed strictly by `canonical_key` (zero row-shift risk), normalizing canonical enums (`PENDING`, `APPROVED_PROMOTED`, `DUPLICATE_LIVE`, `REJECTED`).
+  5. `POST /api/poller/diff`: 50% Circuit Breaker-protected ATS diff endpoint (returns `HTTP 409` on mass-drop anomalies).
+- **Canonical Data Standards:**
+  - **24 Official Domains (v16.4.0):** 21 CS/Tech domains + 3 isolated Non-CS Engineering domains (`Hardware, Electrical & Chips`, `Biomedical & MedTech Engineering`, `Mechanical, Industrial & Optics Engineering`).
+  - **Dual-Origin Company Naming (v16.4.1):** 54 Israeli domestic brands unified in clean canonical Hebrew (`בזק`, `הוט`, `רפאל`, `אלביט`, `נס`, `מטריקס`, `מלם תים`, etc.) + global tech brands in canonical English, backed by bidirectional HE↔EN search and `public/company_logos.json`.

@@ -41,5 +41,8 @@ npx wrangler pages deploy public --project-name=job-radar-web
 ```
 After the first deploy, set `ALLOWED_ORIGIN` in `worker/wrangler.toml` to your exact `https://<project>.pages.dev` URL and run `npx wrangler deploy` once more.
 
-## Step 4: Activate Automated Job Discovery
-Connect your preferred scheduled AI scanners (e.g., Gemini Scheduled Actions, GitHub Actions, or Gmail `JobRadar_Inbox` alert parsers) to append verified roles into `Gemini_Jobs_Live_Feed`. Cloudflare Worker automatically syncs every 15 minutes.
+## Step 4: Activate Automated Job Discovery (v16.5.2 Parallel Staging)
+- **Public Jobs Feed (`Gemini_Jobs_Live_Feed`):** Uses the 26-column bilingual HE+EN schema (`A:Z`) with 24 official domains and Dual-Origin canonical company naming (v16.4.1).
+- **Parallel GitHub Actions Poller ([`job-radar-ats-poller`](https://github.com/7267134-boop/job-radar-ats-poller)):** Runs 4 staggered, Shabbat/Yom-Tov-gated (`shabbat_guard.py`, Lod `294421` Fail-Closed) workflows staging clean candidates into `POST /api/poller/stage-inbox` and Two-Strike liveness reports into `POST /api/poller/liveness-report`.
+- **Apps Script Staging Hub Bridge (`drive_bridge/Code.gs`):** Set `STAGING_HUB_SHEET_ID` in Script Properties and re-deploy (`Manage deployments -> Edit -> New version -> Deploy`) to enable bidirectional `/api/poller/gemini-ack` sync between `JobRadar_Poller_Staging_Hub` and Cloudflare D1.
+- **D1 Migrations:** Apply `worker/schema_migration_v16_5_parallel_staging.sql` and `worker/schema_migration_v16_5_2_twostrike.sql` before deploying `worker/worker.js` (`v16.5.2`).
