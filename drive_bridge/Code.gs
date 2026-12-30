@@ -106,6 +106,9 @@ function syncPollerStagingHub_() {
   });
   if (telRows.length > 0) {
     telTab.getRange(telTab.getLastRow() + 1, 1, telRows.length, telRows[0].length).setValues(telRows);
+    // Keep Telemetry_Matrix bounded at 2,500 rows so the Sheet stays fast and never bloats
+    const excess = telTab.getLastRow() - 2501;
+    if (excess > 0) telTab.deleteRows(2, excess);
   }
 
   // Refresh Attribution_Summary tab atomically

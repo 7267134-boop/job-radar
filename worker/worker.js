@@ -91,7 +91,7 @@ function isOriginAllowed(request, env) {
   return true;
 }
 
-const WORKER_VERSION = "16.5.0-parallel-staging-telemetry";
+const WORKER_VERSION = "16.5.1-parallel-staging-hardened";
 const PUBLIC_JOBS_TTL_SECONDS = 300;
 const MAX_VANISHED_PER_CALL = 500;
 const DRIVE_SQUARE_LOGOS_FOLDER_ID = "122oNpbnhuDuhAOIQudUuHOJhQw_bx1Z7";
@@ -378,30 +378,58 @@ async function handlePollerStageInbox(env, body) {
   const egressAsn = String(body?.egress_asn || "").slice(0, 120);
   const egressRegion = String(body?.egress_region || "").slice(0, 80);
 
-  // Preload active jobs index for fast zero-collision attribution (who found it first!)
-  const existingRows = await env.DB.prepare(
-    "SELECT canonical_key, canonical_url, company, title, sources_json, publish_status FROM jobs"
-  ).all();
+  // Preload BOTH active jobs AND existing poller_raw_inbox for zero cross-source duplicates
+  const [existingRows, existingInboxRows] = await Promise.all([
+    env.DB.prepare("SELECT canonical_key, canonical_url, company, title, sources_json, publish_status FROM jobs").all(),
+    env.DB.prepare("SELECT canonical_key, canonical_url, company, title, gemini_status FROM poller_raw_inbox").all(),
+  ]);
   const byKey = new Map();
   const byUrl = new Map();
   const byCompTitle = new Map();
+  const byLiId = new Map();
+  const extractLiId = (u) => {
+    const m = String(u || "").match(/linkedin\.com\/jobs\/view\/(?:[^/?]*-)?(\d{7,14})/i);
+    return m ? m[1] : "";
+  };
   for (const r of (existingRows.results || [])) {
     if (r.canonical_key) byKey.set(String(r.canonical_key).toLowerCase(), r);
     if (r.canonical_url && !isMultiJobBoardUrl(r.canonical_url)) byUrl.set(String(r.canonical_url).toLowerCase(), r);
+    const li = extractLiId(r.canonical_url);
+    if (li) byLiId.set(li, r);
     const ct = `${String(r.company || "").trim().toLowerCase()}|${String(r.title || "").trim().toLowerCase()}`;
     if (ct !== "|") byCompTitle.set(ct, r);
+  }
+  const inboxKeys = new Set();
+  const inboxUrls = new Set();
+  const inboxCompTitles = new Set();
+  const inboxLiIds = new Set();
+  for (const r of (existingInboxRows.results || [])) {
+    if (r.canonical_key) inboxKeys.add(String(r.canonical_key).toLowerCase());
+    if (r.canonical_url) inboxUrls.add(String(r.canonical_url).toLowerCase());
+    const li = extractLiId(r.canonical_url);
+    if (li) inboxLiIds.add(li);
+    const ct = `${String(r.company || "").trim().toLowerCase()}|${String(r.title || "").trim().toLowerCase()}`;
+    if (ct !== "|") inboxCompTitles.add(ct);
   }
 
   let stagedNew = 0;
   let alreadyLive = 0;
+  let alreadyInInbox = 0;
   let rejectedFilter = 0;
+  const netNewBySource = new Map();
+  const alreadyLiveBySource = new Map();
   const stmts = [];
 
   for (const raw of candidates) {
     const title = stripHtmlBasic(raw.title || "").trim().slice(0, 200);
     const company = normalizeCanonicalCompanyName(stripHtmlBasic(raw.company || "").trim()).slice(0, 120);
     const url = String(raw.url || "").trim().slice(0, 600);
+    const srcKey = String(raw.source || raw.source_name || "").slice(0, 100);
     if (!title || !company || !url || !/^https?:\/\//i.test(url)) continue;
+    if (/linkedin\.com\/in\//i.test(url)) {
+      rejectedFilter++;
+      continue;
+    }
 
     if (detectDisqualifyingSeniorityOrYoe({ ...raw, title, company })) {
       rejectedFilter++;
@@ -410,8 +438,21 @@ async function handlePollerStageInbox(env, body) {
 
     const cKey = await computeCanonicalKey({ ...raw, title, company });
     const cUrl = normalizeUrl(url);
+    const cUrlLow = cUrl.toLowerCase();
     const ctKey = `${company.toLowerCase()}|${title.toLowerCase()}`;
-    const existing = byKey.get(cKey) || (cUrl && !isMultiJobBoardUrl(cUrl) ? byUrl.get(cUrl.toLowerCase()) : null) || byCompTitle.get(ctKey) || null;
+    const liId = extractLiId(url);
+    const existing =
+      byKey.get(cKey) ||
+      (cUrl && !isMultiJobBoardUrl(cUrl) ? byUrl.get(cUrlLow) : null) ||
+      (liId ? byLiId.get(liId) : null) ||
+      byCompTitle.get(ctKey) ||
+      null;
+
+    // Cross-source dedup against poller_raw_inbox (prevents LinkedIn + Telegram or 2 runners staging same role twice)
+    if (!existing && (inboxKeys.has(cKey) || (cUrlLow && inboxUrls.has(cUrlLow)) || (liId && inboxLiIds.has(liId)) || inboxCompTitles.has(ctKey))) {
+      alreadyInInbox++;
+      continue;
+    }
 
     let winner = "github_actions";
     let collisionMerged = 0;
@@ -423,8 +464,14 @@ async function handlePollerStageInbox(env, body) {
       winner = isGem ? "gemini_sheet" : "existing_d1";
       geminiStatus = existing.publish_status === "rejected" ? "REJECTED_EXISTING" : "ALREADY_LIVE";
       alreadyLive++;
+      alreadyLiveBySource.set(srcKey, (alreadyLiveBySource.get(srcKey) || 0) + 1);
     } else {
       stagedNew++;
+      netNewBySource.set(srcKey, (netNewBySource.get(srcKey) || 0) + 1);
+      inboxKeys.add(cKey);
+      if (cUrlLow) inboxUrls.add(cUrlLow);
+      if (liId) inboxLiIds.add(liId);
+      inboxCompTitles.add(ctKey);
     }
 
     const domainVal = normalizeCanonicalDomain(raw.domain || "", title, raw.snippet || "", company);
@@ -447,7 +494,7 @@ async function handlePollerStageInbox(env, body) {
         id, cKey, cUrl, url, company, title,
         String(raw.location || "Israel").slice(0, 120),
         domainVal,
-        String(raw.source || raw.source_name || "").slice(0, 100),
+        srcKey,
         workflowName, runnerOs, browserEngine, egressAsn,
         String(raw.snippet || "").slice(0, 600),
         discAt, winner, collisionMerged, geminiStatus, now
@@ -456,6 +503,9 @@ async function handlePollerStageInbox(env, body) {
   }
 
   for (const t of telemetry) {
+    const tSrc = String(t.source || t.source_name || "unknown").slice(0, 120);
+    const calcNetNew = netNewBySource.has(tSrc) ? netNewBySource.get(tSrc) : Number(t.net_new_count ?? 0);
+    const calcAlready = alreadyLiveBySource.has(tSrc) ? alreadyLiveBySource.get(tSrc) : Number(t.already_in_live ?? 0);
     stmts.push(
       env.DB.prepare(
         `INSERT INTO poller_telemetry_runs
@@ -467,13 +517,13 @@ async function handlePollerStageInbox(env, body) {
         String(t.browser_engine || browserEngine).slice(0, 40),
         String(t.egress_asn || egressAsn).slice(0, 120),
         String(t.egress_region || egressRegion).slice(0, 80),
-        String(t.source || t.source_name || "unknown").slice(0, 120),
+        tSrc,
         String(t.status || "OK").slice(0, 60),
         Number(t.http_status || 0),
         Number(t.raw_found ?? t.raw ?? 0),
         Number(t.passed_v16_filter ?? t.junior_matched ?? 0),
-        Number(t.net_new_count ?? 0),
-        Number(t.already_in_live ?? 0),
+        calcNetNew,
+        calcAlready,
         Number(t.blocked_count ?? (String(t.status || "").startsWith("BLOCKED") ? 1 : 0)),
         Number(t.dead_found ?? 0),
         Number(t.suspect_count ?? 0),
@@ -486,7 +536,7 @@ async function handlePollerStageInbox(env, body) {
   for (let i = 0; i < stmts.length; i += 30) {
     await env.DB.batch(stmts.slice(i, i + 30));
   }
-  return { ok: true, staged_new: stagedNew, already_live: alreadyLive, rejected_filter: rejectedFilter, telemetry_logged: telemetry.length };
+  return { ok: true, staged_new: stagedNew, already_live: alreadyLive, already_in_inbox: alreadyInInbox, rejected_filter: rejectedFilter, telemetry_logged: telemetry.length };
 }
 
 async function handlePollerLivenessReport(env, ctx, body) {
@@ -3767,6 +3817,9 @@ export default {
       );
       tasks.push(
         env.DB.prepare("DELETE FROM poller_telemetry_runs WHERE id NOT IN (SELECT id FROM poller_telemetry_runs ORDER BY id DESC LIMIT 2000)").run().catch(() => {})
+      );
+      tasks.push(
+        env.DB.prepare("DELETE FROM poller_raw_inbox WHERE gemini_status IN ('ALREADY_LIVE','REJECTED_EXISTING','PROMOTED') AND updated_at < datetime('now', '-21 days')").run().catch(() => {})
       );
       tasks.push(runScheduledD1Prune(env, ctx).catch(() => {}));
       if (env.DRIVE_BRIDGE_URL && env.BRIDGE_SECRET) {
